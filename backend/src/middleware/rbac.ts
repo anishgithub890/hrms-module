@@ -15,7 +15,7 @@ export const checkPermission = (permissionSlug: string) => {
       }
 
       // Super admin has all permissions
-      if (authReq.user.role.slug === 'super_admin') {
+      if (authReq.user.isSuperAdmin) {
         return next();
       }
 

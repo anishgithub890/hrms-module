@@ -101,6 +101,8 @@ export class AuthController {
         email: req.user.email,
         firstName: req.user.firstName,
         lastName: req.user.lastName,
+        isCompanyAdmin: req.user.isCompanyAdmin,
+        isSuperAdmin: req.user.isSuperAdmin,
         company: req.user.company,
         role: req.user.role,
       }, 'User retrieved successfully');

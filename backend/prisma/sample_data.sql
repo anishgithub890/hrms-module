@@ -13,6 +13,94 @@
 
 USE hrms_crm;
 
+-- ==================== ADD MISSING COLUMNS IF NOT EXISTS ====================
+-- Add isCompanyAdmin and isSuperAdmin columns if they don't exist
+
+SET @dbname = DATABASE();
+
+-- Add companyName column to leads table if it doesn't exist
+SET @tablename = 'leads';
+SET @columnname = 'companyName';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND COLUMN_NAME = @columnname) > 0,
+  'SELECT 1;',
+  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(191) NULL AFTER `phone`;')
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+-- Add companyName column to contacts table if it doesn't exist
+SET @tablename = 'contacts';
+SET @columnname = 'companyName';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND COLUMN_NAME = @columnname) > 0,
+  'SELECT 1;',
+  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(191) NULL AFTER `mobile`;')
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+-- ==================== ADD ADMIN FLAGS COLUMNS IF NOT EXISTS ====================
+-- Add isCompanyAdmin and isSuperAdmin columns if they don't exist
+
+SET @tablename = 'users';
+SET @columnname = 'isCompanyAdmin';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND COLUMN_NAME = @columnname) > 0,
+  'SELECT 1;',
+  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` BOOLEAN NOT NULL DEFAULT FALSE;')
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+SET @columnname = 'isSuperAdmin';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND COLUMN_NAME = @columnname) > 0,
+  'SELECT 1;',
+  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` BOOLEAN NOT NULL DEFAULT FALSE;')
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+-- Update existing users based on their role slugs (if columns were just added)
+-- Note: Since we're inserting new sample data with correct flags, these updates are mainly for existing users
+-- Using variables and LIMIT to satisfy MySQL safe update mode
+SET @super_admin_role_id = (SELECT `id` FROM `roles` WHERE `slug` = 'super_admin' LIMIT 1);
+SET @company_admin_role_id = (SELECT `id` FROM `roles` WHERE `slug` = 'company_admin' LIMIT 1);
+
+-- Update super admin users
+-- Using LIMIT with a large number to update all matching rows while satisfying safe update mode
+UPDATE `users` u
+SET u.`isSuperAdmin` = TRUE
+WHERE u.`roleId` = @super_admin_role_id
+  AND u.`isSuperAdmin` = FALSE
+  AND u.`id` > ''
+LIMIT 999999;
+
+-- Update company admin users
+UPDATE `users` u
+SET u.`isCompanyAdmin` = TRUE
+WHERE u.`roleId` = @company_admin_role_id
+  AND u.`isCompanyAdmin` = FALSE
+  AND u.`id` > ''
+LIMIT 999999;
+
 -- ==================== CLEANUP EXISTING SAMPLE DATA ====================
 -- Delete in reverse order of dependencies to avoid foreign key constraints
 
@@ -71,17 +159,17 @@ INSERT INTO `roles` (`id`, `name`, `slug`, `description`, `companyId`, `isSystem
 -- - Set user limits (maxUsers) for each company
 -- - Manage all companies and their data
 -- Password: admin123 (hashed with bcrypt)
-INSERT INTO `users` (`id`, `email`, `password`, `firstName`, `lastName`, `phone`, `isEmailVerified`, `isActive`, `companyId`, `roleId`, `createdAt`, `updatedAt`) VALUES
-('super_admin_user', 'admin@hrmscrm.com', '$2a$10$fWBD84w3IdvJXxMuQyBR8e23FY.eYX9eyIYzf08CcxQcHCFmxoSgu', 'Super', 'Admin', NULL, TRUE, TRUE, 'super_admin_company', 'super_admin_role', NOW(), NOW());
+INSERT INTO `users` (`id`, `email`, `password`, `firstName`, `lastName`, `phone`, `isEmailVerified`, `isActive`, `isCompanyAdmin`, `isSuperAdmin`, `companyId`, `roleId`, `createdAt`, `updatedAt`) VALUES
+('super_admin_user', 'admin@hrmscrm.com', '$2a$10$fWBD84w3IdvJXxMuQyBR8e23FY.eYX9eyIYzf08CcxQcHCFmxoSgu', 'Super', 'Admin', NULL, TRUE, TRUE, FALSE, TRUE, 'super_admin_company', 'super_admin_role', NOW(), NOW());
 
 -- Sample Users (Company Admins and Regular Users)
 -- Company Admins can create users within their company up to the maxUsers limit
 -- Regular users have permissions based on their assigned role
 -- Password: password123 (hashed with bcrypt)
-INSERT INTO `users` (`id`, `email`, `password`, `firstName`, `lastName`, `phone`, `isEmailVerified`, `isActive`, `companyId`, `roleId`, `createdAt`, `updatedAt`) VALUES
-('user_acme_admin', 'admin@acme.com', '$2a$12$BPrzAeXNrXag.KOJ0gFCVO0u5Nkn4qWOjBPhZvv5xKgDQl0VHntdG', 'John', 'Admin', '+1-555-1001', TRUE, TRUE, 'comp_sample_1', 'role_acme_admin', NOW(), NOW()),
-('user_acme_manager', 'manager@acme.com', '$2a$12$BPrzAeXNrXag.KOJ0gFCVO0u5Nkn4qWOjBPhZvv5xKgDQl0VHntdG', 'Jane', 'Manager', '+1-555-1002', TRUE, TRUE, 'comp_sample_1', 'role_acme_manager', NOW(), NOW()),
-('user_techstart_admin', 'admin@techstart.com', '$2a$12$BPrzAeXNrXag.KOJ0gFCVO0u5Nkn4qWOjBPhZvv5xKgDQl0VHntdG', 'Bob', 'Admin', '+1-555-2001', TRUE, TRUE, 'comp_sample_2', 'role_techstart_admin', NOW(), NOW());
+INSERT INTO `users` (`id`, `email`, `password`, `firstName`, `lastName`, `phone`, `isEmailVerified`, `isActive`, `isCompanyAdmin`, `isSuperAdmin`, `companyId`, `roleId`, `createdAt`, `updatedAt`) VALUES
+('user_acme_admin', 'admin@acme.com', '$2a$12$BPrzAeXNrXag.KOJ0gFCVO0u5Nkn4qWOjBPhZvv5xKgDQl0VHntdG', 'John', 'Admin', '+1-555-1001', TRUE, TRUE, TRUE, FALSE, 'comp_sample_1', 'role_acme_admin', NOW(), NOW()),
+('user_acme_manager', 'manager@acme.com', '$2a$12$BPrzAeXNrXag.KOJ0gFCVO0u5Nkn4qWOjBPhZvv5xKgDQl0VHntdG', 'Jane', 'Manager', '+1-555-1002', TRUE, TRUE, FALSE, FALSE, 'comp_sample_1', 'role_acme_manager', NOW(), NOW()),
+('user_techstart_admin', 'admin@techstart.com', '$2a$12$BPrzAeXNrXag.KOJ0gFCVO0u5Nkn4qWOjBPhZvv5xKgDQl0VHntdG', 'Bob', 'Admin', '+1-555-2001', TRUE, TRUE, TRUE, FALSE, 'comp_sample_2', 'role_techstart_admin', NOW(), NOW());
 
 -- ==================== SAMPLE DEPARTMENTS ====================
 
@@ -108,13 +196,13 @@ INSERT INTO `employees` (`id`, `employeeId`, `firstName`, `lastName`, `email`, `
 
 -- ==================== SAMPLE LEADS ====================
 
-INSERT INTO `leads` (`id`, `firstName`, `lastName`, `email`, `phone`, `company`, `jobTitle`, `source`, `status`, `value`, `companyId`, `createdById`, `createdAt`, `updatedAt`) VALUES
+INSERT INTO `leads` (`id`, `firstName`, `lastName`, `email`, `phone`, `companyName`, `jobTitle`, `source`, `status`, `value`, `companyId`, `createdById`, `createdAt`, `updatedAt`) VALUES
 ('lead_acme_001', 'Michael', 'Smith', 'michael.smith@prospect.com', '+1-555-3001', 'Prospect Corp', 'CEO', 'Website', 'new', 50000.00, 'comp_sample_1', 'user_acme_manager', NOW(), NOW()),
 ('lead_acme_002', 'Sarah', 'Davis', 'sarah.davis@client.com', '+1-555-3002', 'Client Inc', 'CTO', 'Referral', 'contacted', 75000.00, 'comp_sample_1', 'user_acme_manager', NOW(), NOW());
 
 -- ==================== SAMPLE CONTACTS ====================
 
-INSERT INTO `contacts` (`id`, `firstName`, `lastName`, `email`, `phone`, `company`, `jobTitle`, `companyId`, `createdById`, `createdAt`, `updatedAt`) VALUES
+INSERT INTO `contacts` (`id`, `firstName`, `lastName`, `email`, `phone`, `companyName`, `jobTitle`, `companyId`, `createdById`, `createdAt`, `updatedAt`) VALUES
 ('contact_acme_001', 'Robert', 'Taylor', 'robert.taylor@customer.com', '+1-555-4001', 'Customer Co', 'VP Sales', 'comp_sample_1', 'user_acme_manager', NOW(), NOW()),
 ('contact_acme_002', 'Emily', 'Anderson', 'emily.anderson@partner.com', '+1-555-4002', 'Partner LLC', 'Director', 'comp_sample_1', 'user_acme_manager', NOW(), NOW());
 

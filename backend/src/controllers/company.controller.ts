@@ -15,7 +15,7 @@ export class CompanyController {
       }
 
       // Only super admin or company admin can enable edit logs
-      if (req.user.role.slug !== 'super_admin' && req.user.role.slug !== 'company_admin') {
+      if (!req.user.isSuperAdmin && !req.user.isCompanyAdmin) {
         return sendError(res, 'Insufficient permissions', 403);
       }
 
@@ -37,7 +37,7 @@ export class CompanyController {
       }
 
       // Only super admin or company admin can disable edit logs
-      if (req.user.role.slug !== 'super_admin' && req.user.role.slug !== 'company_admin') {
+      if (!req.user.isSuperAdmin && !req.user.isCompanyAdmin) {
         return sendError(res, 'Insufficient permissions', 403);
       }
 
@@ -78,7 +78,7 @@ export class CompanyController {
   // Super Admin: Create a new company (license holder)
   async createCompany(req: AuthRequest, res: Response, next: NextFunction) {
     try {
-      if (!req.user || req.user.role.slug !== 'super_admin') {
+      if (!req.user || !req.user.isSuperAdmin) {
         return sendError(res, 'Only super admin can create companies', 403);
       }
 
@@ -92,7 +92,7 @@ export class CompanyController {
   // Super Admin: Get all companies
   async getCompanies(req: AuthRequest, res: Response, next: NextFunction) {
     try {
-      if (!req.user || req.user.role.slug !== 'super_admin') {
+      if (!req.user || !req.user.isSuperAdmin) {
         return sendError(res, 'Only super admin can view all companies', 403);
       }
 
@@ -117,7 +117,7 @@ export class CompanyController {
   // Super Admin: Get company by ID
   async getCompanyById(req: AuthRequest, res: Response, next: NextFunction) {
     try {
-      if (!req.user || req.user.role.slug !== 'super_admin') {
+      if (!req.user || !req.user.isSuperAdmin) {
         return sendError(res, 'Only super admin can view company details', 403);
       }
 
@@ -131,7 +131,7 @@ export class CompanyController {
   // Super Admin: Update company (including user limit)
   async updateCompany(req: AuthRequest, res: Response, next: NextFunction) {
     try {
-      if (!req.user || req.user.role.slug !== 'super_admin') {
+      if (!req.user || !req.user.isSuperAdmin) {
         return sendError(res, 'Only super admin can update companies', 403);
       }
 
@@ -145,7 +145,7 @@ export class CompanyController {
   // Super Admin: Delete company
   async deleteCompany(req: AuthRequest, res: Response, next: NextFunction) {
     try {
-      if (!req.user || req.user.role.slug !== 'super_admin') {
+      if (!req.user || !req.user.isSuperAdmin) {
         return sendError(res, 'Only super admin can delete companies', 403);
       }
 
@@ -180,7 +180,7 @@ export class CompanyController {
       }
 
       // Only company admin can update company details
-      if (req.user.role.slug !== 'super_admin' && req.user.role.slug !== 'company_admin') {
+      if (!req.user.isSuperAdmin && !req.user.isCompanyAdmin) {
         return sendError(res, 'Only company admin can update company details', 403);
       }
 

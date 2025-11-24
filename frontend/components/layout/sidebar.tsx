@@ -1,0 +1,226 @@
+'use client';
+
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { useAuthStore } from '@/lib/store/auth-store';
+import {
+  LayoutDashboard,
+  Users,
+  Building2,
+  UserCircle,
+  Calendar,
+  FileText,
+  Briefcase,
+  TrendingUp,
+  Settings,
+  LogOut,
+  ClipboardList,
+  DollarSign,
+  Download,
+  Upload,
+  History,
+  Kanban,
+} from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
+import { Separator } from '@/components/ui/separator';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { authApi } from '@/lib/api/auth';
+
+const menuItems = [
+  {
+    title: 'Dashboard',
+    icon: LayoutDashboard,
+    href: '/dashboard',
+    roles: ['super_admin', 'company_admin', 'manager', 'employee'],
+  },
+  {
+    title: 'CRM',
+    icon: TrendingUp,
+    href: '/crm',
+    roles: ['super_admin', 'company_admin', 'manager'],
+    children: [
+      { title: 'Leads', href: '/crm/leads' },
+      { title: 'Contacts', href: '/crm/contacts' },
+      { title: 'Deals', href: '/crm/deals' },
+      { title: 'Accounts', href: '/crm/accounts' },
+      { title: 'Activities', href: '/crm/activities' },
+    ],
+  },
+  {
+    title: 'HRMS',
+    icon: Users,
+    href: '/hrms',
+    roles: ['super_admin', 'company_admin', 'manager'],
+    children: [
+      { title: 'Employees', href: '/hrms/employees' },
+      { title: 'Departments', href: '/hrms/departments' },
+      { title: 'Attendance', href: '/hrms/attendance' },
+      { title: 'Leave Requests', href: '/hrms/leave-requests' },
+      { title: 'Payroll', href: '/hrms/payroll' },
+    ],
+  },
+  {
+    title: 'Kanban',
+    icon: Kanban,
+    href: '/kanban',
+    roles: ['super_admin', 'company_admin', 'manager'],
+  },
+  {
+    title: 'Companies',
+    icon: Building2,
+    href: '/companies',
+    roles: ['super_admin'],
+  },
+  {
+    title: 'Import/Export',
+    icon: Download,
+    href: '/import-export',
+    roles: ['super_admin', 'company_admin'],
+  },
+  {
+    title: 'Edit Logs',
+    icon: History,
+    href: '/edit-logs',
+    roles: ['super_admin', 'company_admin'],
+  },
+  {
+    title: 'Settings',
+    icon: Settings,
+    href: '/settings',
+    roles: ['super_admin', 'company_admin'],
+  },
+];
+
+export function Sidebar() {
+  const pathname = usePathname();
+  const { user, logout, isSuperAdmin } = useAuthStore();
+
+  const handleLogout = async () => {
+    try {
+      await authApi.logout();
+    } catch (error) {
+      console.error('Logout error:', error);
+    } finally {
+      // Clear cookies and localStorage
+      logout();
+      window.location.href = '/login';
+    }
+  };
+
+  const filteredMenuItems = menuItems.filter((item) => {
+    if (!user) return false;
+    if (isSuperAdmin()) return true;
+    return item.roles.includes(user.role.slug);
+  });
+
+  return (
+    <div className="flex h-screen w-64 flex-col border-r bg-background">
+      {/* Logo */}
+      <div className="flex h-16 items-center border-b px-6">
+        <Link href="/dashboard" className="flex items-center gap-2">
+          <Building2 className="h-6 w-6" />
+          <span className="text-lg font-semibold">HRMS & CRM</span>
+        </Link>
+      </div>
+
+      {/* Navigation */}
+      <nav className="flex-1 space-y-1 overflow-y-auto p-4">
+        {filteredMenuItems.map((item) => {
+          const Icon = item.icon;
+          const isActive = pathname === item.href || pathname?.startsWith(item.href + '/');
+          const hasChildren = item.children && item.children.length > 0;
+
+          return (
+            <div key={item.href}>
+              <Link
+                href={item.href}
+                className={cn(
+                  'flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
+                  isActive
+                    ? 'bg-primary text-primary-foreground'
+                    : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'
+                )}
+              >
+                <Icon className="h-5 w-5" />
+                <span>{item.title}</span>
+              </Link>
+              {hasChildren && isActive && (
+                <div className="ml-8 mt-1 space-y-1">
+                  {item.children?.map((child) => {
+                    const childActive = pathname === child.href;
+                    return (
+                      <Link
+                        key={child.href}
+                        href={child.href}
+                        className={cn(
+                          'block rounded-lg px-3 py-2 text-sm transition-colors',
+                          childActive
+                            ? 'bg-primary/10 text-primary font-medium'
+                            : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'
+                        )}
+                      >
+                        {child.title}
+                      </Link>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </nav>
+
+      {/* User Profile */}
+      <div className="border-t p-4">
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" className="w-full justify-start gap-3">
+              <Avatar className="h-8 w-8">
+                <AvatarFallback>
+                  {user?.firstName?.[0]}{user?.lastName?.[0]}
+                </AvatarFallback>
+              </Avatar>
+              <div className="flex flex-col items-start">
+                <span className="text-sm font-medium">
+                  {user?.firstName} {user?.lastName}
+                </span>
+                <span className="text-xs text-muted-foreground">{user?.role.name}</span>
+              </div>
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-56">
+            <DropdownMenuLabel>My Account</DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem asChild>
+              <Link href="/profile">
+                <UserCircle className="mr-2 h-4 w-4" />
+                Profile
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <Link href="/settings">
+                <Settings className="mr-2 h-4 w-4" />
+                Settings
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={handleLogout}>
+              <LogOut className="mr-2 h-4 w-4" />
+              Logout
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+    </div>
+  );
+}
+

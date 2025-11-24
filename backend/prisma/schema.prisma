@@ -24,6 +24,8 @@ model User {
   avatar          String?
   isEmailVerified Boolean   @default(false)
   isActive        Boolean   @default(true)
+  isCompanyAdmin  Boolean   @default(false) // True if user is company admin
+  isSuperAdmin    Boolean   @default(false) // True if user is super admin
   lastLoginAt     DateTime?
   googleId        String?   @unique
   companyId       String

@@ -34,6 +34,19 @@ export class AuthService {
       throw new AppError('Company user limit reached', 403);
     }
 
+    // Get role to determine admin status
+    const role = await prisma.role.findUnique({
+      where: { id: data.roleId },
+    });
+
+    if (!role) {
+      throw new AppError('Role not found', 404);
+    }
+
+    // Determine admin status based on role slug
+    const isSuperAdmin = role.slug === 'super_admin';
+    const isCompanyAdmin = role.slug === 'company_admin';
+
     // Hash password
     const hashedPassword = await bcrypt.hash(data.password, 10);
 
@@ -42,6 +55,8 @@ export class AuthService {
       data: {
         ...data,
         password: hashedPassword,
+        isSuperAdmin,
+        isCompanyAdmin,
       },
       include: {
         company: true,
@@ -90,6 +105,8 @@ export class AuthService {
         email: user.email,
         firstName: user.firstName,
         lastName: user.lastName,
+        isCompanyAdmin: user.isCompanyAdmin,
+        isSuperAdmin: user.isSuperAdmin,
         company: user.company,
         role: user.role,
       },
@@ -162,6 +179,8 @@ export class AuthService {
         email: user.email,
         firstName: user.firstName,
         lastName: user.lastName,
+        isCompanyAdmin: user.isCompanyAdmin,
+        isSuperAdmin: user.isSuperAdmin,
         company: user.company,
         role: user.role,
       },
@@ -245,6 +264,8 @@ export class AuthService {
         email: user.email,
         firstName: user.firstName,
         lastName: user.lastName,
+        isCompanyAdmin: user.isCompanyAdmin,
+        isSuperAdmin: user.isSuperAdmin,
         company: user.company,
         role: user.role,
       },

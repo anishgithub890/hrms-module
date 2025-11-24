@@ -6,6 +6,8 @@ export interface UserWithRelations {
   email: string;
   firstName: string;
   lastName: string;
+  isCompanyAdmin: boolean;
+  isSuperAdmin: boolean;
   company: {
     id: string;
     name: string;
