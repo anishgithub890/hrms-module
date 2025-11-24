@@ -20,19 +20,22 @@ const employeeSchema = z.object({
   lastName: z.string().min(2, 'Last name is required'),
   email: z.string().email('Invalid email address'),
   phone: z.string().optional(),
+  mobile: z.string().optional(),
   dateOfBirth: z.string().optional(),
-  hireDate: z.string().min(1, 'Hire date is required'),
+  gender: z.string().optional(),
+  joiningDate: z.string().min(1, 'Joining date is required'),
+  leavingDate: z.string().optional(),
   departmentId: z.string().optional(),
   designationId: z.string().optional(),
-  managerId: z.string().optional(),
   salary: z.number().optional(),
-  employmentType: z.enum(['full-time', 'part-time', 'contract', 'intern']),
   status: z.enum(['active', 'inactive', 'terminated']),
   address: z.string().optional(),
   city: z.string().optional(),
   state: z.string().optional(),
   country: z.string().optional(),
   zipCode: z.string().optional(),
+  emergencyContactName: z.string().optional(),
+  emergencyContactPhone: z.string().optional(),
 });
 
 type EmployeeFormData = z.infer<typeof employeeSchema>;
@@ -68,24 +71,28 @@ export function EmployeeForm({ employee, onSuccess }: EmployeeFormProps) {
           lastName: employee.lastName,
           email: employee.email,
           phone: employee.phone,
+          mobile: employee.mobile,
           dateOfBirth: employee.dateOfBirth
             ? new Date(employee.dateOfBirth).toISOString().split('T')[0]
             : undefined,
-          hireDate: new Date(employee.hireDate).toISOString().split('T')[0],
+          gender: employee.gender,
+          joiningDate: new Date(employee.joiningDate).toISOString().split('T')[0],
+          leavingDate: employee.leavingDate
+            ? new Date(employee.leavingDate).toISOString().split('T')[0]
+            : undefined,
           departmentId: employee.departmentId,
           designationId: employee.designationId,
-          managerId: employee.managerId,
           salary: employee.salary,
-          employmentType: employee.employmentType,
           status: employee.status,
           address: employee.address,
           city: employee.city,
           state: employee.state,
           country: employee.country,
           zipCode: employee.zipCode,
+          emergencyContactName: employee.emergencyContactName,
+          emergencyContactPhone: employee.emergencyContactPhone,
         }
       : {
-          employmentType: 'full-time',
           status: 'active',
         },
   });
@@ -119,10 +126,10 @@ export function EmployeeForm({ employee, onSuccess }: EmployeeFormProps) {
           )}
         </div>
         <div className="space-y-2">
-          <Label htmlFor="hireDate">Hire Date *</Label>
-          <Input id="hireDate" type="date" {...register('hireDate')} />
-          {errors.hireDate && (
-            <p className="text-sm text-destructive">{errors.hireDate.message}</p>
+          <Label htmlFor="joiningDate">Joining Date *</Label>
+          <Input id="joiningDate" type="date" {...register('joiningDate')} />
+          {errors.joiningDate && (
+            <p className="text-sm text-destructive">{errors.joiningDate.message}</p>
           )}
         </div>
       </div>
@@ -166,14 +173,14 @@ export function EmployeeForm({ employee, onSuccess }: EmployeeFormProps) {
         <div className="space-y-2">
           <Label htmlFor="departmentId">Department</Label>
           <Select
-            value={watch('departmentId') || ''}
-            onValueChange={(value) => setValue('departmentId', value)}
+            value={watch('departmentId') || undefined}
+            onValueChange={(value) => setValue('departmentId', value === 'none' ? undefined : value)}
           >
             <SelectTrigger>
               <SelectValue placeholder="Select department" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="">None</SelectItem>
+              <SelectItem value="none">None</SelectItem>
               {departments.map((dept) => (
                 <SelectItem key={dept.id} value={dept.id}>
                   {dept.name}
@@ -186,19 +193,19 @@ export function EmployeeForm({ employee, onSuccess }: EmployeeFormProps) {
 
       <div className="grid grid-cols-2 gap-4">
         <div className="space-y-2">
-          <Label htmlFor="employmentType">Employment Type *</Label>
+          <Label htmlFor="gender">Gender</Label>
           <Select
-            value={watch('employmentType')}
-            onValueChange={(value) => setValue('employmentType', value as any)}
+            value={watch('gender') || undefined}
+            onValueChange={(value) => setValue('gender', value === 'none' ? undefined : value)}
           >
             <SelectTrigger>
-              <SelectValue placeholder="Select type" />
+              <SelectValue placeholder="Select gender" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="full-time">Full Time</SelectItem>
-              <SelectItem value="part-time">Part Time</SelectItem>
-              <SelectItem value="contract">Contract</SelectItem>
-              <SelectItem value="intern">Intern</SelectItem>
+              <SelectItem value="none">None</SelectItem>
+              <SelectItem value="male">Male</SelectItem>
+              <SelectItem value="female">Female</SelectItem>
+              <SelectItem value="other">Other</SelectItem>
             </SelectContent>
           </Select>
         </div>

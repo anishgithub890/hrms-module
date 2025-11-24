@@ -18,12 +18,12 @@ const leadSchema = z.object({
   lastName: z.string().min(2, 'Last name is required'),
   email: z.string().email('Invalid email address'),
   phone: z.string().optional(),
-  companyName: z.string().min(2, 'Company name is required'),
-  title: z.string().optional(),
+  companyName: z.string().optional(),
+  jobTitle: z.string().optional(),
   source: z.string().optional(),
   status: z.string().optional(),
   value: z.number().optional(),
-  description: z.string().optional(),
+  notes: z.string().optional(),
 });
 
 type LeadFormData = z.infer<typeof leadSchema>;
@@ -50,11 +50,11 @@ export function LeadForm({ lead, onSuccess }: LeadFormProps) {
           email: lead.email,
           phone: lead.phone,
           companyName: lead.companyName,
-          title: lead.title,
+          jobTitle: lead.jobTitle,
           source: lead.source,
           status: lead.status,
           value: lead.value,
-          description: lead.description,
+          notes: lead.notes,
         }
       : {},
   });
@@ -119,8 +119,8 @@ export function LeadForm({ lead, onSuccess }: LeadFormProps) {
           )}
         </div>
         <div className="space-y-2">
-          <Label htmlFor="title">Title</Label>
-          <Input id="title" {...register('title')} />
+          <Label htmlFor="jobTitle">Job Title</Label>
+          <Input id="jobTitle" {...register('jobTitle')} />
         </div>
       </div>
 
@@ -172,8 +172,8 @@ export function LeadForm({ lead, onSuccess }: LeadFormProps) {
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="description">Description</Label>
-        <Textarea id="description" {...register('description')} rows={4} />
+        <Label htmlFor="notes">Notes</Label>
+        <Textarea id="notes" {...register('notes')} rows={4} />
       </div>
 
       <div className="flex justify-end gap-2">

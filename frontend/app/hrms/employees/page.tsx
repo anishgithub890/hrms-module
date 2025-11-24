@@ -130,9 +130,9 @@ export default function EmployeesPage() {
       ),
     },
     {
-      key: 'hireDate',
-      header: 'Hire Date',
-      render: (row: Employee) => format(new Date(row.hireDate), 'MMM dd, yyyy'),
+      key: 'joiningDate',
+      header: 'Joining Date',
+      render: (row: Employee) => format(new Date(row.joiningDate), 'MMM dd, yyyy'),
     },
   ];
 

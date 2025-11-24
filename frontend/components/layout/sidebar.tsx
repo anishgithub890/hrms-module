@@ -20,6 +20,10 @@ import {
   Upload,
   History,
   Kanban,
+  ChevronRight,
+  ChevronDown,
+  Menu,
+  X,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -34,6 +38,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { authApi } from '@/lib/api/auth';
+import { useState } from 'react';
 
 const menuItems = [
   {
@@ -103,6 +108,8 @@ const menuItems = [
 export function Sidebar() {
   const pathname = usePathname();
   const { user, logout, isSuperAdmin } = useAuthStore();
+  const [isCollapsed, setIsCollapsed] = useState(false);
+  const [expandedItems, setExpandedItems] = useState<Set<string>>(new Set());
 
   const handleLogout = async () => {
     try {
@@ -122,14 +129,50 @@ export function Sidebar() {
     return item.roles.includes(user.role.slug);
   });
 
+  const toggleExpand = (href: string) => {
+    setExpandedItems((prev) => {
+      const newSet = new Set(prev);
+      if (newSet.has(href)) {
+        newSet.delete(href);
+      } else {
+        newSet.add(href);
+      }
+      return newSet;
+    });
+  };
+
+  // Auto-expand items if current path matches
+  const isItemExpanded = (item: typeof menuItems[0]) => {
+    if (expandedItems.has(item.href)) return true;
+    if (item.children) {
+      return item.children.some((child) => pathname === child.href);
+    }
+    return false;
+  };
+
   return (
-    <div className="flex h-screen w-64 flex-col border-r bg-background">
-      {/* Logo */}
-      <div className="flex h-16 items-center border-b px-6">
-        <Link href="/dashboard" className="flex items-center gap-2">
-          <Building2 className="h-6 w-6" />
-          <span className="text-lg font-semibold">HRMS & CRM</span>
-        </Link>
+    <div
+      className={cn(
+        'flex h-screen flex-col border-r bg-background transition-all duration-300',
+        isCollapsed ? 'w-16' : 'w-64'
+      )}
+    >
+      {/* Logo and Toggle */}
+      <div className="flex h-16 items-center border-b px-4">
+        {!isCollapsed && (
+          <Link href="/dashboard" className="flex items-center gap-2 flex-1">
+            <Building2 className="h-6 w-6" />
+            <span className="text-lg font-semibold">HRMS & CRM</span>
+          </Link>
+        )}
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={() => setIsCollapsed(!isCollapsed)}
+          className={cn('h-8 w-8', isCollapsed && 'mx-auto')}
+        >
+          {isCollapsed ? <Menu className="h-4 w-4" /> : <X className="h-4 w-4" />}
+        </Button>
       </div>
 
       {/* Navigation */}
@@ -138,22 +181,50 @@ export function Sidebar() {
           const Icon = item.icon;
           const isActive = pathname === item.href || pathname?.startsWith(item.href + '/');
           const hasChildren = item.children && item.children.length > 0;
+          const isExpanded = isItemExpanded(item);
 
           return (
             <div key={item.href}>
-              <Link
-                href={item.href}
-                className={cn(
-                  'flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
-                  isActive
-                    ? 'bg-primary text-primary-foreground'
-                    : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'
+              <div className="flex items-center">
+                {hasChildren ? (
+                  <button
+                    onClick={() => toggleExpand(item.href)}
+                    className={cn(
+                      'flex flex-1 items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
+                      isActive
+                        ? 'bg-primary text-primary-foreground'
+                        : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'
+                    )}
+                  >
+                    <Icon className="h-5 w-5 shrink-0" />
+                    {!isCollapsed && <span className="flex-1 text-left">{item.title}</span>}
+                    {!isCollapsed && (
+                      <span className="ml-auto">
+                        {isExpanded ? (
+                          <ChevronDown className="h-4 w-4" />
+                        ) : (
+                          <ChevronRight className="h-4 w-4" />
+                        )}
+                      </span>
+                    )}
+                  </button>
+                ) : (
+                  <Link
+                    href={item.href}
+                    className={cn(
+                      'flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
+                      isActive
+                        ? 'bg-primary text-primary-foreground'
+                        : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'
+                    )}
+                    title={isCollapsed ? item.title : undefined}
+                  >
+                    <Icon className="h-5 w-5 shrink-0" />
+                    {!isCollapsed && <span>{item.title}</span>}
+                  </Link>
                 )}
-              >
-                <Icon className="h-5 w-5" />
-                <span>{item.title}</span>
-              </Link>
-              {hasChildren && isActive && (
+              </div>
+              {hasChildren && !isCollapsed && isExpanded && (
                 <div className="ml-8 mt-1 space-y-1">
                   {item.children?.map((child) => {
                     const childActive = pathname === child.href;
@@ -183,18 +254,20 @@ export function Sidebar() {
       <div className="border-t p-4">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" className="w-full justify-start gap-3">
+            <Button variant="ghost" className={cn('w-full justify-start gap-3', isCollapsed && 'justify-center')}>
               <Avatar className="h-8 w-8">
                 <AvatarFallback>
                   {user?.firstName?.[0]}{user?.lastName?.[0]}
                 </AvatarFallback>
               </Avatar>
-              <div className="flex flex-col items-start">
-                <span className="text-sm font-medium">
-                  {user?.firstName} {user?.lastName}
-                </span>
-                <span className="text-xs text-muted-foreground">{user?.role.name}</span>
-              </div>
+              {!isCollapsed && (
+                <div className="flex flex-col items-start">
+                  <span className="text-sm font-medium">
+                    {user?.firstName} {user?.lastName}
+                  </span>
+                  <span className="text-xs text-muted-foreground">{user?.role.name}</span>
+                </div>
+              )}
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-56">
