@@ -1,0 +1,194 @@
+import { Response, NextFunction } from 'express';
+import { AuthRequest } from '../types';
+import prisma from '../config/database';
+import { sendSuccess, sendError, sendPaginated, getPaginationParams } from '../utils/response';
+import { AppError } from '../utils/errorHandler';
+import { CompanyService } from '../services/company.service';
+
+const companyService = new CompanyService();
+
+export class CompanyController {
+  async enableEditLog(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        return sendError(res, 'Unauthorized', 401);
+      }
+
+      // Only super admin or company admin can enable edit logs
+      if (req.user.role.slug !== 'super_admin' && req.user.role.slug !== 'company_admin') {
+        return sendError(res, 'Insufficient permissions', 403);
+      }
+
+      const company = await prisma.company.update({
+        where: { id: req.user.companyId },
+        data: { editLogEnabled: true },
+      });
+
+      sendSuccess(res, company, 'Edit logging enabled successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async disableEditLog(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        return sendError(res, 'Unauthorized', 401);
+      }
+
+      // Only super admin or company admin can disable edit logs
+      if (req.user.role.slug !== 'super_admin' && req.user.role.slug !== 'company_admin') {
+        return sendError(res, 'Insufficient permissions', 403);
+      }
+
+      const company = await prisma.company.update({
+        where: { id: req.user.companyId },
+        data: { editLogEnabled: false },
+      });
+
+      sendSuccess(res, company, 'Edit logging disabled successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getEditLogStatus(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        return sendError(res, 'Unauthorized', 401);
+      }
+
+      const company = await prisma.company.findUnique({
+        where: { id: req.user.companyId },
+        select: { editLogEnabled: true },
+      });
+
+      if (!company) {
+        throw new AppError('Company not found', 404);
+      }
+
+      sendSuccess(res, { editLogEnabled: company.editLogEnabled });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // ==================== SUPER ADMIN: COMPANY MANAGEMENT ====================
+
+  // Super Admin: Create a new company (license holder)
+  async createCompany(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user || req.user.role.slug !== 'super_admin') {
+        return sendError(res, 'Only super admin can create companies', 403);
+      }
+
+      const company = await companyService.createCompany(req.body);
+      sendSuccess(res, company, 'Company created successfully', 201);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // Super Admin: Get all companies
+  async getCompanies(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user || req.user.role.slug !== 'super_admin') {
+        return sendError(res, 'Only super admin can view all companies', 403);
+      }
+
+      const pagination = getPaginationParams(req.query);
+      const filters = {
+        search: req.query.search as string,
+        isActive: req.query.isActive ? req.query.isActive === 'true' : undefined,
+        subscriptionPlan: req.query.subscriptionPlan as string,
+      };
+
+      const { companies, total } = await companyService.getCompanies(pagination, filters);
+      sendPaginated(res, companies, {
+        page: pagination.page || 1,
+        limit: pagination.limit || 10,
+        total,
+      }, 'Companies retrieved successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // Super Admin: Get company by ID
+  async getCompanyById(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user || req.user.role.slug !== 'super_admin') {
+        return sendError(res, 'Only super admin can view company details', 403);
+      }
+
+      const company = await companyService.getCompanyById(req.params.id);
+      sendSuccess(res, company, 'Company retrieved successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // Super Admin: Update company (including user limit)
+  async updateCompany(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user || req.user.role.slug !== 'super_admin') {
+        return sendError(res, 'Only super admin can update companies', 403);
+      }
+
+      const company = await companyService.updateCompany(req.params.id, req.body);
+      sendSuccess(res, company, 'Company updated successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // Super Admin: Delete company
+  async deleteCompany(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user || req.user.role.slug !== 'super_admin') {
+        return sendError(res, 'Only super admin can delete companies', 403);
+      }
+
+      const result = await companyService.deleteCompany(req.params.id);
+      sendSuccess(res, result, 'Company deleted successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // ==================== COMPANY ADMIN: OWN COMPANY MANAGEMENT ====================
+
+  // Company Admin: Get own company details
+  async getMyCompany(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        return sendError(res, 'Unauthorized', 401);
+      }
+
+      const company = await companyService.getMyCompany(req.user.companyId);
+      sendSuccess(res, company, 'Company retrieved successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // Company Admin: Update own company (limited fields)
+  async updateMyCompany(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        return sendError(res, 'Unauthorized', 401);
+      }
+
+      // Only company admin can update company details
+      if (req.user.role.slug !== 'super_admin' && req.user.role.slug !== 'company_admin') {
+        return sendError(res, 'Only company admin can update company details', 403);
+      }
+
+      const company = await companyService.updateMyCompany(req.user.companyId, req.body);
+      sendSuccess(res, company, 'Company updated successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+}
+

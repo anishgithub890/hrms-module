@@ -1,0 +1,931 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+// NOTE: This schema uses Prisma 5 syntax. The `url` property is correct for Prisma 5.
+// Prisma 7 would require moving URL to prisma.config.ts, but we're using Prisma 5.22.0
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL") // Valid for Prisma 5 - ignore Prisma 7 warnings from IDE extensions
+}
+
+// ==================== AUTHENTICATION & AUTHORIZATION ====================
+
+model User {
+  id              String    @id @default(cuid())
+  email           String    @unique
+  password        String? // Nullable for OAuth users
+  firstName       String
+  lastName        String
+  phone           String?
+  avatar          String?
+  isEmailVerified Boolean   @default(false)
+  isActive        Boolean   @default(true)
+  lastLoginAt     DateTime?
+  googleId        String?   @unique
+  companyId       String
+  roleId          String
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  // Relations
+  company             Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  role                Role              @relation(fields: [roleId], references: [id])
+  userPermissions     UserPermission[]
+  sessions            Session[]
+  activities          Activity[]
+  dashboardWidgets    DashboardWidget[]
+  createdLeads        Lead[]            @relation("LeadCreator")
+  assignedLeads       Lead[]            @relation("LeadAssignee")
+  createdContacts     Contact[]         @relation("ContactCreator")
+  createdDeals        Deal[]            @relation("DealCreator")
+  assignedDeals       Deal[]            @relation("DealAssignee")
+  createdAccounts     Account[]         @relation("AccountCreator")
+  employees           Employee[]
+  createdInvoices     Invoice[]         @relation("InvoiceCreator")
+  payments            Payment[]
+  kanbanBoards        KanbanBoard[]
+  assignedKanbanCards KanbanCard[]      @relation("KanbanCardAssignee")
+  createdKanbanCards  KanbanCard[]      @relation("KanbanCardCreator")
+  importLogs          ImportLog[]
+  exportLogs          ExportLog[]
+  editLogs            EditLog[]
+
+  @@index([companyId])
+  @@index([email])
+  @@index([googleId])
+  @@map("users")
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  userId       String
+  token        String   @unique @db.VarChar(1000)
+  refreshToken String?  @unique @db.VarChar(1000)
+  deviceInfo   String?  @db.VarChar(500)
+  ipAddress    String?  @db.VarChar(45)
+  expiresAt    DateTime
+  createdAt    DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([token(length: 255)])
+  @@map("sessions")
+}
+
+// ==================== COMPANY & TENANT MANAGEMENT ====================
+
+model Company {
+  id                String    @id @default(cuid())
+  name              String
+  slug              String    @unique
+  email             String
+  phone             String?
+  address           String?
+  city              String?
+  state             String?
+  country           String?
+  zipCode           String?
+  logo              String?
+  website           String?
+  taxId             String?
+  maxUsers          Int       @default(10) // User limit set by super admin
+  currentUserCount  Int       @default(0)
+  isActive          Boolean   @default(true)
+  subscriptionPlan  String    @default("basic") // basic, premium, enterprise
+  licenseExpiryDate DateTime?
+  editLogEnabled    Boolean   @default(false) // Enable/disable edit logging
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  // Relations
+  users             User[]
+  roles             Role[]
+  leads             Lead[]
+  contacts          Contact[]
+  deals             Deal[]
+  accounts          Account[]
+  activities        Activity[]
+  employees         Employee[]
+  departments       Department[]
+  designations      Designation[]
+  attendanceRecords Attendance[]
+  leaveRequests     LeaveRequest[]
+  payrolls          Payroll[]
+  invoices          Invoice[]
+  payments          Payment[]
+  kanbanBoards      KanbanBoard[]
+  customFields      CustomField[]
+  activitySources   ActivitySource[]
+  statuses          Status[]
+  dashboards        Dashboard[]
+  editLogs          EditLog[]
+
+  @@index([slug])
+  @@index([email])
+  @@map("companies")
+}
+
+// ==================== ROLE & PERMISSION MANAGEMENT ====================
+
+model Role {
+  id          String   @id @default(cuid())
+  name        String
+  slug        String
+  description String?
+  companyId   String
+  isSystem    Boolean  @default(false) // System roles cannot be deleted
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  company     Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  users       User[]
+  permissions RolePermission[]
+
+  @@unique([companyId, slug])
+  @@index([companyId])
+  @@map("roles")
+}
+
+model Permission {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  slug        String   @unique
+  module      String // crm, hrms, admin, etc.
+  description String?
+  createdAt   DateTime @default(now())
+
+  // Relations
+  rolePermissions RolePermission[]
+  userPermissions UserPermission[]
+
+  @@map("permissions")
+}
+
+model RolePermission {
+  id           String   @id @default(cuid())
+  roleId       String
+  permissionId String
+  createdAt    DateTime @default(now())
+
+  // Relations
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@unique([roleId, permissionId])
+  @@index([roleId])
+  @@map("role_permissions")
+}
+
+model UserPermission {
+  id           String   @id @default(cuid())
+  userId       String
+  permissionId String
+  createdAt    DateTime @default(now())
+
+  // Relations
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, permissionId])
+  @@index([userId])
+  @@map("user_permissions")
+}
+
+// ==================== CRM MODULES ====================
+
+model Lead {
+  id                   String   @id @default(cuid())
+  firstName            String
+  lastName             String
+  email                String
+  phone                String?
+  companyName          String? // Company name (not the relation)
+  jobTitle             String?
+  source               String? // Referral, Website, Social Media, etc.
+  status               String   @default("new") // new, contacted, qualified, converted, lost
+  value                Decimal? @default(0) @db.Decimal(10, 2)
+  notes                String?  @db.Text
+  companyId            String
+  createdById          String
+  assignedToId         String?
+  convertedToContactId String?  @unique
+  convertedToDealId    String?  @unique
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  // Relations
+  company      Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdBy    User              @relation("LeadCreator", fields: [createdById], references: [id])
+  assignedTo   User?             @relation("LeadAssignee", fields: [assignedToId], references: [id])
+  activities   Activity[]
+  customFields LeadCustomField[]
+
+  @@index([companyId])
+  @@index([status])
+  @@index([createdById])
+  @@map("leads")
+}
+
+model Contact {
+  id          String   @id @default(cuid())
+  firstName   String
+  lastName    String
+  email       String
+  phone       String?
+  mobile      String?
+  companyName String? // Company name (not the relation)
+  jobTitle    String?
+  address     String?
+  city        String?
+  state       String?
+  country     String?
+  zipCode     String?
+  website     String?
+  notes       String?  @db.Text
+  companyId   String
+  accountId   String?
+  createdById String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  company      Company              @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  account      Account?             @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  createdBy    User                 @relation("ContactCreator", fields: [createdById], references: [id])
+  activities   Activity[]
+  deals        Deal[]
+  customFields ContactCustomField[]
+
+  @@index([companyId])
+  @@index([email])
+  @@index([accountId])
+  @@map("contacts")
+}
+
+model Account {
+  id            String   @id @default(cuid())
+  name          String
+  email         String?
+  phone         String?
+  website       String?
+  industry      String?
+  type          String? // Customer, Partner, Competitor, etc.
+  annualRevenue Decimal? @db.Decimal(15, 2)
+  employees     Int?
+  address       String?
+  city          String?
+  state         String?
+  country       String?
+  zipCode       String?
+  notes         String?  @db.Text
+  companyId     String
+  createdById   String
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  // Relations
+  company      Company              @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdBy    User                 @relation("AccountCreator", fields: [createdById], references: [id])
+  contacts     Contact[]
+  deals        Deal[]
+  activities   Activity[]
+  customFields AccountCustomField[]
+
+  @@index([companyId])
+  @@index([name])
+  @@map("accounts")
+}
+
+model Deal {
+  id                String    @id @default(cuid())
+  title             String
+  value             Decimal   @db.Decimal(10, 2)
+  currency          String    @default("USD")
+  stage             String    @default("prospecting") // prospecting, qualification, proposal, negotiation, closed-won, closed-lost
+  probability       Int       @default(0) // 0-100
+  expectedCloseDate DateTime?
+  actualCloseDate   DateTime?
+  source            String?
+  notes             String?   @db.Text
+  companyId         String
+  accountId         String?
+  contactId         String?
+  createdById       String
+  assignedToId      String?
+  kanbanCardId      String?   @unique
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  // Relations
+  company      Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  account      Account?          @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  contact      Contact?          @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  createdBy    User              @relation("DealCreator", fields: [createdById], references: [id])
+  assignedTo   User?             @relation("DealAssignee", fields: [assignedToId], references: [id])
+  kanbanCard   KanbanCard?       @relation(fields: [kanbanCardId], references: [id], onDelete: SetNull)
+  activities   Activity[]
+  customFields DealCustomField[]
+
+  @@index([companyId])
+  @@index([stage])
+  @@index([assignedToId])
+  @@map("deals")
+}
+
+model Activity {
+  id          String    @id @default(cuid())
+  type        String // call, email, meeting, task, note
+  subject     String
+  description String?   @db.Text
+  dueDate     DateTime?
+  completedAt DateTime?
+  status      String    @default("pending") // pending, completed, cancelled
+  priority    String    @default("medium") // low, medium, high
+  source      String? // Custom activity source
+  companyId   String
+  userId      String
+  leadId      String?
+  contactId   String?
+  accountId   String?
+  dealId      String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  // Relations
+  company Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  user    User     @relation(fields: [userId], references: [id])
+  lead    Lead?    @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  contact Contact? @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  account Account? @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  deal    Deal?    @relation(fields: [dealId], references: [id], onDelete: Cascade)
+
+  @@index([companyId])
+  @@index([userId])
+  @@index([type])
+  @@index([status])
+  @@map("activities")
+}
+
+// ==================== HRMS MODULES ====================
+
+model Employee {
+  id                    String    @id @default(cuid())
+  employeeId            String // Employee ID/Code
+  firstName             String
+  lastName              String
+  email                 String    @unique
+  phone                 String?
+  mobile                String?
+  dateOfBirth           DateTime?
+  gender                String? // male, female, other
+  address               String?
+  city                  String?
+  state                 String?
+  country               String?
+  zipCode               String?
+  emergencyContactName  String?
+  emergencyContactPhone String?
+  joiningDate           DateTime
+  leavingDate           DateTime?
+  status                String    @default("active") // active, inactive, terminated
+  salary                Decimal?  @db.Decimal(10, 2)
+  userId                String?   @unique // Link to User if has system access
+  companyId             String
+  departmentId          String?
+  designationId         String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  // Relations
+  company           Company               @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  user              User?                 @relation(fields: [userId], references: [id], onDelete: SetNull)
+  department        Department?           @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  designation       Designation?          @relation(fields: [designationId], references: [id], onDelete: SetNull)
+  attendanceRecords Attendance[]
+  leaveRequests     LeaveRequest[]
+  payrolls          Payroll[]
+  customFields      EmployeeCustomField[]
+
+  @@index([companyId])
+  @@index([employeeId])
+  @@index([email])
+  @@index([departmentId])
+  @@map("employees")
+}
+
+model Department {
+  id          String   @id @default(cuid())
+  name        String
+  code        String?
+  description String?
+  companyId   String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  company      Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  employees    Employee[]
+  designations Designation[]
+
+  @@unique([companyId, name])
+  @@index([companyId])
+  @@map("departments")
+}
+
+model Designation {
+  id           String   @id @default(cuid())
+  name         String
+  code         String?
+  description  String?
+  departmentId String?
+  companyId    String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  // Relations
+  company    Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  department Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  employees  Employee[]
+
+  @@unique([companyId, name])
+  @@index([companyId])
+  @@map("designations")
+}
+
+model Attendance {
+  id            String    @id @default(cuid())
+  date          DateTime  @db.Date
+  checkIn       DateTime?
+  checkOut      DateTime?
+  breakDuration Int       @default(0) // in minutes
+  totalHours    Decimal?  @db.Decimal(5, 2)
+  status        String    @default("present") // present, absent, half-day, leave, holiday
+  notes         String?
+  employeeId    String
+  companyId     String
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  // Relations
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  company  Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([employeeId, date])
+  @@index([companyId])
+  @@index([employeeId])
+  @@index([date])
+  @@map("attendances")
+}
+
+model LeaveRequest {
+  id              String    @id @default(cuid())
+  type            String // annual, sick, casual, maternity, paternity, unpaid
+  startDate       DateTime  @db.Date
+  endDate         DateTime  @db.Date
+  days            Int
+  reason          String?   @db.Text
+  status          String    @default("pending") // pending, approved, rejected, cancelled
+  approvedBy      String?
+  approvedAt      DateTime?
+  rejectionReason String?   @db.Text
+  employeeId      String
+  companyId       String
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  // Relations
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  company  Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([companyId])
+  @@index([employeeId])
+  @@index([status])
+  @@map("leave_requests")
+}
+
+model Payroll {
+  id          String    @id @default(cuid())
+  month       Int // 1-12
+  year        Int
+  basicSalary Decimal   @db.Decimal(10, 2)
+  allowances  Decimal   @default(0) @db.Decimal(10, 2)
+  deductions  Decimal   @default(0) @db.Decimal(10, 2)
+  netSalary   Decimal   @db.Decimal(10, 2)
+  status      String    @default("draft") // draft, processed, paid
+  paidAt      DateTime?
+  notes       String?   @db.Text
+  employeeId  String
+  companyId   String
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  // Relations
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  company  Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([employeeId, month, year])
+  @@index([companyId])
+  @@index([employeeId])
+  @@map("payrolls")
+}
+
+// ==================== PAYMENT & INVOICE ====================
+
+model Invoice {
+  id                String    @id @default(cuid())
+  invoiceNumber     String    @unique
+  companyId         String
+  customerCompanyId String? // If billing another company
+  amount            Decimal   @db.Decimal(10, 2)
+  tax               Decimal   @default(0) @db.Decimal(10, 2)
+  totalAmount       Decimal   @db.Decimal(10, 2)
+  currency          String    @default("USD")
+  status            String    @default("draft") // draft, sent, paid, overdue, cancelled
+  dueDate           DateTime
+  paidDate          DateTime?
+  description       String?   @db.Text
+  items             Json? // Invoice line items
+  createdById       String
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  // Relations
+  company   Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdBy User      @relation("InvoiceCreator", fields: [createdById], references: [id])
+  payments  Payment[]
+
+  @@index([companyId])
+  @@index([invoiceNumber])
+  @@index([status])
+  @@map("invoices")
+}
+
+model Payment {
+  id            String    @id @default(cuid())
+  invoiceId     String
+  amount        Decimal   @db.Decimal(10, 2)
+  currency      String    @default("USD")
+  method        String // credit_card, bank_transfer, cash, cheque, paypal, stripe
+  transactionId String?
+  status        String    @default("pending") // pending, completed, failed, refunded
+  paidAt        DateTime?
+  notes         String?   @db.Text
+  userId        String
+  companyId     String
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  // Relations
+  invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id])
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([invoiceId])
+  @@index([companyId])
+  @@index([status])
+  @@map("payments")
+}
+
+// ==================== KANBAN BOARDS ====================
+
+model KanbanBoard {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  type        String // deal, task, lead, custom
+  companyId   String
+  createdById String
+  isPublic    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  company   Company        @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdBy User           @relation(fields: [createdById], references: [id])
+  columns   KanbanColumn[]
+  cards     KanbanCard[]
+
+  @@index([companyId])
+  @@index([type])
+  @@map("kanban_boards")
+}
+
+model KanbanColumn {
+  id        String   @id @default(cuid())
+  boardId   String
+  name      String
+  order     Int
+  color     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  board KanbanBoard  @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  cards KanbanCard[]
+
+  @@index([boardId])
+  @@map("kanban_columns")
+}
+
+model KanbanCard {
+  id           String    @id @default(cuid())
+  boardId      String
+  columnId     String
+  title        String
+  description  String?   @db.Text
+  order        Int
+  dueDate      DateTime?
+  assignedToId String?
+  createdById  String
+  metadata     Json? // Additional data for the card
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  // Relations
+  board      KanbanBoard  @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  column     KanbanColumn @relation(fields: [columnId], references: [id], onDelete: Cascade)
+  assignedTo User?        @relation("KanbanCardAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  createdBy  User         @relation("KanbanCardCreator", fields: [createdById], references: [id])
+  deal       Deal?
+
+  @@index([boardId])
+  @@index([columnId])
+  @@map("kanban_cards")
+}
+
+// ==================== CUSTOM DASHBOARDS ====================
+
+model Dashboard {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  companyId   String
+  isDefault   Boolean  @default(false)
+  layout      Json? // Dashboard layout configuration
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  company Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  widgets DashboardWidget[]
+
+  @@index([companyId])
+  @@map("dashboards")
+}
+
+model DashboardWidget {
+  id          String   @id @default(cuid())
+  dashboardId String
+  userId      String? // If user-specific widget
+  type        String // chart, table, metric, list, etc.
+  title       String
+  config      Json // Widget configuration
+  position    Json? // Position in dashboard
+  size        Json? // Size of widget
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  dashboard Dashboard @relation(fields: [dashboardId], references: [id], onDelete: Cascade)
+  user      User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([dashboardId])
+  @@index([userId])
+  @@map("dashboard_widgets")
+}
+
+// ==================== MASTER DATA ====================
+
+model ActivitySource {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  companyId   String
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, name])
+  @@index([companyId])
+  @@map("activity_sources")
+}
+
+model Status {
+  id        String   @id @default(cuid())
+  name      String
+  type      String // lead, deal, contact, task, etc.
+  color     String?
+  order     Int      @default(0)
+  companyId String
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, type, name])
+  @@index([companyId])
+  @@index([type])
+  @@map("statuses")
+}
+
+// ==================== CUSTOM FIELDS ====================
+
+model CustomField {
+  id         String   @id @default(cuid())
+  name       String
+  label      String
+  type       String // text, number, email, date, select, multiselect, textarea, etc.
+  entityType String // lead, contact, deal, account, employee, etc.
+  options    Json? // For select/multiselect fields
+  isRequired Boolean  @default(false)
+  order      Int      @default(0)
+  companyId  String
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  // Relations
+  company        Company               @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  leadValues     LeadCustomField[]
+  contactValues  ContactCustomField[]
+  accountValues  AccountCustomField[]
+  dealValues     DealCustomField[]
+  employeeValues EmployeeCustomField[]
+
+  @@unique([companyId, entityType, name])
+  @@index([companyId])
+  @@index([entityType])
+  @@map("custom_fields")
+}
+
+model LeadCustomField {
+  id            String   @id @default(cuid())
+  leadId        String
+  customFieldId String
+  value         String?  @db.Text
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  // Relations
+  lead        Lead        @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  customField CustomField @relation(fields: [customFieldId], references: [id], onDelete: Cascade)
+
+  @@unique([leadId, customFieldId])
+  @@index([leadId])
+  @@map("lead_custom_fields")
+}
+
+model ContactCustomField {
+  id            String   @id @default(cuid())
+  contactId     String
+  customFieldId String
+  value         String?  @db.Text
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  // Relations
+  contact     Contact     @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  customField CustomField @relation(fields: [customFieldId], references: [id], onDelete: Cascade)
+
+  @@unique([contactId, customFieldId])
+  @@index([contactId])
+  @@map("contact_custom_fields")
+}
+
+model AccountCustomField {
+  id            String   @id @default(cuid())
+  accountId     String
+  customFieldId String
+  value         String?  @db.Text
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  // Relations
+  account     Account     @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  customField CustomField @relation(fields: [customFieldId], references: [id], onDelete: Cascade)
+
+  @@unique([accountId, customFieldId])
+  @@index([accountId])
+  @@map("account_custom_fields")
+}
+
+model DealCustomField {
+  id            String   @id @default(cuid())
+  dealId        String
+  customFieldId String
+  value         String?  @db.Text
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  // Relations
+  deal        Deal        @relation(fields: [dealId], references: [id], onDelete: Cascade)
+  customField CustomField @relation(fields: [customFieldId], references: [id], onDelete: Cascade)
+
+  @@unique([dealId, customFieldId])
+  @@index([dealId])
+  @@map("deal_custom_fields")
+}
+
+model EmployeeCustomField {
+  id            String   @id @default(cuid())
+  employeeId    String
+  customFieldId String
+  value         String?  @db.Text
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  // Relations
+  employee    Employee    @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  customField CustomField @relation(fields: [customFieldId], references: [id], onDelete: Cascade)
+
+  @@unique([employeeId, customFieldId])
+  @@index([employeeId])
+  @@map("employee_custom_fields")
+}
+
+// ==================== IMPORT/EXPORT ====================
+
+model ImportLog {
+  id          String   @id @default(cuid())
+  entityType  String // lead, contact, deal, employee, etc.
+  fileName    String
+  totalRows   Int
+  successRows Int
+  failedRows  Int
+  errors      Json? // Array of error messages
+  status      String   @default("processing") // processing, completed, failed
+  companyId   String
+  userId      String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([companyId])
+  @@index([userId])
+  @@index([entityType])
+  @@map("import_logs")
+}
+
+model ExportLog {
+  id         String   @id @default(cuid())
+  entityType String
+  fileName   String
+  filters    Json? // Export filters
+  format     String   @default("xlsx") // xlsx, csv, pdf
+  status     String   @default("processing") // processing, completed, failed
+  filePath   String?
+  companyId  String
+  userId     String
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  // Relations
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([companyId])
+  @@index([userId])
+  @@index([entityType])
+  @@map("export_logs")
+}
+
+// ==================== EDIT LOG / AUDIT TRAIL ====================
+
+model EditLog {
+  id         String   @id @default(cuid())
+  entityType String // lead, contact, deal, account, employee, etc.
+  entityId   String // ID of the entity being edited
+  action     String // create, update, delete
+  fieldName  String? // Name of the field that changed
+  oldValue   String?  @db.Text // Previous value
+  newValue   String?  @db.Text // New value
+  changes    Json? // Complete change object
+  ipAddress  String?
+  userAgent  String?
+  companyId  String
+  userId     String
+  createdAt  DateTime @default(now())
+
+  // Relations
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([companyId])
+  @@index([userId])
+  @@index([entityType])
+  @@index([entityId])
+  @@index([entityType, entityId])
+  @@index([createdAt])
+  @@map("edit_logs")
+}

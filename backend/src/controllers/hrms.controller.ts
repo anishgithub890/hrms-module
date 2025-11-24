@@ -1,0 +1,435 @@
+import { Response, NextFunction } from 'express';
+import { AuthRequest } from '../types';
+import { HRMSService } from '../services/hrms.service';
+import { sendSuccess, sendError, sendPaginated, getPaginationParams } from '../utils/response';
+
+const hrmsService = new HRMSService();
+
+export class HRMSController {
+  // ==================== EMPLOYEES ====================
+  async createEmployee(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        return sendError(res, 'Unauthorized', 401);
+      }
+
+      const employee = await hrmsService.createEmployee(
+        req.body,
+        req.user.companyId
+      );
+      sendSuccess(res, employee, 'Employee created successfully', 201);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getEmployees(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        return sendError(res, 'Unauthorized', 401);
+      }
+
+      const pagination = getPaginationParams(req.query);
+      const filters: any = {};
+
+      if (req.query.departmentId) filters.departmentId = req.query.departmentId;
+      if (req.query.designationId) filters.designationId = req.query.designationId;
+      if (req.query.status) filters.status = req.query.status;
+      if (req.query.search) {
+        filters.OR = [
+          { firstName: { contains: req.query.search as string, mode: 'insensitive' } },
+          { lastName: { contains: req.query.search as string, mode: 'insensitive' } },
+          { employeeId: { contains: req.query.search as string, mode: 'insensitive' } },
+          { email: { contains: req.query.search as string, mode: 'insensitive' } },
+        ];
+      }
+
+      const { employees, total } = await hrmsService.getEmployees(
+        req.user.companyId,
+        pagination,
+        filters
+      );
+
+      sendPaginated(res, employees, { ...pagination, total });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getEmployeeById(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        return sendError(res, 'Unauthorized', 401);
+      }
+
+      const employee = await hrmsService.getEmployeeById(req.params.id, req.user.companyId);
+      sendSuccess(res, employee);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async updateEmployee(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        return sendError(res, 'Unauthorized', 401);
+      }
+
+      const employee = await hrmsService.updateEmployee(
+        req.params.id,
+        req.body,
+        req.user.companyId
+      );
+      sendSuccess(res, employee, 'Employee updated successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async deleteEmployee(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        return sendError(res, 'Unauthorized', 401);
+      }
+
+      await hrmsService.deleteEmployee(req.params.id, req.user.companyId);
+      sendSuccess(res, null, 'Employee deleted successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // ==================== DEPARTMENTS ====================
+  async createDepartment(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        return sendError(res, 'Unauthorized', 401);
+      }
+
+      const department = await hrmsService.createDepartment(
+        req.body,
+        req.user.companyId
+      );
+      sendSuccess(res, department, 'Department created successfully', 201);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getDepartments(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        return sendError(res, 'Unauthorized', 401);
+      }
+
+      const departments = await hrmsService.getDepartments(req.user.companyId);
+      sendSuccess(res, departments);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async updateDepartment(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        return sendError(res, 'Unauthorized', 401);
+      }
+
+      const department = await hrmsService.updateDepartment(
+        req.params.id,
+        req.body,
+        req.user.companyId
+      );
+      sendSuccess(res, department, 'Department updated successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async deleteDepartment(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        return sendError(res, 'Unauthorized', 401);
+      }
+
+      await hrmsService.deleteDepartment(req.params.id, req.user.companyId);
+      sendSuccess(res, null, 'Department deleted successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // ==================== DESIGNATIONS ====================
+  async createDesignation(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        return sendError(res, 'Unauthorized', 401);
+      }
+
+      const designation = await hrmsService.createDesignation(
+        req.body,
+        req.user.companyId
+      );
+      sendSuccess(res, designation, 'Designation created successfully', 201);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getDesignations(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        return sendError(res, 'Unauthorized', 401);
+      }
+
+      const designations = await hrmsService.getDesignations(
+        req.user.companyId,
+        req.query.departmentId as string | undefined
+      );
+      sendSuccess(res, designations);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async updateDesignation(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        return sendError(res, 'Unauthorized', 401);
+      }
+
+      const designation = await hrmsService.updateDesignation(
+        req.params.id,
+        req.body,
+        req.user.companyId
+      );
+      sendSuccess(res, designation, 'Designation updated successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async deleteDesignation(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        return sendError(res, 'Unauthorized', 401);
+      }
+
+      await hrmsService.deleteDesignation(req.params.id, req.user.companyId);
+      sendSuccess(res, null, 'Designation deleted successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // ==================== ATTENDANCE ====================
+  async createAttendance(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        return sendError(res, 'Unauthorized', 401);
+      }
+
+      const attendance = await hrmsService.createAttendance(
+        req.body,
+        req.user.companyId
+      );
+      sendSuccess(res, attendance, 'Attendance created successfully', 201);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getAttendance(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        return sendError(res, 'Unauthorized', 401);
+      }
+
+      const pagination = getPaginationParams(req.query);
+      const filters: any = {};
+
+      if (req.query.employeeId) filters.employeeId = req.query.employeeId;
+      if (req.query.date) {
+        const date = new Date(req.query.date as string);
+        filters.date = date;
+      }
+      if (req.query.status) filters.status = req.query.status;
+
+      const { attendances, total } = await hrmsService.getAttendance(
+        req.user.companyId,
+        pagination,
+        filters
+      );
+
+      sendPaginated(res, attendances, { ...pagination, total });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async checkIn(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        return sendError(res, 'Unauthorized', 401);
+      }
+
+      const employeeId = req.body.employeeId || req.user.id;
+      const attendance = await hrmsService.markCheckIn(employeeId, req.user.companyId);
+      sendSuccess(res, attendance, 'Checked in successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async checkOut(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        return sendError(res, 'Unauthorized', 401);
+      }
+
+      const employeeId = req.body.employeeId || req.user.id;
+      const attendance = await hrmsService.markCheckOut(employeeId, req.user.companyId);
+      sendSuccess(res, attendance, 'Checked out successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // ==================== LEAVE REQUESTS ====================
+  async createLeaveRequest(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        return sendError(res, 'Unauthorized', 401);
+      }
+
+      const employeeId = req.body.employeeId || req.user.id;
+      const leaveRequest = await hrmsService.createLeaveRequest(
+        req.body,
+        req.user.companyId,
+        employeeId
+      );
+      sendSuccess(res, leaveRequest, 'Leave request created successfully', 201);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getLeaveRequests(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        return sendError(res, 'Unauthorized', 401);
+      }
+
+      const pagination = getPaginationParams(req.query);
+      const filters: any = {};
+
+      if (req.query.employeeId) filters.employeeId = req.query.employeeId;
+      if (req.query.status) filters.status = req.query.status;
+      if (req.query.type) filters.type = req.query.type;
+
+      const { leaveRequests, total } = await hrmsService.getLeaveRequests(
+        req.user.companyId,
+        pagination,
+        filters
+      );
+
+      sendPaginated(res, leaveRequests, { ...pagination, total });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async approveLeaveRequest(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        return sendError(res, 'Unauthorized', 401);
+      }
+
+      const leaveRequest = await hrmsService.approveLeaveRequest(
+        req.params.id,
+        req.user.companyId,
+        req.user.id
+      );
+      sendSuccess(res, leaveRequest, 'Leave request approved successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async rejectLeaveRequest(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        return sendError(res, 'Unauthorized', 401);
+      }
+
+      const leaveRequest = await hrmsService.rejectLeaveRequest(
+        req.params.id,
+        req.user.companyId,
+        req.body.rejectionReason
+      );
+      sendSuccess(res, leaveRequest, 'Leave request rejected successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // ==================== PAYROLL ====================
+  async createPayroll(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        return sendError(res, 'Unauthorized', 401);
+      }
+
+      const payroll = await hrmsService.createPayroll(
+        req.body,
+        req.user.companyId
+      );
+      sendSuccess(res, payroll, 'Payroll created successfully', 201);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getPayrolls(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        return sendError(res, 'Unauthorized', 401);
+      }
+
+      const pagination = getPaginationParams(req.query);
+      const filters: any = {};
+
+      if (req.query.employeeId) filters.employeeId = req.query.employeeId;
+      if (req.query.month) filters.month = parseInt(req.query.month as string);
+      if (req.query.year) filters.year = parseInt(req.query.year as string);
+      if (req.query.status) filters.status = req.query.status;
+
+      const { payrolls, total } = await hrmsService.getPayrolls(
+        req.user.companyId,
+        pagination,
+        filters
+      );
+
+      sendPaginated(res, payrolls, { ...pagination, total });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async processPayroll(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        return sendError(res, 'Unauthorized', 401);
+      }
+
+      const payroll = await hrmsService.processPayroll(
+        req.params.id,
+        req.user.companyId
+      );
+      sendSuccess(res, payroll, 'Payroll processed successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+}
+
