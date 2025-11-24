@@ -17,6 +17,16 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { EmployeeForm } from '@/components/hrms/employee-form';
 import { useAuth } from '@/hooks/use-auth';
 
@@ -29,6 +39,8 @@ export default function EmployeesPage() {
   const [search, setSearch] = useState('');
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [selectedEmployee, setSelectedEmployee] = useState<Employee | null>(null);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [employeeToDelete, setEmployeeToDelete] = useState<Employee | null>(null);
 
   // Check if user can manage employees (Company Admin or Super Admin)
   const canManageEmployees = isCompanyAdmin() || isSuperAdmin();
@@ -54,17 +66,23 @@ export default function EmployeesPage() {
     fetchEmployees();
   }, [page, search]);
 
-  const handleDelete = async (employee: Employee) => {
+  const handleDeleteClick = (employee: Employee) => {
     if (!canManageEmployees) {
       toast.error('You do not have permission to delete employees');
       return;
     }
+    setEmployeeToDelete(employee);
+    setDeleteDialogOpen(true);
+  };
 
-    if (!confirm('Are you sure you want to delete this employee?')) return;
+  const handleDeleteConfirm = async () => {
+    if (!employeeToDelete) return;
 
     try {
-      await hrmsApi.deleteEmployee(employee.id);
+      await hrmsApi.deleteEmployee(employeeToDelete.id);
       toast.success('Employee deleted successfully');
+      setDeleteDialogOpen(false);
+      setEmployeeToDelete(null);
       fetchEmployees();
     } catch (error: any) {
       toast.error(error.response?.data?.message || 'Failed to delete employee');
@@ -114,10 +132,12 @@ export default function EmployeesPage() {
       header: 'Phone',
     },
     {
-      key: 'employmentType',
-      header: 'Type',
+      key: 'departmentId',
+      header: 'Department',
       render: (row: Employee) => (
-        <Badge variant="secondary">{row.employmentType}</Badge>
+        <Badge variant="outline">
+          {row.departmentId ? 'Assigned' : 'Unassigned'}
+        </Badge>
       ),
     },
     {
@@ -157,7 +177,7 @@ export default function EmployeesPage() {
           columns={columns}
           loading={loading}
           onEdit={canManageEmployees ? handleEdit : undefined}
-          onDelete={canManageEmployees ? handleDelete : undefined}
+          onDelete={canManageEmployees ? handleDeleteClick : undefined}
           onSearch={setSearch}
           searchPlaceholder="Search employees..."
           pagination={{
@@ -168,6 +188,26 @@ export default function EmployeesPage() {
             onPageChange: setPage,
           }}
         />
+
+        <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+              <AlertDialogDescription>
+                This action cannot be undone. This will permanently delete the employee
+                {employeeToDelete && ` "${employeeToDelete.firstName} ${employeeToDelete.lastName}"`} and all associated data.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel onClick={() => setEmployeeToDelete(null)}>
+                Cancel
+              </AlertDialogCancel>
+              <AlertDialogAction onClick={handleDeleteConfirm} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+                Delete
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
 
         {canManageEmployees && (
           <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>

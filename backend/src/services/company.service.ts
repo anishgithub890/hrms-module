@@ -191,6 +191,11 @@ export class CompanyService {
         _count: {
           select: {
             users: true,
+            employees: true,
+            leads: true,
+            contacts: true,
+            deals: true,
+            accounts: true,
           },
         },
       },
@@ -213,6 +218,7 @@ export class CompanyService {
     zipCode?: string;
     website?: string;
     logo?: string;
+    taxId?: string;
   }) {
     const company = await prisma.company.update({
       where: { id: companyId },

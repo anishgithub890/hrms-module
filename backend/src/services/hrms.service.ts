@@ -17,11 +17,24 @@ export class HRMSService {
       throw new AppError('Employee ID already exists', 400);
     }
 
+    // Convert date strings to DateTime objects
+    const employeeData: any = {
+      ...data,
+      companyId,
+    };
+
+    if (data.joiningDate) {
+      employeeData.joiningDate = new Date(data.joiningDate);
+    }
+    if (data.dateOfBirth) {
+      employeeData.dateOfBirth = new Date(data.dateOfBirth);
+    }
+    if (data.leavingDate) {
+      employeeData.leavingDate = new Date(data.leavingDate);
+    }
+
     return await prisma.employee.create({
-      data: {
-        ...data,
-        companyId,
-      },
+      data: employeeData,
       include: {
         department: true,
         designation: true,
@@ -100,9 +113,22 @@ export class HRMSService {
 
   async updateEmployee(id: string, data: any, companyId: string) {
     await this.getEmployeeById(id, companyId);
+
+    // Convert date strings to DateTime objects
+    const updateData: any = { ...data };
+    if (data.joiningDate) {
+      updateData.joiningDate = new Date(data.joiningDate);
+    }
+    if (data.dateOfBirth) {
+      updateData.dateOfBirth = new Date(data.dateOfBirth);
+    }
+    if (data.leavingDate) {
+      updateData.leavingDate = new Date(data.leavingDate);
+    }
+
     return await prisma.employee.update({
       where: { id },
-      data,
+      data: updateData,
       include: {
         department: true,
         designation: true,

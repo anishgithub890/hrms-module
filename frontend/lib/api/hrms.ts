@@ -1,5 +1,5 @@
 import { apiClient } from '../api-client';
-import { ApiResponse, Employee, Department, Attendance, LeaveRequest, PaginationParams, FilterParams } from '../types';
+import { ApiResponse, Employee, Department, Designation, Attendance, LeaveRequest, PaginationParams, FilterParams } from '../types';
 
 export const hrmsApi = {
   // Employees
@@ -34,6 +34,23 @@ export const hrmsApi = {
   },
   deleteDepartment: async (id: string) => {
     return apiClient.delete<ApiResponse>(`/hrms/departments/${id}`);
+  },
+
+  // Designations
+  getDesignations: async (departmentId?: string) => {
+    return apiClient.get<ApiResponse<Designation[]>>('/hrms/designations', departmentId ? { departmentId } : undefined);
+  },
+  getDesignation: async (id: string) => {
+    return apiClient.get<ApiResponse<Designation>>(`/hrms/designations/${id}`);
+  },
+  createDesignation: async (data: Partial<Designation>) => {
+    return apiClient.post<ApiResponse<Designation>>('/hrms/designations', data);
+  },
+  updateDesignation: async (id: string, data: Partial<Designation>) => {
+    return apiClient.put<ApiResponse<Designation>>(`/hrms/designations/${id}`, data);
+  },
+  deleteDesignation: async (id: string) => {
+    return apiClient.delete<ApiResponse>(`/hrms/designations/${id}`);
   },
 
   // Attendance

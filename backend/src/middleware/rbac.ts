@@ -14,8 +14,8 @@ export const checkPermission = (permissionSlug: string) => {
         throw new AppError('Authentication required', 401);
       }
 
-      // Super admin has all permissions
-      if (authReq.user.isSuperAdmin) {
+      // Super admin and company admin have all permissions for their company
+      if (authReq.user.isSuperAdmin || authReq.user.isCompanyAdmin) {
         return next();
       }
 
@@ -88,7 +88,7 @@ export const checkCompanyAccess = () => {
       }
 
       // Super admin can access all companies
-      if (authReq.user.role.slug === 'super_admin') {
+      if (authReq.user.isSuperAdmin) {
         return next();
       }
 

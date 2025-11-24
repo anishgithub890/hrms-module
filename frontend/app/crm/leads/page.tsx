@@ -17,6 +17,16 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { LeadForm } from '@/components/crm/lead-form';
 
 export default function LeadsPage() {
@@ -27,6 +37,8 @@ export default function LeadsPage() {
   const [search, setSearch] = useState('');
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [selectedLead, setSelectedLead] = useState<Lead | null>(null);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [leadToDelete, setLeadToDelete] = useState<Lead | null>(null);
 
   const fetchLeads = async () => {
     setLoading(true);
@@ -49,12 +61,19 @@ export default function LeadsPage() {
     fetchLeads();
   }, [page, search]);
 
-  const handleDelete = async (lead: Lead) => {
-    if (!confirm('Are you sure you want to delete this lead?')) return;
+  const handleDeleteClick = (lead: Lead) => {
+    setLeadToDelete(lead);
+    setDeleteDialogOpen(true);
+  };
+
+  const handleDeleteConfirm = async () => {
+    if (!leadToDelete) return;
 
     try {
-      await crmApi.deleteLead(lead.id);
+      await crmApi.deleteLead(leadToDelete.id);
       toast.success('Lead deleted successfully');
+      setDeleteDialogOpen(false);
+      setLeadToDelete(null);
       fetchLeads();
     } catch (error: any) {
       toast.error(error.response?.data?.message || 'Failed to delete lead');
@@ -135,7 +154,7 @@ export default function LeadsPage() {
           columns={columns}
           loading={loading}
           onEdit={handleEdit}
-          onDelete={handleDelete}
+          onDelete={handleDeleteClick}
           onSearch={setSearch}
           searchPlaceholder="Search leads..."
           pagination={{
@@ -146,6 +165,26 @@ export default function LeadsPage() {
             onPageChange: setPage,
           }}
         />
+
+        <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+              <AlertDialogDescription>
+                This action cannot be undone. This will permanently delete the lead
+                {leadToDelete && ` "${leadToDelete.firstName} ${leadToDelete.lastName}"`} and all associated data.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel onClick={() => setLeadToDelete(null)}>
+                Cancel
+              </AlertDialogCancel>
+              <AlertDialogAction onClick={handleDeleteConfirm} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+                Delete
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
 
         <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
           <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">

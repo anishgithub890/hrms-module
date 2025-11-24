@@ -14,7 +14,8 @@ import { Company } from '@/lib/types';
 import toast from 'react-hot-toast';
 import { useState } from 'react';
 
-const companySchema = z.object({
+// Schema for super admin (all fields)
+const fullCompanySchema = z.object({
   name: z.string().min(2, 'Company name is required'),
   slug: z.string().min(2, 'Slug is required'),
   email: z.string().email('Invalid email address'),
@@ -24,20 +25,38 @@ const companySchema = z.object({
   state: z.string().optional(),
   country: z.string().optional(),
   zipCode: z.string().optional(),
+  website: z.string().optional(),
+  logo: z.string().optional(),
   maxUsers: z.number().min(1, 'User limit must be at least 1'),
   subscriptionPlan: z.enum(['basic', 'premium', 'enterprise']),
   licenseExpiryDate: z.string().optional(),
   isActive: z.boolean().optional(),
 });
 
-type CompanyFormData = z.infer<typeof companySchema>;
+// Schema for company admin (limited fields)
+const companyAdminSchema = z.object({
+  phone: z.string().optional(),
+  address: z.string().optional(),
+  city: z.string().optional(),
+  state: z.string().optional(),
+  country: z.string().optional(),
+  zipCode: z.string().optional(),
+  website: z.string().optional(),
+  logo: z.string().optional(),
+  taxId: z.string().optional(),
+});
+
+type FullCompanyFormData = z.infer<typeof fullCompanySchema>;
+type CompanyAdminFormData = z.infer<typeof companyAdminSchema>;
+type CompanyFormData = FullCompanyFormData | CompanyAdminFormData;
 
 interface CompanyFormProps {
   company?: Company | null;
   onSuccess: () => void;
+  isCompanyAdmin?: boolean; // If true, only show editable fields for company admin
 }
 
-export function CompanyForm({ company, onSuccess }: CompanyFormProps) {
+export function CompanyForm({ company, onSuccess, isCompanyAdmin = false }: CompanyFormProps) {
   const [isLoading, setIsLoading] = useState(false);
   const {
     register,
@@ -46,25 +65,40 @@ export function CompanyForm({ company, onSuccess }: CompanyFormProps) {
     setValue,
     watch,
   } = useForm<CompanyFormData>({
-    resolver: zodResolver(companySchema),
+    resolver: zodResolver(isCompanyAdmin ? companyAdminSchema : fullCompanySchema),
     defaultValues: company
-      ? {
-          name: company.name,
-          slug: company.slug,
-          email: company.email,
-          phone: company.phone,
-          address: company.address,
-          city: company.city,
-          state: company.state,
-          country: company.country,
-          zipCode: company.zipCode,
-          maxUsers: company.maxUsers,
-          subscriptionPlan: company.subscriptionPlan,
-          licenseExpiryDate: company.licenseExpiryDate
-            ? new Date(company.licenseExpiryDate).toISOString().split('T')[0]
-            : undefined,
-          isActive: company.isActive,
-        }
+      ? isCompanyAdmin
+        ? {
+            phone: company.phone,
+            address: company.address,
+            city: company.city,
+            state: company.state,
+            country: company.country,
+            zipCode: company.zipCode,
+            website: company.website,
+            logo: company.logo,
+            taxId: company.taxId,
+          }
+        : {
+            name: company.name,
+            slug: company.slug,
+            email: company.email,
+            phone: company.phone,
+            address: company.address,
+            city: company.city,
+            state: company.state,
+            country: company.country,
+            zipCode: company.zipCode,
+            website: company.website,
+            logo: company.logo,
+            taxId: company.taxId,
+            maxUsers: company.maxUsers,
+            subscriptionPlan: company.subscriptionPlan,
+            licenseExpiryDate: company.licenseExpiryDate
+              ? new Date(company.licenseExpiryDate).toISOString().split('T')[0]
+              : undefined,
+            isActive: company.isActive,
+          }
       : {
           maxUsers: 10,
           subscriptionPlan: 'basic',
@@ -75,11 +109,17 @@ export function CompanyForm({ company, onSuccess }: CompanyFormProps) {
   const onSubmit = async (data: CompanyFormData) => {
     setIsLoading(true);
     try {
-      if (company) {
-        await companyApi.updateCompany(company.id, data);
+      if (isCompanyAdmin && company) {
+        // Company admin can only update limited fields
+        await companyApi.updateMyCompany(data as CompanyAdminFormData);
+        toast.success('Company updated successfully');
+      } else if (company) {
+        // Super admin updating company
+        await companyApi.updateCompany(company.id, data as FullCompanyFormData);
         toast.success('Company updated successfully');
       } else {
-        await companyApi.createCompany(data);
+        // Super admin creating new company
+        await companyApi.createCompany(data as FullCompanyFormData);
         toast.success('Company created successfully');
       }
       onSuccess();
@@ -92,30 +132,41 @@ export function CompanyForm({ company, onSuccess }: CompanyFormProps) {
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-      <div className="grid grid-cols-2 gap-4">
-        <div className="space-y-2">
-          <Label htmlFor="name">Company Name *</Label>
-          <Input id="name" {...register('name')} />
-          {errors.name && <p className="text-sm text-destructive">{errors.name.message}</p>}
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="slug">Slug *</Label>
-          <Input id="slug" {...register('slug')} placeholder="company-slug" />
-          {errors.slug && <p className="text-sm text-destructive">{errors.slug.message}</p>}
-        </div>
-      </div>
+      {!isCompanyAdmin && (
+        <>
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="name">Company Name *</Label>
+              <Input id="name" {...register('name' as keyof CompanyFormData)} />
+              {(errors as any).name && <p className="text-sm text-destructive">{(errors as any).name.message}</p>}
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="slug">Slug *</Label>
+              <Input id="slug" {...register('slug' as keyof CompanyFormData)} placeholder="company-slug" />
+              {(errors as any).slug && <p className="text-sm text-destructive">{(errors as any).slug.message}</p>}
+            </div>
+          </div>
 
-      <div className="grid grid-cols-2 gap-4">
-        <div className="space-y-2">
-          <Label htmlFor="email">Email *</Label>
-          <Input id="email" type="email" {...register('email')} />
-          {errors.email && <p className="text-sm text-destructive">{errors.email.message}</p>}
-        </div>
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="email">Email *</Label>
+              <Input id="email" type="email" {...register('email' as keyof CompanyFormData)} />
+              {(errors as any).email && <p className="text-sm text-destructive">{(errors as any).email.message}</p>}
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="phone">Phone</Label>
+              <Input id="phone" {...register('phone')} />
+            </div>
+          </div>
+        </>
+      )}
+
+      {isCompanyAdmin && (
         <div className="space-y-2">
           <Label htmlFor="phone">Phone</Label>
           <Input id="phone" {...register('phone')} />
         </div>
-      </div>
+      )}
 
       <div className="space-y-2">
         <Label htmlFor="address">Address</Label>
@@ -144,48 +195,77 @@ export function CompanyForm({ company, onSuccess }: CompanyFormProps) {
 
       <div className="grid grid-cols-2 gap-4">
         <div className="space-y-2">
-          <Label htmlFor="maxUsers">Max Users *</Label>
-          <Input
-            id="maxUsers"
-            type="number"
-            {...register('maxUsers', { valueAsNumber: true })}
-          />
-          {errors.maxUsers && (
-            <p className="text-sm text-destructive">{errors.maxUsers.message}</p>
-          )}
+          <Label htmlFor="website">Website</Label>
+          <Input id="website" {...register('website')} placeholder="https://example.com" />
         </div>
         <div className="space-y-2">
-          <Label htmlFor="subscriptionPlan">Subscription Plan *</Label>
-          <Select
-            value={watch('subscriptionPlan')}
-            onValueChange={(value) => setValue('subscriptionPlan', value as any)}
-          >
-            <SelectTrigger>
-              <SelectValue placeholder="Select plan" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="basic">Basic</SelectItem>
-              <SelectItem value="premium">Premium</SelectItem>
-              <SelectItem value="enterprise">Enterprise</SelectItem>
-            </SelectContent>
-          </Select>
+          <Label htmlFor="logo">Logo URL</Label>
+          <Input id="logo" {...register('logo')} placeholder="https://example.com/logo.png" />
         </div>
       </div>
 
-      <div className="space-y-2">
-        <Label htmlFor="licenseExpiryDate">License Expiry Date</Label>
-        <Input id="licenseExpiryDate" type="date" {...register('licenseExpiryDate')} />
-      </div>
-
-      {company && (
-        <div className="flex items-center space-x-2">
-          <Switch
-            id="isActive"
-            checked={watch('isActive')}
-            onCheckedChange={(checked) => setValue('isActive', checked)}
-          />
-          <Label htmlFor="isActive">Active</Label>
+      {isCompanyAdmin && (
+        <div className="space-y-2">
+          <Label htmlFor="taxId">Tax ID</Label>
+          <Input id="taxId" {...register('taxId')} placeholder="Enter tax identification number" />
         </div>
+      )}
+
+      {!isCompanyAdmin && (
+        <div className="space-y-2">
+          <Label htmlFor="taxId">Tax ID</Label>
+          <Input id="taxId" {...register('taxId' as any)} placeholder="Enter tax identification number" />
+        </div>
+      )}
+
+      {!isCompanyAdmin && (
+        <>
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="maxUsers">Max Users *</Label>
+              <Input
+                id="maxUsers"
+                type="number"
+                {...register('maxUsers' as keyof CompanyFormData, { valueAsNumber: true })}
+              />
+              {(errors as any).maxUsers && (
+                <p className="text-sm text-destructive">{(errors as any).maxUsers.message}</p>
+              )}
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="subscriptionPlan">Subscription Plan *</Label>
+              <Select
+                value={watch('subscriptionPlan' as any)}
+                onValueChange={(value) => setValue('subscriptionPlan' as any, value as any)}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select plan" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="basic">Basic</SelectItem>
+                  <SelectItem value="premium">Premium</SelectItem>
+                  <SelectItem value="enterprise">Enterprise</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="licenseExpiryDate">License Expiry Date</Label>
+            <Input id="licenseExpiryDate" type="date" {...register('licenseExpiryDate' as any)} />
+          </div>
+
+          {company && (
+            <div className="flex items-center space-x-2">
+              <Switch
+                id="isActive"
+                checked={watch('isActive' as any)}
+                onCheckedChange={(checked) => setValue('isActive' as any, checked)}
+              />
+              <Label htmlFor="isActive">Active</Label>
+            </div>
+          )}
+        </>
       )}
 
       <div className="flex justify-end gap-2">

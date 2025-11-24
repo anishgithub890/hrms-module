@@ -165,6 +165,8 @@ export class CompanyController {
         return sendError(res, 'Unauthorized', 401);
       }
 
+      // Allow company admin or super admin to get company details
+      // Regular users can also view their company info (read-only)
       const company = await companyService.getMyCompany(req.user.companyId);
       sendSuccess(res, company, 'Company retrieved successfully');
     } catch (error) {

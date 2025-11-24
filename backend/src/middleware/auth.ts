@@ -44,7 +44,30 @@ export const authenticate = async (
       throw new AppError('Company license has expired', 403);
     }
 
-    authReq.user = user;
+    // Ensure isCompanyAdmin and isSuperAdmin flags are set correctly based on role
+    // This handles cases where the flags might not be set in the database
+    const isSuperAdmin = user.role.slug === 'super_admin';
+    const isCompanyAdmin = user.role.slug === 'company_admin';
+    
+    // Update flags if they don't match the role (async, don't wait)
+    if (user.isSuperAdmin !== isSuperAdmin || user.isCompanyAdmin !== isCompanyAdmin) {
+      prisma.user.update({
+        where: { id: user.id },
+        data: {
+          isSuperAdmin,
+          isCompanyAdmin,
+        },
+      }).catch(() => {
+        // Silently fail - flags will be set correctly on next request
+      });
+    }
+
+    // Set the flags on the user object for this request
+    authReq.user = {
+      ...user,
+      isSuperAdmin,
+      isCompanyAdmin,
+    };
     next();
   } catch (error) {
     if (error instanceof AppError) {
@@ -76,7 +99,15 @@ export const optionalAuth = async (
       });
 
       if (user && user.isActive && user.company.isActive) {
-        authReq.user = user;
+        // Ensure isCompanyAdmin and isSuperAdmin flags are set correctly based on role
+        const isSuperAdmin = user.role.slug === 'super_admin';
+        const isCompanyAdmin = user.role.slug === 'company_admin';
+        
+        authReq.user = {
+          ...user,
+          isSuperAdmin,
+          isCompanyAdmin,
+        };
       }
     }
     next();

@@ -42,12 +42,23 @@ export interface Company {
   state?: string;
   country?: string;
   zipCode?: string;
+  website?: string;
+  logo?: string;
+  taxId?: string;
   maxUsers: number;
   currentUserCount: number;
   isActive: boolean;
   subscriptionPlan: 'basic' | 'premium' | 'enterprise';
   licenseExpiryDate?: string;
   editLogEnabled: boolean;
+  _count?: {
+    users?: number;
+    employees?: number;
+    leads?: number;
+    contacts?: number;
+    deals?: number;
+    accounts?: number;
+  };
 }
 
 export interface Role {
@@ -218,6 +229,23 @@ export interface Department {
   code: string;
   description?: string;
   companyId: string;
+  _count?: {
+    employees: number;
+  };
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Designation {
+  id: string;
+  name: string;
+  code?: string;
+  description?: string;
+  departmentId?: string;
+  companyId: string;
+  _count?: {
+    employees: number;
+  };
   createdAt: string;
   updatedAt: string;
 }

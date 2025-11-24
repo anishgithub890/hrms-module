@@ -8,11 +8,11 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { DatePicker } from '@/components/ui/date-picker';
 import { hrmsApi } from '@/lib/api/hrms';
-import { Employee } from '@/lib/types';
+import { Employee, Department, Designation } from '@/lib/types';
 import toast from 'react-hot-toast';
 import { useState, useEffect } from 'react';
-import { Department } from '@/lib/types';
 
 const employeeSchema = z.object({
   employeeId: z.string().min(2, 'Employee ID is required'),
@@ -48,13 +48,7 @@ interface EmployeeFormProps {
 export function EmployeeForm({ employee, onSuccess }: EmployeeFormProps) {
   const [isLoading, setIsLoading] = useState(false);
   const [departments, setDepartments] = useState<Department[]>([]);
-
-  useEffect(() => {
-    // Fetch departments for dropdown
-    hrmsApi.getDepartments().then((response) => {
-      setDepartments(response.data || []);
-    });
-  }, []);
+  const [designations, setDesignations] = useState<Designation[]>([]);
 
   const {
     register,
@@ -97,6 +91,27 @@ export function EmployeeForm({ employee, onSuccess }: EmployeeFormProps) {
         },
   });
 
+  const selectedDepartmentId = watch('departmentId');
+
+  useEffect(() => {
+    // Fetch departments for dropdown
+    hrmsApi.getDepartments().then((response) => {
+      setDepartments(response.data || []);
+    });
+  }, []);
+
+  useEffect(() => {
+    // Fetch designations when department is selected
+    if (selectedDepartmentId && selectedDepartmentId !== 'none') {
+      hrmsApi.getDesignations(selectedDepartmentId).then((response) => {
+        setDesignations(response.data || []);
+      });
+    } else {
+      setDesignations([]);
+      setValue('designationId', undefined);
+    }
+  }, [selectedDepartmentId, setValue]);
+
   const onSubmit = async (data: EmployeeFormData) => {
     setIsLoading(true);
     try {
@@ -126,8 +141,14 @@ export function EmployeeForm({ employee, onSuccess }: EmployeeFormProps) {
           )}
         </div>
         <div className="space-y-2">
-          <Label htmlFor="joiningDate">Joining Date *</Label>
-          <Input id="joiningDate" type="date" {...register('joiningDate')} />
+          <Label>Joining Date *</Label>
+          <DatePicker
+            value={watch('joiningDate') ? new Date(watch('joiningDate') as string) : undefined}
+            onChange={(date) => {
+              setValue('joiningDate', date ? date.toISOString().split('T')[0] : '', { shouldValidate: true });
+            }}
+            placeholder="Select joining date"
+          />
           {errors.joiningDate && (
             <p className="text-sm text-destructive">{errors.joiningDate.message}</p>
           )}
@@ -167,8 +188,14 @@ export function EmployeeForm({ employee, onSuccess }: EmployeeFormProps) {
 
       <div className="grid grid-cols-2 gap-4">
         <div className="space-y-2">
-          <Label htmlFor="dateOfBirth">Date of Birth</Label>
-          <Input id="dateOfBirth" type="date" {...register('dateOfBirth')} />
+          <Label>Date of Birth</Label>
+          <DatePicker
+            value={watch('dateOfBirth') ? new Date(watch('dateOfBirth') as string) : undefined}
+            onChange={(date) => {
+              setValue('dateOfBirth', date ? date.toISOString().split('T')[0] : undefined);
+            }}
+            placeholder="Select date of birth"
+          />
         </div>
         <div className="space-y-2">
           <Label htmlFor="departmentId">Department</Label>
@@ -257,9 +284,32 @@ export function EmployeeForm({ employee, onSuccess }: EmployeeFormProps) {
         </div>
       </div>
 
-      <div className="space-y-2">
-        <Label htmlFor="country">Country</Label>
-        <Input id="country" {...register('country')} />
+      <div className="grid grid-cols-2 gap-4">
+        <div className="space-y-2">
+          <Label htmlFor="country">Country</Label>
+          <Input id="country" {...register('country')} />
+        </div>
+        <div className="space-y-2">
+          <Label>Leaving Date</Label>
+          <DatePicker
+            value={watch('leavingDate') ? new Date(watch('leavingDate') as string) : undefined}
+            onChange={(date) => {
+              setValue('leavingDate', date ? date.toISOString().split('T')[0] : undefined);
+            }}
+            placeholder="Select leaving date"
+          />
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-4">
+        <div className="space-y-2">
+          <Label htmlFor="emergencyContactName">Emergency Contact Name</Label>
+          <Input id="emergencyContactName" {...register('emergencyContactName')} />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="emergencyContactPhone">Emergency Contact Phone</Label>
+          <Input id="emergencyContactPhone" {...register('emergencyContactPhone')} />
+        </div>
       </div>
 
       <div className="flex justify-end gap-2">

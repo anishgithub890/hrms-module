@@ -83,7 +83,7 @@ const menuItems = [
     title: 'Companies',
     icon: Building2,
     href: '/companies',
-    roles: ['super_admin'],
+    roles: ['super_admin', 'company_admin'],
   },
   {
     title: 'Import/Export',
