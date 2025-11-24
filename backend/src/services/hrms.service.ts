@@ -89,6 +89,21 @@ export class HRMSService {
     return { employees, total };
   }
 
+  async getEmployeeByUserId(userId: string, companyId: string) {
+    const employee = await prisma.employee.findFirst({
+      where: {
+        userId,
+        companyId,
+      },
+    });
+
+    if (!employee) {
+      throw new AppError('Employee not found', 404);
+    }
+
+    return employee;
+  }
+
   async getEmployeeById(id: string, companyId: string) {
     const employee = await prisma.employee.findFirst({
       where: { id, companyId },
@@ -250,11 +265,33 @@ export class HRMSService {
 
   // ==================== ATTENDANCE ====================
   async createAttendance(data: any, companyId: string) {
+    const attendanceData: any = {
+      employeeId: data.employeeId,
+      companyId,
+      status: data.status || 'present',
+      notes: data.notes,
+      breakDuration: data.breakDuration || 0,
+    };
+
+    if (data.date) {
+      attendanceData.date = new Date(data.date);
+    }
+    if (data.checkIn) {
+      attendanceData.checkIn = new Date(data.checkIn);
+    }
+    if (data.checkOut) {
+      attendanceData.checkOut = new Date(data.checkOut);
+    }
+
+    // Calculate total hours if both check-in and check-out are provided
+    if (attendanceData.checkIn && attendanceData.checkOut) {
+      const totalMs = attendanceData.checkOut.getTime() - attendanceData.checkIn.getTime();
+      const totalHours = (totalMs / (1000 * 60 * 60)) - ((attendanceData.breakDuration || 0) / 60);
+      attendanceData.totalHours = totalHours > 0 ? totalHours : 0;
+    }
+
     return await prisma.attendance.create({
-      data: {
-        ...data,
-        companyId,
-      },
+      data: attendanceData,
       include: {
         employee: {
           select: {
@@ -274,13 +311,52 @@ export class HRMSService {
 
     const where: any = {
       companyId,
-      ...filters,
     };
+
+    if (filters.employeeId) {
+      where.employeeId = filters.employeeId;
+    }
+
+    if (filters.date) {
+      const filterDate = new Date(filters.date);
+      filterDate.setHours(0, 0, 0, 0);
+      const nextDay = new Date(filterDate);
+      nextDay.setDate(nextDay.getDate() + 1);
+      where.date = {
+        gte: filterDate,
+        lt: nextDay,
+      };
+    }
+
+    if (filters.status) {
+      where.status = filters.status;
+    }
+
+    if (filters.search) {
+      where.OR = [
+        {
+          employee: {
+            firstName: { contains: filters.search },
+          },
+        },
+        {
+          employee: {
+            lastName: { contains: filters.search },
+          },
+        },
+        {
+          employee: {
+            employeeId: { contains: filters.search },
+          },
+        },
+      ];
+    }
 
     const orderBy: any = {};
     if (sortBy) {
       orderBy[sortBy] = sortOrder || 'desc';
     } else {
+      orderBy.date = 'desc';
       orderBy.createdAt = 'desc';
     }
 
@@ -344,7 +420,19 @@ export class HRMSService {
       });
     }
 
-    return attendance;
+    return await prisma.attendance.findUnique({
+      where: { id: attendance.id },
+      include: {
+        employee: {
+          select: {
+            id: true,
+            employeeId: true,
+            firstName: true,
+            lastName: true,
+          },
+        },
+      },
+    });
   }
 
   async markCheckOut(employeeId: string, _companyId: string) {
@@ -373,12 +461,101 @@ export class HRMSService {
     const totalMs = checkOut.getTime() - checkIn.getTime();
     const totalHours = (totalMs / (1000 * 60 * 60)) - (attendance.breakDuration / 60);
 
-    return await prisma.attendance.update({
+    const updated = await prisma.attendance.update({
       where: { id: attendance.id },
       data: {
         checkOut,
         totalHours: totalHours > 0 ? totalHours : 0,
       },
+      include: {
+        employee: {
+          select: {
+            id: true,
+            employeeId: true,
+            firstName: true,
+            lastName: true,
+          },
+        },
+      },
+    });
+
+    return updated;
+  }
+
+  async getAttendanceById(id: string, companyId: string) {
+    const attendance = await prisma.attendance.findFirst({
+      where: {
+        id,
+        companyId,
+      },
+      include: {
+        employee: {
+          select: {
+            id: true,
+            employeeId: true,
+            firstName: true,
+            lastName: true,
+          },
+        },
+      },
+    });
+
+    if (!attendance) {
+      throw new AppError('Attendance record not found', 404);
+    }
+
+    return attendance;
+  }
+
+  async updateAttendance(id: string, data: any, companyId: string) {
+    await this.getAttendanceById(id, companyId);
+
+    const updateData: any = {};
+    if (data.status !== undefined) updateData.status = data.status;
+    if (data.notes !== undefined) updateData.notes = data.notes;
+    if (data.breakDuration !== undefined) updateData.breakDuration = data.breakDuration;
+    if (data.date) {
+      updateData.date = new Date(data.date);
+    }
+    if (data.checkIn) {
+      updateData.checkIn = new Date(data.checkIn);
+    }
+    if (data.checkOut) {
+      updateData.checkOut = new Date(data.checkOut);
+    }
+
+    // Recalculate total hours if check-in and/or check-out are updated
+    const existing = await prisma.attendance.findUnique({ where: { id } });
+    const checkIn = updateData.checkIn || existing?.checkIn;
+    const checkOut = updateData.checkOut || existing?.checkOut;
+    const breakDuration = updateData.breakDuration !== undefined ? updateData.breakDuration : (existing?.breakDuration || 0);
+
+    if (checkIn && checkOut) {
+      const totalMs = new Date(checkOut).getTime() - new Date(checkIn).getTime();
+      const totalHours = (totalMs / (1000 * 60 * 60)) - (breakDuration / 60);
+      updateData.totalHours = totalHours > 0 ? totalHours : 0;
+    }
+
+    return await prisma.attendance.update({
+      where: { id },
+      data: updateData,
+      include: {
+        employee: {
+          select: {
+            id: true,
+            employeeId: true,
+            firstName: true,
+            lastName: true,
+          },
+        },
+      },
+    });
+  }
+
+  async deleteAttendance(id: string, companyId: string) {
+    await this.getAttendanceById(id, companyId);
+    await prisma.attendance.delete({
+      where: { id },
     });
   }
 
@@ -389,12 +566,19 @@ export class HRMSService {
     const endDate = new Date(data.endDate);
     const days = Math.ceil((endDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24)) + 1;
 
+    // Set time to midnight for date-only fields
+    startDate.setHours(0, 0, 0, 0);
+    endDate.setHours(0, 0, 0, 0);
+
     return await prisma.leaveRequest.create({
       data: {
-        ...data,
-        days,
         employeeId,
         companyId,
+        type: data.type,
+        startDate,
+        endDate,
+        days,
+        reason: data.reason,
       },
       include: {
         employee: {
@@ -415,8 +599,42 @@ export class HRMSService {
 
     const where: any = {
       companyId,
-      ...filters,
     };
+
+    if (filters.employeeId) {
+      where.employeeId = filters.employeeId;
+    }
+
+    if (filters.status) {
+      where.status = filters.status;
+    }
+
+    if (filters.type) {
+      where.type = filters.type;
+    }
+
+    if (filters.search) {
+      where.OR = [
+        {
+          employee: {
+            firstName: { contains: filters.search },
+          },
+        },
+        {
+          employee: {
+            lastName: { contains: filters.search },
+          },
+        },
+        {
+          employee: {
+            employeeId: { contains: filters.search },
+          },
+        },
+        {
+          type: { contains: filters.search },
+        },
+      ];
+    }
 
     const orderBy: any = {};
     if (sortBy) {
@@ -464,6 +682,16 @@ export class HRMSService {
         approvedBy,
         approvedAt: new Date(),
       },
+      include: {
+        employee: {
+          select: {
+            id: true,
+            employeeId: true,
+            firstName: true,
+            lastName: true,
+          },
+        },
+      },
     });
   }
 
@@ -481,6 +709,193 @@ export class HRMSService {
       data: {
         status: 'rejected',
         rejectionReason,
+      },
+      include: {
+        employee: {
+          select: {
+            id: true,
+            employeeId: true,
+            firstName: true,
+            lastName: true,
+          },
+        },
+      },
+    });
+  }
+
+  async getLeaveRequestById(id: string, companyId: string) {
+    const leaveRequest = await prisma.leaveRequest.findFirst({
+      where: {
+        id,
+        companyId,
+      },
+      include: {
+        employee: {
+          select: {
+            id: true,
+            employeeId: true,
+            firstName: true,
+            lastName: true,
+          },
+        },
+      },
+    });
+
+    if (!leaveRequest) {
+      throw new AppError('Leave request not found', 404);
+    }
+
+    return leaveRequest;
+  }
+
+  async updateLeaveRequest(id: string, data: any, companyId: string) {
+    await this.getLeaveRequestById(id, companyId);
+
+    const updateData: any = {};
+    if (data.type) updateData.type = data.type;
+    if (data.reason !== undefined) updateData.reason = data.reason;
+
+    // Handle date updates - convert to Date objects and set to midnight
+    if (data.startDate) {
+      const startDate = new Date(data.startDate);
+      startDate.setHours(0, 0, 0, 0);
+      updateData.startDate = startDate;
+    }
+    if (data.endDate) {
+      const endDate = new Date(data.endDate);
+      endDate.setHours(0, 0, 0, 0);
+      updateData.endDate = endDate;
+    }
+
+    // Recalculate days if dates are updated
+    if (updateData.startDate || updateData.endDate) {
+      const existing = await prisma.leaveRequest.findUnique({ where: { id } });
+      const startDate = updateData.startDate || existing?.startDate;
+      const endDate = updateData.endDate || existing?.endDate;
+      if (startDate && endDate) {
+        const start = new Date(startDate);
+        const end = new Date(endDate);
+        const days = Math.ceil((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)) + 1;
+        updateData.days = days;
+      }
+    }
+
+    return await prisma.leaveRequest.update({
+      where: { id },
+      data: updateData,
+      include: {
+        employee: {
+          select: {
+            id: true,
+            employeeId: true,
+            firstName: true,
+            lastName: true,
+          },
+        },
+      },
+    });
+  }
+
+  async deleteLeaveRequest(id: string, companyId: string) {
+    await this.getLeaveRequestById(id, companyId);
+    await prisma.leaveRequest.delete({
+      where: { id },
+    });
+  }
+
+  async cancelLeaveRequest(id: string, companyId: string) {
+    const leaveRequest = await this.getLeaveRequestById(id, companyId);
+    
+    if (leaveRequest.status !== 'pending') {
+      throw new AppError('Only pending leave requests can be cancelled', 400);
+    }
+
+    return await prisma.leaveRequest.update({
+      where: { id },
+      data: {
+        status: 'cancelled',
+      },
+      include: {
+        employee: {
+          select: {
+            id: true,
+            employeeId: true,
+            firstName: true,
+            lastName: true,
+          },
+        },
+      },
+    });
+  }
+
+  async updateLeaveRequestStatus(
+    id: string,
+    companyId: string,
+    status: 'pending' | 'approved' | 'rejected' | 'cancelled',
+    approvedBy?: string,
+    rejectionReason?: string
+  ) {
+    const leaveRequest = await this.getLeaveRequestById(id, companyId);
+
+    // Validate status transitions
+    const validTransitions: Record<string, string[]> = {
+      pending: ['approved', 'rejected', 'cancelled'],
+      approved: ['cancelled'], // Can only cancel approved requests
+      rejected: [], // Rejected requests cannot be changed
+      cancelled: [], // Cancelled requests cannot be changed
+    };
+
+    if (!validTransitions[leaveRequest.status]?.includes(status)) {
+      throw new AppError(
+        `Cannot change status from ${leaveRequest.status} to ${status}`,
+        400
+      );
+    }
+
+    const updateData: any = {
+      status,
+    };
+
+    // Handle approval
+    if (status === 'approved') {
+      if (!approvedBy) {
+        throw new AppError('Approved by user ID is required', 400);
+      }
+      updateData.approvedBy = approvedBy;
+      updateData.approvedAt = new Date();
+      updateData.rejectionReason = null; // Clear rejection reason if it exists
+    }
+
+    // Handle rejection
+    if (status === 'rejected') {
+      updateData.rejectionReason = rejectionReason || null;
+      updateData.approvedBy = null;
+      updateData.approvedAt = null;
+    }
+
+    // Handle cancellation
+    if (status === 'cancelled') {
+      // Keep existing approvedBy and approvedAt if it was approved
+      // Clear them if it was pending
+      if (leaveRequest.status === 'pending') {
+        updateData.approvedBy = null;
+        updateData.approvedAt = null;
+      }
+      updateData.rejectionReason = null;
+    }
+
+    return await prisma.leaveRequest.update({
+      where: { id },
+      data: updateData,
+      include: {
+        employee: {
+          select: {
+            id: true,
+            employeeId: true,
+            firstName: true,
+            lastName: true,
+          },
+        },
       },
     });
   }

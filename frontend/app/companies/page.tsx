@@ -8,7 +8,6 @@ import { Plus, Building2 } from 'lucide-react';
 import { companyApi } from '@/lib/api/company';
 import { Company } from '@/lib/types';
 import { Badge } from '@/components/ui/badge';
-import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { format } from 'date-fns';
 import toast from 'react-hot-toast';
@@ -44,8 +43,6 @@ export default function CompaniesPage() {
   const [selectedCompany, setSelectedCompany] = useState<Company | null>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [companyToDelete, setCompanyToDelete] = useState<Company | null>(null);
-  const [editLogEnabled, setEditLogEnabled] = useState(false);
-  const [editLogLoading, setEditLogLoading] = useState(false);
 
   // Check if user is super admin or company admin
   const isSuper = isSuperAdmin();
@@ -56,7 +53,6 @@ export default function CompaniesPage() {
       fetchCompanies();
     } else if (isCompany) {
       fetchMyCompany();
-      fetchEditLogStatus();
     }
   }, [page, search, isSuper, isCompany]);
 
@@ -82,9 +78,6 @@ export default function CompaniesPage() {
     try {
       const response = await companyApi.getMyCompany();
       setMyCompany(response.data || null);
-      if (response.data) {
-        setEditLogEnabled(response.data.editLogEnabled || false);
-      }
     } catch (error: any) {
       toast.error(error.response?.data?.message || 'Failed to fetch company details');
     } finally {
@@ -92,35 +85,6 @@ export default function CompaniesPage() {
     }
   };
 
-  const fetchEditLogStatus = async () => {
-    try {
-      const response = await companyApi.getEditLogStatus();
-      setEditLogEnabled(response.data?.editLogEnabled || false);
-    } catch (error: any) {
-      toast.error(error.response?.data?.message || 'Failed to fetch edit log status');
-    }
-  };
-
-  const handleEditLogToggle = async (enabled: boolean) => {
-    setEditLogLoading(true);
-    try {
-      if (enabled) {
-        await companyApi.enableEditLog();
-        toast.success('Edit logging enabled successfully');
-      } else {
-        await companyApi.disableEditLog();
-        toast.success('Edit logging disabled successfully');
-      }
-      setEditLogEnabled(enabled);
-      await fetchMyCompany(); // Refresh company data
-    } catch (error: any) {
-      toast.error(error.response?.data?.message || 'Failed to update edit log settings');
-      // Revert on error
-      await fetchEditLogStatus();
-    } finally {
-      setEditLogLoading(false);
-    }
-  };
 
   const handleDeleteClick = (company: Company) => {
     setCompanyToDelete(company);
@@ -323,22 +287,6 @@ export default function CompaniesPage() {
                       <Badge variant={myCompany.isActive ? 'default' : 'secondary'}>
                         {myCompany.isActive ? 'Active' : 'Inactive'}
                       </Badge>
-                    </div>
-                    <div className="flex items-center justify-between pt-2 border-t">
-                      <div>
-                        <Label htmlFor="editLog" className="text-sm font-medium">
-                          Edit Logging
-                        </Label>
-                        <p className="text-xs text-muted-foreground">
-                          Track all changes made to company data
-                        </p>
-                      </div>
-                      <Switch
-                        id="editLog"
-                        checked={editLogEnabled}
-                        onCheckedChange={handleEditLogToggle}
-                        disabled={editLogLoading}
-                      />
                     </div>
                   </div>
                 </div>

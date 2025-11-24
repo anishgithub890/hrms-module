@@ -55,7 +55,10 @@ export const hrmsApi = {
 
   // Attendance
   getAttendance: async (params?: PaginationParams & FilterParams) => {
-    return apiClient.get<ApiResponse<Attendance[]>>('/hrms/attendance', params);
+    return apiClient.get<ApiResponse<Attendance[]>>('/hrms/attendance', { params });
+  },
+  getAttendanceRecord: async (id: string) => {
+    return apiClient.get<ApiResponse<Attendance>>(`/hrms/attendance/${id}`);
   },
   createAttendance: async (data: Partial<Attendance>) => {
     return apiClient.post<ApiResponse<Attendance>>('/hrms/attendance', data);
@@ -63,10 +66,19 @@ export const hrmsApi = {
   updateAttendance: async (id: string, data: Partial<Attendance>) => {
     return apiClient.put<ApiResponse<Attendance>>(`/hrms/attendance/${id}`, data);
   },
+  deleteAttendance: async (id: string) => {
+    return apiClient.delete<ApiResponse>(`/hrms/attendance/${id}`);
+  },
+  checkIn: async (employeeId?: string) => {
+    return apiClient.post<ApiResponse<Attendance>>('/hrms/attendance/check-in', { employeeId });
+  },
+  checkOut: async (employeeId?: string) => {
+    return apiClient.post<ApiResponse<Attendance>>('/hrms/attendance/check-out', { employeeId });
+  },
 
   // Leave Requests
   getLeaveRequests: async (params?: PaginationParams & FilterParams) => {
-    return apiClient.get<ApiResponse<LeaveRequest[]>>('/hrms/leave-requests', params);
+    return apiClient.get<ApiResponse<LeaveRequest[]>>('/hrms/leave-requests', { params });
   },
   getLeaveRequest: async (id: string) => {
     return apiClient.get<ApiResponse<LeaveRequest>>(`/hrms/leave-requests/${id}`);
@@ -77,11 +89,20 @@ export const hrmsApi = {
   updateLeaveRequest: async (id: string, data: Partial<LeaveRequest>) => {
     return apiClient.put<ApiResponse<LeaveRequest>>(`/hrms/leave-requests/${id}`, data);
   },
+  deleteLeaveRequest: async (id: string) => {
+    return apiClient.delete<ApiResponse>(`/hrms/leave-requests/${id}`);
+  },
   approveLeaveRequest: async (id: string) => {
     return apiClient.post<ApiResponse<LeaveRequest>>(`/hrms/leave-requests/${id}/approve`);
   },
   rejectLeaveRequest: async (id: string, reason?: string) => {
-    return apiClient.post<ApiResponse<LeaveRequest>>(`/hrms/leave-requests/${id}/reject`, { reason });
+    return apiClient.post<ApiResponse<LeaveRequest>>(`/hrms/leave-requests/${id}/reject`, { rejectionReason: reason });
+  },
+  cancelLeaveRequest: async (id: string) => {
+    return apiClient.post<ApiResponse<LeaveRequest>>(`/hrms/leave-requests/${id}/cancel`);
+  },
+  updateLeaveRequestStatus: async (id: string, status: 'pending' | 'approved' | 'rejected' | 'cancelled', rejectionReason?: string) => {
+    return apiClient.patch<ApiResponse<LeaveRequest>>(`/hrms/leave-requests/${id}/status`, { status, rejectionReason });
   },
 };
 

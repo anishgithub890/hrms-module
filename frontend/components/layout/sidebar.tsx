@@ -18,7 +18,6 @@ import {
   DollarSign,
   Download,
   Upload,
-  History,
   Kanban,
   ChevronRight,
   ChevronDown,
@@ -89,12 +88,6 @@ const menuItems = [
     title: 'Import/Export',
     icon: Download,
     href: '/import-export',
-    roles: ['super_admin', 'company_admin'],
-  },
-  {
-    title: 'Edit Logs',
-    icon: History,
-    href: '/edit-logs',
     roles: ['super_admin', 'company_admin'],
   },
   {

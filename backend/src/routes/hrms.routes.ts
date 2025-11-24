@@ -31,14 +31,22 @@ router.delete('/designations/:id', checkPermission('hrms.designations.delete'), 
 // ==================== ATTENDANCE ====================
 router.post('/attendance', checkPermission('hrms.attendance.create'), hrmsController.createAttendance.bind(hrmsController) as any);
 router.get('/attendance', checkPermission('hrms.attendance.read'), hrmsController.getAttendance.bind(hrmsController) as any);
+router.get('/attendance/:id', checkPermission('hrms.attendance.read'), hrmsController.getAttendanceById.bind(hrmsController) as any);
+router.put('/attendance/:id', checkPermission('hrms.attendance.update'), hrmsController.updateAttendance.bind(hrmsController) as any);
+router.delete('/attendance/:id', checkPermission('hrms.attendance.delete'), hrmsController.deleteAttendance.bind(hrmsController) as any);
 router.post('/attendance/check-in', checkPermission('hrms.attendance.create'), hrmsController.checkIn.bind(hrmsController) as any);
 router.post('/attendance/check-out', checkPermission('hrms.attendance.create'), hrmsController.checkOut.bind(hrmsController) as any);
 
 // ==================== LEAVE REQUESTS ====================
 router.post('/leave-requests', checkPermission('hrms.leave.create'), hrmsController.createLeaveRequest.bind(hrmsController) as any);
 router.get('/leave-requests', checkPermission('hrms.leave.read'), hrmsController.getLeaveRequests.bind(hrmsController) as any);
+router.get('/leave-requests/:id', checkPermission('hrms.leave.read'), hrmsController.getLeaveRequestById.bind(hrmsController) as any);
+router.put('/leave-requests/:id', checkPermission('hrms.leave.update'), hrmsController.updateLeaveRequest.bind(hrmsController) as any);
+router.delete('/leave-requests/:id', checkPermission('hrms.leave.delete'), hrmsController.deleteLeaveRequest.bind(hrmsController) as any);
 router.post('/leave-requests/:id/approve', checkPermission('hrms.leave.approve'), hrmsController.approveLeaveRequest.bind(hrmsController) as any);
 router.post('/leave-requests/:id/reject', checkPermission('hrms.leave.approve'), hrmsController.rejectLeaveRequest.bind(hrmsController) as any);
+router.post('/leave-requests/:id/cancel', checkPermission('hrms.leave.update'), hrmsController.cancelLeaveRequest.bind(hrmsController) as any);
+router.patch('/leave-requests/:id/status', checkPermission('hrms.leave.approve'), hrmsController.updateLeaveRequestStatus.bind(hrmsController) as any);
 
 // ==================== PAYROLL ====================
 router.post('/payrolls', checkPermission('hrms.payroll.create'), hrmsController.createPayroll.bind(hrmsController) as any);

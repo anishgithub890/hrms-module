@@ -256,9 +256,17 @@ export interface Attendance {
   date: string;
   checkIn?: string;
   checkOut?: string;
-  status: 'present' | 'absent' | 'late' | 'half-day';
+  breakDuration?: number; // in minutes
+  totalHours?: number; // in hours
+  status: 'present' | 'absent' | 'late' | 'half-day' | 'leave' | 'holiday';
   notes?: string;
   companyId: string;
+  employee?: {
+    id: string;
+    employeeId: string;
+    firstName: string;
+    lastName: string;
+  };
   createdAt: string;
   updatedAt: string;
 }
@@ -274,7 +282,14 @@ export interface LeaveRequest {
   status: 'pending' | 'approved' | 'rejected' | 'cancelled';
   approvedById?: string;
   approvedAt?: string;
+  rejectionReason?: string;
   companyId: string;
+  employee?: {
+    id: string;
+    employeeId: string;
+    firstName: string;
+    lastName: string;
+  };
   createdAt: string;
   updatedAt: string;
 }
