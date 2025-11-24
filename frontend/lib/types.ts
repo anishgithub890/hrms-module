@@ -294,6 +294,29 @@ export interface LeaveRequest {
   updatedAt: string;
 }
 
+export interface Payroll {
+  id: string;
+  employeeId: string;
+  month: number; // 1-12
+  year: number;
+  basicSalary: number;
+  allowances: number;
+  deductions: number;
+  netSalary: number;
+  status: 'draft' | 'processed' | 'paid';
+  paidAt?: string;
+  notes?: string;
+  companyId: string;
+  employee?: {
+    id: string;
+    employeeId: string;
+    firstName: string;
+    lastName: string;
+  };
+  createdAt: string;
+  updatedAt: string;
+}
+
 // Pagination
 export interface PaginationParams {
   page?: number;

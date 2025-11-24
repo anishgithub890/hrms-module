@@ -1,5 +1,5 @@
 import { apiClient } from '../api-client';
-import { ApiResponse, Employee, Department, Designation, Attendance, LeaveRequest, PaginationParams, FilterParams } from '../types';
+import { ApiResponse, Employee, Department, Designation, Attendance, LeaveRequest, Payroll, PaginationParams, FilterParams } from '../types';
 
 export const hrmsApi = {
   // Employees
@@ -103,6 +103,29 @@ export const hrmsApi = {
   },
   updateLeaveRequestStatus: async (id: string, status: 'pending' | 'approved' | 'rejected' | 'cancelled', rejectionReason?: string) => {
     return apiClient.patch<ApiResponse<LeaveRequest>>(`/hrms/leave-requests/${id}/status`, { status, rejectionReason });
+  },
+
+  // Payroll
+  getPayrolls: async (params?: PaginationParams & FilterParams) => {
+    return apiClient.get<ApiResponse<Payroll[]>>('/hrms/payrolls', { params });
+  },
+  getPayroll: async (id: string) => {
+    return apiClient.get<ApiResponse<Payroll>>(`/hrms/payrolls/${id}`);
+  },
+  createPayroll: async (data: Partial<Payroll>) => {
+    return apiClient.post<ApiResponse<Payroll>>('/hrms/payrolls', data);
+  },
+  updatePayroll: async (id: string, data: Partial<Payroll>) => {
+    return apiClient.put<ApiResponse<Payroll>>(`/hrms/payrolls/${id}`, data);
+  },
+  deletePayroll: async (id: string) => {
+    return apiClient.delete<ApiResponse>(`/hrms/payrolls/${id}`);
+  },
+  processPayroll: async (id: string) => {
+    return apiClient.post<ApiResponse<Payroll>>(`/hrms/payrolls/${id}/process`);
+  },
+  markPayrollAsPaid: async (id: string) => {
+    return apiClient.post<ApiResponse<Payroll>>(`/hrms/payrolls/${id}/mark-paid`);
   },
 };
 

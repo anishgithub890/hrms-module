@@ -51,7 +51,11 @@ router.patch('/leave-requests/:id/status', checkPermission('hrms.leave.approve')
 // ==================== PAYROLL ====================
 router.post('/payrolls', checkPermission('hrms.payroll.create'), hrmsController.createPayroll.bind(hrmsController) as any);
 router.get('/payrolls', checkPermission('hrms.payroll.read'), hrmsController.getPayrolls.bind(hrmsController) as any);
+router.get('/payrolls/:id', checkPermission('hrms.payroll.read'), hrmsController.getPayrollById.bind(hrmsController) as any);
+router.put('/payrolls/:id', checkPermission('hrms.payroll.update'), hrmsController.updatePayroll.bind(hrmsController) as any);
+router.delete('/payrolls/:id', checkPermission('hrms.payroll.delete'), hrmsController.deletePayroll.bind(hrmsController) as any);
 router.post('/payrolls/:id/process', checkPermission('hrms.payroll.process'), hrmsController.processPayroll.bind(hrmsController) as any);
+router.post('/payrolls/:id/mark-paid', checkPermission('hrms.payroll.process'), hrmsController.markPayrollAsPaid.bind(hrmsController) as any);
 
 export default router;
 

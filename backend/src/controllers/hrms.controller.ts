@@ -560,10 +560,11 @@ export class HRMSController {
       const pagination = getPaginationParams(req.query);
       const filters: any = {};
 
-      if (req.query.employeeId) filters.employeeId = req.query.employeeId;
+      if (req.query.employeeId) filters.employeeId = req.query.employeeId as string;
       if (req.query.month) filters.month = parseInt(req.query.month as string);
       if (req.query.year) filters.year = parseInt(req.query.year as string);
-      if (req.query.status) filters.status = req.query.status;
+      if (req.query.status) filters.status = req.query.status as string;
+      if (req.query.search) filters.search = req.query.search as string;
 
       const { payrolls, total } = await hrmsService.getPayrolls(
         req.user.companyId,
@@ -572,6 +573,49 @@ export class HRMSController {
       );
 
       sendPaginated(res, payrolls, { ...pagination, total });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getPayrollById(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        return sendError(res, 'Unauthorized', 401);
+      }
+
+      const payroll = await hrmsService.getPayrollById(req.params.id, req.user.companyId);
+      sendSuccess(res, payroll, 'Payroll retrieved successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async updatePayroll(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        return sendError(res, 'Unauthorized', 401);
+      }
+
+      const payroll = await hrmsService.updatePayroll(
+        req.params.id,
+        req.body,
+        req.user.companyId
+      );
+      sendSuccess(res, payroll, 'Payroll updated successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async deletePayroll(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        return sendError(res, 'Unauthorized', 401);
+      }
+
+      await hrmsService.deletePayroll(req.params.id, req.user.companyId);
+      sendSuccess(res, null, 'Payroll deleted successfully');
     } catch (error) {
       next(error);
     }
@@ -588,6 +632,22 @@ export class HRMSController {
         req.user.companyId
       );
       sendSuccess(res, payroll, 'Payroll processed successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async markPayrollAsPaid(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        return sendError(res, 'Unauthorized', 401);
+      }
+
+      const payroll = await hrmsService.markPayrollAsPaid(
+        req.params.id,
+        req.user.companyId
+      );
+      sendSuccess(res, payroll, 'Payroll marked as paid successfully');
     } catch (error) {
       next(error);
     }

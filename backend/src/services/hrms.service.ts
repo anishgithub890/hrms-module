@@ -902,12 +902,37 @@ export class HRMSService {
 
   // ==================== PAYROLL ====================
   async createPayroll(data: any, companyId: string) {
-    const netSalary = data.basicSalary + data.allowances - data.deductions;
+    // Check if payroll already exists for this employee, month, and year
+    const existing = await prisma.payroll.findFirst({
+      where: {
+        employeeId: data.employeeId,
+        month: data.month,
+        year: data.year,
+        companyId,
+      },
+    });
+
+    if (existing) {
+      throw new AppError('Payroll already exists for this employee, month, and year', 400);
+    }
+
+    // Calculate net salary
+    const basicSalary = parseFloat(data.basicSalary) || 0;
+    const allowances = parseFloat(data.allowances) || 0;
+    const deductions = parseFloat(data.deductions) || 0;
+    const netSalary = basicSalary + allowances - deductions;
 
     return await prisma.payroll.create({
       data: {
-        ...data,
+        employeeId: data.employeeId,
+        month: data.month,
+        year: data.year,
+        basicSalary,
+        allowances,
+        deductions,
         netSalary,
+        status: data.status || 'draft',
+        notes: data.notes,
         companyId,
       },
       include: {
@@ -929,13 +954,50 @@ export class HRMSService {
 
     const where: any = {
       companyId,
-      ...filters,
     };
+
+    if (filters.employeeId) {
+      where.employeeId = filters.employeeId;
+    }
+
+    if (filters.month) {
+      where.month = filters.month;
+    }
+
+    if (filters.year) {
+      where.year = filters.year;
+    }
+
+    if (filters.status) {
+      where.status = filters.status;
+    }
+
+    if (filters.search) {
+      where.OR = [
+        {
+          employee: {
+            firstName: { contains: filters.search },
+          },
+        },
+        {
+          employee: {
+            lastName: { contains: filters.search },
+          },
+        },
+        {
+          employee: {
+            employeeId: { contains: filters.search },
+          },
+        },
+      ];
+    }
 
     const orderBy: any = {};
     if (sortBy) {
       orderBy[sortBy] = sortOrder || 'desc';
     } else {
+      orderBy.year = 'desc';
+      orderBy.month = 'desc';
       orderBy.createdAt = 'desc';
     }
 
@@ -962,19 +1024,121 @@ export class HRMSService {
     return { payrolls, total };
   }
 
-  async processPayroll(id: string, companyId: string) {
+  async getPayrollById(id: string, companyId: string) {
     const payroll = await prisma.payroll.findFirst({
-      where: { id, companyId },
+      where: {
+        id,
+        companyId,
+      },
+      include: {
+        employee: {
+          select: {
+            id: true,
+            employeeId: true,
+            firstName: true,
+            lastName: true,
+          },
+        },
+      },
     });
 
     if (!payroll) {
       throw new AppError('Payroll not found', 404);
     }
 
+    return payroll;
+  }
+
+  async updatePayroll(id: string, data: any, companyId: string) {
+    await this.getPayrollById(id, companyId);
+
+    // Recalculate net salary if salary components are updated
+    const existing = await prisma.payroll.findUnique({ where: { id } });
+    const basicSalary = data.basicSalary !== undefined ? parseFloat(data.basicSalary) : (existing?.basicSalary ? parseFloat(existing.basicSalary.toString()) : 0);
+    const allowances = data.allowances !== undefined ? parseFloat(data.allowances) : (existing?.allowances ? parseFloat(existing.allowances.toString()) : 0);
+    const deductions = data.deductions !== undefined ? parseFloat(data.deductions) : (existing?.deductions ? parseFloat(existing.deductions.toString()) : 0);
+    const netSalary = basicSalary + allowances - deductions;
+
+    const updateData: any = {};
+    if (data.month !== undefined) updateData.month = data.month;
+    if (data.year !== undefined) updateData.year = data.year;
+    if (data.basicSalary !== undefined) updateData.basicSalary = basicSalary;
+    if (data.allowances !== undefined) updateData.allowances = allowances;
+    if (data.deductions !== undefined) updateData.deductions = deductions;
+    if (data.status !== undefined) updateData.status = data.status;
+    if (data.notes !== undefined) updateData.notes = data.notes;
+    updateData.netSalary = netSalary;
+
+    return await prisma.payroll.update({
+      where: { id },
+      data: updateData,
+      include: {
+        employee: {
+          select: {
+            id: true,
+            employeeId: true,
+            firstName: true,
+            lastName: true,
+          },
+        },
+      },
+    });
+  }
+
+  async deletePayroll(id: string, companyId: string) {
+    await this.getPayrollById(id, companyId);
+    await prisma.payroll.delete({
+      where: { id },
+    });
+  }
+
+  async processPayroll(id: string, companyId: string) {
+    const payroll = await this.getPayrollById(id, companyId);
+
+    if (payroll.status === 'processed' || payroll.status === 'paid') {
+      throw new AppError('Payroll is already processed or paid', 400);
+    }
+
     return await prisma.payroll.update({
       where: { id },
       data: {
         status: 'processed',
+      },
+      include: {
+        employee: {
+          select: {
+            id: true,
+            employeeId: true,
+            firstName: true,
+            lastName: true,
+          },
+        },
+      },
+    });
+  }
+
+  async markPayrollAsPaid(id: string, companyId: string) {
+    const payroll = await this.getPayrollById(id, companyId);
+
+    if (payroll.status === 'paid') {
+      throw new AppError('Payroll is already marked as paid', 400);
+    }
+
+    return await prisma.payroll.update({
+      where: { id },
+      data: {
+        status: 'paid',
+        paidAt: new Date(),
+      },
+      include: {
+        employee: {
+          select: {
+            id: true,
+            employeeId: true,
+            firstName: true,
+            lastName: true,
+          },
+        },
       },
     });
   }
