@@ -108,7 +108,7 @@ export default function DashboardPage() {
                     <Icon className={`h-4 w-4 ${stat.color}`} />
                   </CardHeader>
                 <CardContent className="overflow-hidden">
-                  <div className="text-xl sm:text-2xl font-bold break-words min-w-0 leading-tight">
+                  <div className="text-xl sm:text-2xl font-bold wrap-break-word min-w-0 leading-tight">
                     {stat.value}
                   </div>
                   <p className="text-xs text-muted-foreground mt-1">{stat.description}</p>

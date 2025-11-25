@@ -56,7 +56,26 @@ export class ImportExportController {
         format
       );
 
-      sendSuccess(res, result, 'Export completed successfully');
+      // Send file directly
+      if (result.filePath && fs.existsSync(result.filePath)) {
+        const fileName = result.fileName || `${entityType}_export.${format}`;
+        res.setHeader('Content-Type', format === 'csv' ? 'text/csv' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
+        res.sendFile(result.filePath, (err) => {
+          if (err) {
+            next(err);
+          } else {
+            // Clean up file after sending
+            setTimeout(() => {
+              if (fs.existsSync(result.filePath)) {
+                fs.unlinkSync(result.filePath);
+              }
+            }, 1000);
+          }
+        });
+      } else {
+        sendError(res, 'Export file not found', 404);
+      }
     } catch (error) {
       next(error);
     }
@@ -65,8 +84,9 @@ export class ImportExportController {
   async getImportLogs(req: AuthRequest, res: Response, next: NextFunction) {
     try {
       if (!req.user) return sendError(res, 'Unauthorized', 401);
-      // Implementation for getting import logs
-      sendSuccess(res, [], 'Import logs retrieved');
+      
+      const logs = await importExportService.getImportLogs(req.user.companyId);
+      sendSuccess(res, logs, 'Import logs retrieved');
     } catch (error) {
       next(error);
     }

@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import { MainLayout } from '@/components/layout/main-layout';
 import { DataTable } from '@/components/ui/data-table';
 import { Button } from '@/components/ui/button';
-import { Plus, Building2 } from 'lucide-react';
+import { Plus, Building2, Users, CheckCircle2, XCircle, Calendar, TrendingUp } from 'lucide-react';
 import { companyApi } from '@/lib/api/company';
 import { Company } from '@/lib/types';
 import { Badge } from '@/components/ui/badge';
@@ -31,9 +31,11 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { CompanyForm } from '@/components/company/company-form';
+import { useCurrency } from '@/lib/contexts/currency-context';
 
 export default function CompaniesPage() {
   const { isSuperAdmin, isCompanyAdmin } = useAuth();
+  const { currency: currentCurrency } = useCurrency();
   const [companies, setCompanies] = useState<Company[]>([]);
   const [myCompany, setMyCompany] = useState<Company | null>(null);
   const [loading, setLoading] = useState(true);
@@ -131,44 +133,70 @@ export default function CompaniesPage() {
       key: 'name',
       header: 'Company Name',
       render: (row: Company) => (
-        <div className="flex items-center gap-2">
-          <Building2 className="h-4 w-4 text-muted-foreground" />
-          <span className="font-medium">{row.name}</span>
+        <div className="flex items-center gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-primary font-semibold">
+            <Building2 className="h-5 w-5" />
+          </div>
+          <div>
+            <div className="font-medium">{row.name}</div>
+            {row.email && (
+              <div className="text-sm text-muted-foreground">{row.email}</div>
+            )}
+          </div>
         </div>
       ),
-    },
-    {
-      key: 'email',
-      header: 'Email',
     },
     {
       key: 'subscriptionPlan',
       header: 'Plan',
       render: (row: Company) => (
-        <Badge variant={row.subscriptionPlan === 'enterprise' ? 'default' : 'secondary'}>
-          {row.subscriptionPlan}
+        <Badge variant={row.subscriptionPlan === 'enterprise' ? 'default' : row.subscriptionPlan === 'premium' ? 'secondary' : 'outline'}>
+          {row.subscriptionPlan.charAt(0).toUpperCase() + row.subscriptionPlan.slice(1)}
         </Badge>
       ),
     },
     {
       key: 'maxUsers',
-      header: 'User Limit',
-      render: (row: Company) => `${row.currentUserCount} / ${row.maxUsers}`,
+      header: 'Users',
+      render: (row: Company) => (
+        <div className="flex items-center gap-2">
+          <Users className="h-4 w-4 text-muted-foreground" />
+          <span className="text-sm">
+            <span className="font-medium">{row.currentUserCount}</span>
+            <span className="text-muted-foreground"> / {row.maxUsers}</span>
+          </span>
+        </div>
+      ),
     },
     {
       key: 'isActive',
       header: 'Status',
       render: (row: Company) => (
-        <Badge variant={row.isActive ? 'default' : 'secondary'}>
-          {row.isActive ? 'Active' : 'Inactive'}
-        </Badge>
+        <div className="flex items-center gap-2">
+          {row.isActive ? (
+            <CheckCircle2 className="h-4 w-4 text-green-600" />
+          ) : (
+            <XCircle className="h-4 w-4 text-red-600" />
+          )}
+          <Badge variant={row.isActive ? 'default' : 'secondary'}>
+            {row.isActive ? 'Active' : 'Inactive'}
+          </Badge>
+        </div>
       ),
     },
     {
       key: 'licenseExpiryDate',
       header: 'License Expiry',
-      render: (row: Company) =>
-        row.licenseExpiryDate ? format(new Date(row.licenseExpiryDate), 'MMM dd, yyyy') : '-',
+      render: (row: Company) => (
+        row.licenseExpiryDate ? (
+          <div className="flex items-center gap-2">
+            <Calendar className="h-4 w-4 text-muted-foreground" />
+            <span className="text-sm">{format(new Date(row.licenseExpiryDate), 'MMM dd, yyyy')}</span>
+          </div>
+        ) : (
+          <span className="text-muted-foreground">-</span>
+        )
+      ),
     },
   ];
 
@@ -179,7 +207,12 @@ export default function CompaniesPage() {
         <div className="space-y-6">
           <div className="flex items-center justify-between">
             <div>
-              <h1 className="text-3xl font-bold tracking-tight">Company Settings</h1>
+              <h1 className="text-3xl font-bold tracking-tight flex items-center gap-3">
+                <div className="p-2 rounded-lg bg-primary/10">
+                  <Building2 className="h-6 w-6 text-primary" />
+                </div>
+                Company Settings
+              </h1>
               <p className="text-muted-foreground mt-1">Manage your company information and settings</p>
             </div>
             {myCompany && (
@@ -207,10 +240,13 @@ export default function CompaniesPage() {
                 <Card>
                   <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                     <CardTitle className="text-sm font-medium">Users</CardTitle>
+                    <Users className="h-4 w-4 text-muted-foreground" />
                   </CardHeader>
-                  <CardContent>
-                    <div className="text-2xl font-bold">{myCompany._count?.users || 0}</div>
-                    <p className="text-xs text-muted-foreground">
+                  <CardContent className="overflow-hidden">
+                    <div className="text-xl sm:text-2xl font-bold wrap-break-word min-w-0 leading-tight">
+                      {myCompany._count?.users || 0}
+                    </div>
+                    <p className="text-xs text-muted-foreground mt-1">
                       {myCompany.currentUserCount} / {myCompany.maxUsers} limit
                     </p>
                   </CardContent>
@@ -218,46 +254,61 @@ export default function CompaniesPage() {
                 <Card>
                   <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                     <CardTitle className="text-sm font-medium">Employees</CardTitle>
+                    <Users className="h-4 w-4 text-muted-foreground" />
                   </CardHeader>
-                  <CardContent>
-                    <div className="text-2xl font-bold">{myCompany._count?.employees || 0}</div>
-                    <p className="text-xs text-muted-foreground">Total employees</p>
+                  <CardContent className="overflow-hidden">
+                    <div className="text-xl sm:text-2xl font-bold wrap-break-word min-w-0 leading-tight">
+                      {myCompany._count?.employees || 0}
+                    </div>
+                    <p className="text-xs text-muted-foreground mt-1">Total employees</p>
                   </CardContent>
                 </Card>
                 <Card>
                   <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                     <CardTitle className="text-sm font-medium">Leads</CardTitle>
+                    <TrendingUp className="h-4 w-4 text-muted-foreground" />
                   </CardHeader>
-                  <CardContent>
-                    <div className="text-2xl font-bold">{myCompany._count?.leads || 0}</div>
-                    <p className="text-xs text-muted-foreground">Sales leads</p>
+                  <CardContent className="overflow-hidden">
+                    <div className="text-xl sm:text-2xl font-bold wrap-break-word min-w-0 leading-tight">
+                      {myCompany._count?.leads || 0}
+                    </div>
+                    <p className="text-xs text-muted-foreground mt-1">Sales leads</p>
                   </CardContent>
                 </Card>
                 <Card>
                   <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                     <CardTitle className="text-sm font-medium">Contacts</CardTitle>
+                    <Users className="h-4 w-4 text-muted-foreground" />
                   </CardHeader>
-                  <CardContent>
-                    <div className="text-2xl font-bold">{myCompany._count?.contacts || 0}</div>
-                    <p className="text-xs text-muted-foreground">Customer contacts</p>
+                  <CardContent className="overflow-hidden">
+                    <div className="text-xl sm:text-2xl font-bold wrap-break-word min-w-0 leading-tight">
+                      {myCompany._count?.contacts || 0}
+                    </div>
+                    <p className="text-xs text-muted-foreground mt-1">Customer contacts</p>
                   </CardContent>
                 </Card>
                 <Card>
                   <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                     <CardTitle className="text-sm font-medium">Deals</CardTitle>
+                    <TrendingUp className="h-4 w-4 text-muted-foreground" />
                   </CardHeader>
-                  <CardContent>
-                    <div className="text-2xl font-bold">{myCompany._count?.deals || 0}</div>
-                    <p className="text-xs text-muted-foreground">Active deals</p>
+                  <CardContent className="overflow-hidden">
+                    <div className="text-xl sm:text-2xl font-bold wrap-break-word min-w-0 leading-tight">
+                      {myCompany._count?.deals || 0}
+                    </div>
+                    <p className="text-xs text-muted-foreground mt-1">Active deals</p>
                   </CardContent>
                 </Card>
                 <Card>
                   <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                     <CardTitle className="text-sm font-medium">Accounts</CardTitle>
+                    <Building2 className="h-4 w-4 text-muted-foreground" />
                   </CardHeader>
-                  <CardContent>
-                    <div className="text-2xl font-bold">{myCompany._count?.accounts || 0}</div>
-                    <p className="text-xs text-muted-foreground">Customer accounts</p>
+                  <CardContent className="overflow-hidden">
+                      <div className="text-xl sm:text-2xl font-bold wrap-break-word min-w-0 leading-tight">
+                      {myCompany._count?.accounts || 0}
+                    </div>
+                    <p className="text-xs text-muted-foreground mt-1">Customer accounts</p>
                   </CardContent>
                 </Card>
               </div>
@@ -388,7 +439,14 @@ export default function CompaniesPage() {
                   <CardContent>
                     <div className="space-y-2">
                       <p className="text-sm text-muted-foreground">Default Currency</p>
-                      <p className="font-medium text-lg">{myCompany.currency || 'AED'}</p>
+                      <p className="font-medium text-lg">
+                        {currentCurrency || myCompany.currency || 'AED'}
+                      </p>
+                      {myCompany.currency && myCompany.currency !== currentCurrency && (
+                        <p className="text-xs text-muted-foreground mt-1">
+                          Company setting: {myCompany.currency}
+                        </p>
+                      )}
                     </div>
                   </CardContent>
                 </Card>
@@ -439,7 +497,12 @@ export default function CompaniesPage() {
       <div className="space-y-6">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-3xl font-bold tracking-tight">Companies</h1>
+            <h1 className="text-3xl font-bold tracking-tight flex items-center gap-3">
+              <div className="p-2 rounded-lg bg-primary/10">
+                <Building2 className="h-6 w-6 text-primary" />
+              </div>
+              Companies
+            </h1>
             <p className="text-muted-foreground mt-1">Manage license holders and their user limits</p>
           </div>
           <Button onClick={handleCreate} size="lg">
@@ -455,42 +518,47 @@ export default function CompaniesPage() {
               <CardTitle className="text-sm font-medium">Total Companies</CardTitle>
               <Building2 className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{total}</div>
-              <p className="text-xs text-muted-foreground">All companies</p>
+            <CardContent className="overflow-hidden">
+              <div className="text-xl sm:text-2xl font-bold wrap-break-word min-w-0 leading-tight">
+                {total}
+              </div>
+              <p className="text-xs text-muted-foreground mt-1">All companies</p>
             </CardContent>
           </Card>
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium">Active Companies</CardTitle>
+              <CheckCircle2 className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">
+            <CardContent className="overflow-hidden">
+              <div className="text-xl sm:text-2xl font-bold wrap-break-word min-w-0 leading-tight">
                 {companies.filter(c => c.isActive).length}
               </div>
-              <p className="text-xs text-muted-foreground">Currently active</p>
+              <p className="text-xs text-muted-foreground mt-1">Currently active</p>
             </CardContent>
           </Card>
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium">Total Users</CardTitle>
+              <Users className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">
-                {companies.reduce((sum, c) => sum + c.currentUserCount, 0)}
+            <CardContent className="overflow-hidden">
+              <div className="text-xl sm:text-2xl font-bold wrap-break-word min-w-0 leading-tight">
+                {companies.reduce((sum, c) => sum + c.currentUserCount, 0).toLocaleString()}
               </div>
-              <p className="text-xs text-muted-foreground">Across all companies</p>
+              <p className="text-xs text-muted-foreground mt-1">Across all companies</p>
             </CardContent>
           </Card>
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium">User Capacity</CardTitle>
+              <TrendingUp className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">
-                {companies.reduce((sum, c) => sum + c.maxUsers, 0)}
+            <CardContent className="overflow-hidden">
+                <div className="text-xl sm:text-2xl font-bold wrap-break-word min-w-0 leading-tight">
+                {companies.reduce((sum, c) => sum + c.maxUsers, 0).toLocaleString()}
               </div>
-              <p className="text-xs text-muted-foreground">Total capacity</p>
+              <p className="text-xs text-muted-foreground mt-1">Total capacity</p>
             </CardContent>
           </Card>
         </div>

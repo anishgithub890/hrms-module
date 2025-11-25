@@ -101,5 +101,19 @@ router.post('/logout', authenticate, authController.logout.bind(authController) 
 // Get current user
 router.get('/me', authenticate, authController.me.bind(authController) as any);
 
+// Update profile
+router.put(
+  '/profile',
+  authenticate,
+  [
+    body('firstName').optional().trim().isLength({ min: 2 }).withMessage('First name must be at least 2 characters'),
+    body('lastName').optional().trim().isLength({ min: 2 }).withMessage('Last name must be at least 2 characters'),
+    body('phone').optional().trim(),
+    body('password').optional().isLength({ min: 6 }).withMessage('Password must be at least 6 characters'),
+  ],
+  validate,
+  authController.updateProfile.bind(authController) as any
+);
+
 export default router;
 

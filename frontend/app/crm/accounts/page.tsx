@@ -214,7 +214,7 @@ export default function AccountsPage() {
               <Building2 className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent className="overflow-hidden">
-              <div className="text-xl sm:text-2xl font-bold break-words min-w-0 leading-tight">
+              <div className="text-xl sm:text-2xl font-bold wrap-break-word min-w-0 leading-tight">
                 {total}
               </div>
               <p className="text-xs text-muted-foreground mt-1">All accounts</p>
@@ -226,7 +226,7 @@ export default function AccountsPage() {
               <DollarSign className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent className="overflow-hidden">
-              <div className="text-xl sm:text-2xl font-bold break-words min-w-0 leading-tight">
+              <div className="text-xl sm:text-2xl font-bold wrap-break-word min-w-0 leading-tight">
                 {formatCurrency(totalRevenue)}
               </div>
               <p className="text-xs text-muted-foreground mt-1">Combined annual revenue</p>
@@ -238,7 +238,7 @@ export default function AccountsPage() {
               <Users className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent className="overflow-hidden">
-              <div className="text-xl sm:text-2xl font-bold break-words min-w-0 leading-tight">
+              <div className="text-xl sm:text-2xl font-bold wrap-break-word min-w-0 leading-tight">
                 {totalEmployees.toLocaleString()}
               </div>
               <p className="text-xs text-muted-foreground mt-1">Across all accounts</p>
@@ -249,7 +249,7 @@ export default function AccountsPage() {
               <CardTitle className="text-sm font-medium">This Month</CardTitle>
             </CardHeader>
             <CardContent className="overflow-hidden">
-              <div className="text-xl sm:text-2xl font-bold break-words min-w-0 leading-tight">
+              <div className="text-xl sm:text-2xl font-bold wrap-break-word min-w-0 leading-tight">
                 {accounts.filter(a => {
                   const created = new Date(a.createdAt);
                   const now = new Date();

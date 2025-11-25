@@ -331,5 +331,45 @@ export class AuthService {
       where: { token },
     });
   }
+
+  async updateProfile(userId: string, data: {
+    firstName?: string;
+    lastName?: string;
+    phone?: string;
+    password?: string;
+  }) {
+    const updateData: any = { ...data };
+    
+    // If password is provided, hash it
+    if (data.password) {
+      updateData.password = await bcrypt.hash(data.password, 10);
+    }
+
+    // Remove password from updateData if it's undefined
+    if (!data.password) {
+      delete updateData.password;
+    }
+
+    const user = await prisma.user.update({
+      where: { id: userId },
+      data: updateData,
+      include: {
+        company: true,
+        role: true,
+      },
+    });
+
+    return {
+      id: user.id,
+      email: user.email,
+      firstName: user.firstName,
+      lastName: user.lastName,
+      phone: user.phone,
+      isCompanyAdmin: user.isCompanyAdmin,
+      isSuperAdmin: user.isSuperAdmin,
+      company: user.company,
+      role: user.role,
+    };
+  }
 }
 

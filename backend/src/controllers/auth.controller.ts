@@ -101,11 +101,25 @@ export class AuthController {
         email: req.user.email,
         firstName: req.user.firstName,
         lastName: req.user.lastName,
+        phone: req.user.phone,
         isCompanyAdmin: req.user.isCompanyAdmin,
         isSuperAdmin: req.user.isSuperAdmin,
         company: req.user.company,
         role: req.user.role,
       }, 'User retrieved successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async updateProfile(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        throw new AppError('User not found', 404);
+      }
+
+      const result = await authService.updateProfile(req.user.id, req.body);
+      sendSuccess(res, result, 'Profile updated successfully');
     } catch (error) {
       next(error);
     }

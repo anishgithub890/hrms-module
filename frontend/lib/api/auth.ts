@@ -27,5 +27,15 @@ export const authApi = {
     });
     return response.data!;
   },
+
+  updateProfile: async (data: {
+    firstName?: string;
+    lastName?: string;
+    phone?: string;
+    password?: string;
+  }): Promise<AuthResponse['user']> => {
+    const response = await apiClient.put<ApiResponse<AuthResponse['user']>>('/auth/profile', data);
+    return response.data!;
+  },
 };
 

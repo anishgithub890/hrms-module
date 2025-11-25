@@ -219,7 +219,7 @@ export default function DealsPage() {
               <TrendingUp className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent className="overflow-hidden">
-              <div className="text-xl sm:text-2xl font-bold break-words min-w-0 leading-tight">
+              <div className="text-xl sm:text-2xl font-bold wrap-break-word min-w-0 leading-tight">
                 {total}
               </div>
               <p className="text-xs text-muted-foreground mt-1">All deals</p>
@@ -231,7 +231,7 @@ export default function DealsPage() {
               <DollarSign className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent className="overflow-hidden">
-              <div className="text-xl sm:text-2xl font-bold break-words min-w-0 leading-tight">
+              <div className="text-xl sm:text-2xl font-bold wrap-break-word min-w-0 leading-tight">
                 {formatCurrency(totalValue)}
               </div>
               <p className="text-xs text-muted-foreground mt-1">Combined value</p>
@@ -243,7 +243,7 @@ export default function DealsPage() {
               <Target className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent className="overflow-hidden">
-              <div className="text-xl sm:text-2xl font-bold break-words min-w-0 leading-tight">
+              <div className="text-xl sm:text-2xl font-bold wrap-break-word min-w-0 leading-tight">
                 {formatCurrency(wonValue)}
               </div>
               <p className="text-xs text-muted-foreground mt-1">{wonDeals.length} won deals</p>
@@ -255,7 +255,7 @@ export default function DealsPage() {
               <Target className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent className="overflow-hidden">
-              <div className="text-xl sm:text-2xl font-bold break-words min-w-0 leading-tight">
+              <div className="text-xl sm:text-2xl font-bold wrap-break-word min-w-0 leading-tight">
                 {avgProbability}%
               </div>
               <p className="text-xs text-muted-foreground mt-1">Average win chance</p>

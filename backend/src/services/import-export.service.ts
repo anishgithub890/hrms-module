@@ -84,7 +84,13 @@ export class ImportExportService {
       throw error;
     }
 
-    return importLog;
+    return {
+      totalRows: importLog.totalRows,
+      successRows: successCount,
+      failedRows: failCount,
+      errors: errors,
+      importLogId: importLog.id,
+    };
   }
 
   private async importLead(row: any, companyId: string, userId: string) {
@@ -277,6 +283,26 @@ export class ImportExportService {
       ...employee,
       joiningDate: employee.joiningDate.toISOString(),
       createdAt: employee.createdAt.toISOString(),
+    }));
+  }
+
+  async getImportLogs(companyId: string) {
+    const logs = await prisma.importLog.findMany({
+      where: { companyId },
+      orderBy: { createdAt: 'desc' },
+      take: 50, // Limit to last 50 imports
+    });
+
+    return logs.map((log) => ({
+      id: log.id,
+      entityType: log.entityType,
+      fileName: log.fileName,
+      totalRows: log.totalRows,
+      successRows: log.successRows,
+      failedRows: log.failedRows,
+      status: log.status,
+      errors: log.errors,
+      createdAt: log.createdAt.toISOString(),
     }));
   }
 }

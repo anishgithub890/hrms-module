@@ -24,6 +24,10 @@ class ApiClient {
           if (token) {
             config.headers.Authorization = `Bearer ${token}`;
           }
+          // If data is FormData, remove Content-Type header to let browser set it with boundary
+          if (config.data instanceof FormData) {
+            delete config.headers['Content-Type'];
+          }
         }
         return config;
       },
@@ -89,8 +93,12 @@ class ApiClient {
     return response.data;
   }
 
-  async post<T>(url: string, data?: any): Promise<T> {
-    const response = await this.client.post<T>(url, data);
+  async post<T>(url: string, data?: any, config?: any): Promise<T> {
+    const response = await this.client.post<T>(url, data, config);
+    // If responseType is blob, return the blob directly
+    if (config?.responseType === 'blob') {
+      return response.data as T;
+    }
     return response.data;
   }
 
