@@ -1,0 +1,257 @@
+'use client';
+
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import * as z from 'zod';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { crmApi } from '@/lib/api/crm';
+import { Contact } from '@/lib/types';
+import toast from 'react-hot-toast';
+import { useState, useEffect } from 'react';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Separator } from '@/components/ui/separator';
+
+const contactSchema = z.object({
+  firstName: z.string().min(2, 'First name is required'),
+  lastName: z.string().min(2, 'Last name is required'),
+  email: z.string().email('Invalid email address'),
+  phone: z.string().optional(),
+  mobile: z.string().optional(),
+  companyName: z.string().optional(),
+  jobTitle: z.string().optional(),
+  address: z.string().optional(),
+  city: z.string().optional(),
+  state: z.string().optional(),
+  country: z.string().optional(),
+  zipCode: z.string().optional(),
+  website: z.string().url('Invalid URL').optional().or(z.literal('')),
+  notes: z.string().optional(),
+  accountId: z.string().optional(),
+});
+
+type ContactFormData = z.infer<typeof contactSchema>;
+
+interface ContactFormProps {
+  contact?: Contact | null;
+  onSuccess: () => void;
+}
+
+export function ContactForm({ contact, onSuccess }: ContactFormProps) {
+  const [isLoading, setIsLoading] = useState(false);
+  const [accounts, setAccounts] = useState<any[]>([]);
+
+  useEffect(() => {
+    // Fetch accounts for dropdown
+    crmApi.getAccounts().then((res) => {
+      setAccounts(res.data || []);
+    }).catch(() => {
+      // Silently fail - accounts are optional
+    });
+  }, []);
+
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+    setValue,
+    watch,
+  } = useForm<ContactFormData>({
+    resolver: zodResolver(contactSchema),
+    defaultValues: contact
+      ? {
+          firstName: contact.firstName,
+          lastName: contact.lastName,
+          email: contact.email,
+          phone: contact.phone,
+          mobile: contact.mobile,
+          companyName: contact.companyName,
+          jobTitle: contact.jobTitle,
+          address: contact.address,
+          city: contact.city,
+          state: contact.state,
+          country: contact.country,
+          zipCode: contact.zipCode,
+          website: contact.website,
+          notes: contact.notes,
+          accountId: contact.accountId,
+        }
+      : {},
+  });
+
+  const onSubmit = async (data: ContactFormData) => {
+    setIsLoading(true);
+    try {
+      if (contact) {
+        await crmApi.updateContact(contact.id, data);
+        toast.success('Contact updated successfully');
+      } else {
+        await crmApi.createContact(data);
+        toast.success('Contact created successfully');
+      }
+      onSuccess();
+    } catch (error: any) {
+      toast.error(error.response?.data?.message || 'Failed to save contact');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  return (
+    <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+      {/* Personal Information */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Personal Information</CardTitle>
+          <CardDescription>Basic contact details</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="firstName">First Name <span className="text-destructive">*</span></Label>
+              <Input id="firstName" {...register('firstName')} />
+              {errors.firstName && (
+                <p className="text-sm text-destructive">{errors.firstName.message}</p>
+              )}
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="lastName">Last Name <span className="text-destructive">*</span></Label>
+              <Input id="lastName" {...register('lastName')} />
+              {errors.lastName && (
+                <p className="text-sm text-destructive">{errors.lastName.message}</p>
+              )}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="email">Email <span className="text-destructive">*</span></Label>
+              <Input id="email" type="email" {...register('email')} />
+              {errors.email && (
+                <p className="text-sm text-destructive">{errors.email.message}</p>
+              )}
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="phone">Phone</Label>
+              <Input id="phone" {...register('phone')} />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="mobile">Mobile</Label>
+              <Input id="mobile" {...register('mobile')} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="website">Website</Label>
+              <Input id="website" type="url" {...register('website')} placeholder="https://example.com" />
+              {errors.website && (
+                <p className="text-sm text-destructive">{errors.website.message}</p>
+              )}
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Company Information */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Company Information</CardTitle>
+          <CardDescription>Professional details</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="companyName">Company Name</Label>
+              <Input id="companyName" {...register('companyName')} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="jobTitle">Job Title</Label>
+              <Input id="jobTitle" {...register('jobTitle')} />
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="accountId">Linked Account</Label>
+            <Select
+              value={watch('accountId') || 'none'}
+              onValueChange={(value) => setValue('accountId', value === 'none' ? undefined : value)}
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="Select an account (optional)" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">None</SelectItem>
+                {accounts.map((account) => (
+                  <SelectItem key={account.id} value={account.id}>
+                    {account.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Address Information */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Address Information</CardTitle>
+          <CardDescription>Location details</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="space-y-2">
+            <Label htmlFor="address">Street Address</Label>
+            <Input id="address" {...register('address')} />
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="city">City</Label>
+              <Input id="city" {...register('city')} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="state">State/Province</Label>
+              <Input id="state" {...register('state')} />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="country">Country</Label>
+              <Input id="country" {...register('country')} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="zipCode">ZIP/Postal Code</Label>
+              <Input id="zipCode" {...register('zipCode')} />
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Additional Information */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Additional Information</CardTitle>
+          <CardDescription>Notes and comments</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="space-y-2">
+            <Label htmlFor="notes">Notes</Label>
+            <Textarea id="notes" {...register('notes')} rows={4} placeholder="Add any additional notes about this contact..." />
+          </div>
+        </CardContent>
+      </Card>
+
+      <div className="flex justify-end gap-2">
+        <Button type="submit" disabled={isLoading} className="min-w-[120px]">
+          {isLoading ? 'Saving...' : contact ? 'Update Contact' : 'Create Contact'}
+        </Button>
+      </div>
+    </form>
+  );
+}
+

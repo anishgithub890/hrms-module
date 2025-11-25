@@ -12,6 +12,7 @@ import { Label } from '@/components/ui/label';
 import { format } from 'date-fns';
 import toast from 'react-hot-toast';
 import { useAuth } from '@/hooks/use-auth';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import {
   Dialog,
   DialogContent,
@@ -178,14 +179,15 @@ export default function CompaniesPage() {
         <div className="space-y-6">
           <div className="flex items-center justify-between">
             <div>
-              <h1 className="text-3xl font-bold">Company Settings</h1>
-              <p className="text-muted-foreground">Manage your company information</p>
+              <h1 className="text-3xl font-bold tracking-tight">Company Settings</h1>
+              <p className="text-muted-foreground mt-1">Manage your company information and settings</p>
             </div>
             {myCompany && (
               <Button onClick={() => {
                 setSelectedCompany(myCompany);
                 setIsDialogOpen(true);
-              }}>
+              }} size="lg">
+                <Building2 className="mr-2 h-4 w-4" />
                 Edit Company
               </Button>
             )}
@@ -199,82 +201,168 @@ export default function CompaniesPage() {
               </div>
             </div>
           ) : myCompany ? (
-            <div className="grid gap-6 md:grid-cols-2">
-              <div className="space-y-4">
-                <div>
-                  <h3 className="text-lg font-semibold mb-4">Company Information</h3>
-                  <div className="space-y-3">
-                    <div>
-                      <p className="text-sm text-muted-foreground">Company Name</p>
-                      <p className="font-medium">{myCompany.name}</p>
-                    </div>
-                    <div>
-                      <p className="text-sm text-muted-foreground">Email</p>
-                      <p className="font-medium">{myCompany.email}</p>
-                    </div>
-                    <div>
-                      <p className="text-sm text-muted-foreground">Phone</p>
-                      <p className="font-medium">{myCompany.phone || 'Not set'}</p>
-                    </div>
-                    <div>
-                      <p className="text-sm text-muted-foreground">Website</p>
-                      <p className="font-medium">{myCompany.website || 'Not set'}</p>
-                    </div>
-                    <div>
-                      <p className="text-sm text-muted-foreground">Tax ID</p>
-                      <p className="font-medium">{myCompany.taxId || 'Not set'}</p>
-                    </div>
-                  </div>
-                </div>
+            <>
+              {/* Stats Cards */}
+              <div className="grid gap-4 md:grid-cols-6">
+                <Card>
+                  <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                    <CardTitle className="text-sm font-medium">Users</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="text-2xl font-bold">{myCompany._count?.users || 0}</div>
+                    <p className="text-xs text-muted-foreground">
+                      {myCompany.currentUserCount} / {myCompany.maxUsers} limit
+                    </p>
+                  </CardContent>
+                </Card>
+                <Card>
+                  <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                    <CardTitle className="text-sm font-medium">Employees</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="text-2xl font-bold">{myCompany._count?.employees || 0}</div>
+                    <p className="text-xs text-muted-foreground">Total employees</p>
+                  </CardContent>
+                </Card>
+                <Card>
+                  <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                    <CardTitle className="text-sm font-medium">Leads</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="text-2xl font-bold">{myCompany._count?.leads || 0}</div>
+                    <p className="text-xs text-muted-foreground">Sales leads</p>
+                  </CardContent>
+                </Card>
+                <Card>
+                  <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                    <CardTitle className="text-sm font-medium">Contacts</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="text-2xl font-bold">{myCompany._count?.contacts || 0}</div>
+                    <p className="text-xs text-muted-foreground">Customer contacts</p>
+                  </CardContent>
+                </Card>
+                <Card>
+                  <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                    <CardTitle className="text-sm font-medium">Deals</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="text-2xl font-bold">{myCompany._count?.deals || 0}</div>
+                    <p className="text-xs text-muted-foreground">Active deals</p>
+                  </CardContent>
+                </Card>
+                <Card>
+                  <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                    <CardTitle className="text-sm font-medium">Accounts</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="text-2xl font-bold">{myCompany._count?.accounts || 0}</div>
+                    <p className="text-xs text-muted-foreground">Customer accounts</p>
+                  </CardContent>
+                </Card>
               </div>
 
-              <div className="space-y-4">
-                <div>
-                  <h3 className="text-lg font-semibold mb-4">Address</h3>
-                  <div className="space-y-3">
-                    <div>
-                      <p className="text-sm text-muted-foreground">Address</p>
+              <div className="grid gap-6 md:grid-cols-2">
+                {/* Company Information */}
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Company Information</CardTitle>
+                    <CardDescription>Basic company details</CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <div className="space-y-2">
+                      <p className="text-sm text-muted-foreground">Company Name</p>
+                      <p className="font-medium text-lg">{myCompany.name}</p>
+                    </div>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="space-y-2">
+                        <p className="text-sm text-muted-foreground">Email</p>
+                        <p className="font-medium">{myCompany.email}</p>
+                      </div>
+                      <div className="space-y-2">
+                        <p className="text-sm text-muted-foreground">Phone</p>
+                        <p className="font-medium">{myCompany.phone || 'Not set'}</p>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="space-y-2">
+                        <p className="text-sm text-muted-foreground">Website</p>
+                        <p className="font-medium">{myCompany.website ? (
+                          <a href={myCompany.website} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
+                            {myCompany.website}
+                          </a>
+                        ) : 'Not set'}</p>
+                      </div>
+                      <div className="space-y-2">
+                        <p className="text-sm text-muted-foreground">Tax ID</p>
+                        <p className="font-medium">{myCompany.taxId || 'Not set'}</p>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+
+                {/* Address Information */}
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Address Information</CardTitle>
+                    <CardDescription>Company location details</CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <div className="space-y-2">
+                      <p className="text-sm text-muted-foreground">Street Address</p>
                       <p className="font-medium">{myCompany.address || 'Not set'}</p>
                     </div>
                     <div className="grid grid-cols-2 gap-4">
-                      <div>
+                      <div className="space-y-2">
                         <p className="text-sm text-muted-foreground">City</p>
                         <p className="font-medium">{myCompany.city || 'Not set'}</p>
                       </div>
-                      <div>
+                      <div className="space-y-2">
                         <p className="text-sm text-muted-foreground">State</p>
                         <p className="font-medium">{myCompany.state || 'Not set'}</p>
                       </div>
                     </div>
                     <div className="grid grid-cols-2 gap-4">
-                      <div>
+                      <div className="space-y-2">
                         <p className="text-sm text-muted-foreground">Country</p>
                         <p className="font-medium">{myCompany.country || 'Not set'}</p>
                       </div>
-                      <div>
+                      <div className="space-y-2">
                         <p className="text-sm text-muted-foreground">Zip Code</p>
                         <p className="font-medium">{myCompany.zipCode || 'Not set'}</p>
                       </div>
                     </div>
-                  </div>
-                </div>
-              </div>
+                  </CardContent>
+                </Card>
 
-              <div className="space-y-4">
-                <div>
-                  <h3 className="text-lg font-semibold mb-4">Subscription & Limits</h3>
-                  <div className="space-y-3">
-                    <div>
+                {/* Subscription & Limits */}
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Subscription & Limits</CardTitle>
+                    <CardDescription>Plan details and user limits</CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <div className="space-y-2">
                       <p className="text-sm text-muted-foreground">Subscription Plan</p>
-                      <Badge variant={myCompany.subscriptionPlan === 'enterprise' ? 'default' : 'secondary'}>
-                        {myCompany.subscriptionPlan}
+                      <Badge variant={myCompany.subscriptionPlan === 'enterprise' ? 'default' : 'secondary'} className="text-sm">
+                        {myCompany.subscriptionPlan.charAt(0).toUpperCase() + myCompany.subscriptionPlan.slice(1)}
                       </Badge>
                     </div>
-                    <div>
+                    <div className="space-y-2">
                       <p className="text-sm text-muted-foreground">User Limit</p>
-                      <p className="font-medium">{myCompany.currentUserCount} / {myCompany.maxUsers} users</p>
+                      <div className="flex items-center gap-2">
+                        <div className="flex-1 bg-muted rounded-full h-2">
+                          <div
+                            className="bg-primary h-2 rounded-full"
+                            style={{ width: `${(myCompany.currentUserCount / myCompany.maxUsers) * 100}%` }}
+                          />
+                        </div>
+                        <span className="text-sm font-medium">
+                          {myCompany.currentUserCount} / {myCompany.maxUsers}
+                        </span>
+                      </div>
                     </div>
-                    <div>
+                    <div className="space-y-2">
                       <p className="text-sm text-muted-foreground">License Expiry</p>
                       <p className="font-medium">
                         {myCompany.licenseExpiryDate
@@ -282,54 +370,38 @@ export default function CompaniesPage() {
                           : 'No expiry date'}
                       </p>
                     </div>
-                    <div>
+                    <div className="space-y-2">
                       <p className="text-sm text-muted-foreground">Status</p>
                       <Badge variant={myCompany.isActive ? 'default' : 'secondary'}>
                         {myCompany.isActive ? 'Active' : 'Inactive'}
                       </Badge>
                     </div>
-                  </div>
-                </div>
-              </div>
+                  </CardContent>
+                </Card>
 
-              <div className="space-y-4">
-                <div>
-                  <h3 className="text-lg font-semibold mb-4">Company Statistics</h3>
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="p-4 border rounded-lg">
-                      <p className="text-sm text-muted-foreground">Users</p>
-                      <p className="text-2xl font-bold">{myCompany._count?.users || 0}</p>
+                {/* Currency */}
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Currency Settings</CardTitle>
+                    <CardDescription>Default currency configuration</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="space-y-2">
+                      <p className="text-sm text-muted-foreground">Default Currency</p>
+                      <p className="font-medium text-lg">{myCompany.currency || 'AED'}</p>
                     </div>
-                    <div className="p-4 border rounded-lg">
-                      <p className="text-sm text-muted-foreground">Employees</p>
-                      <p className="text-2xl font-bold">{myCompany._count?.employees || 0}</p>
-                    </div>
-                    <div className="p-4 border rounded-lg">
-                      <p className="text-sm text-muted-foreground">Leads</p>
-                      <p className="text-2xl font-bold">{myCompany._count?.leads || 0}</p>
-                    </div>
-                    <div className="p-4 border rounded-lg">
-                      <p className="text-sm text-muted-foreground">Contacts</p>
-                      <p className="text-2xl font-bold">{myCompany._count?.contacts || 0}</p>
-                    </div>
-                    <div className="p-4 border rounded-lg">
-                      <p className="text-sm text-muted-foreground">Deals</p>
-                      <p className="text-2xl font-bold">{myCompany._count?.deals || 0}</p>
-                    </div>
-                    <div className="p-4 border rounded-lg">
-                      <p className="text-sm text-muted-foreground">Accounts</p>
-                      <p className="text-2xl font-bold">{myCompany._count?.accounts || 0}</p>
-                    </div>
-                  </div>
-                </div>
+                  </CardContent>
+                </Card>
               </div>
-            </div>
+            </>
           ) : (
-            <div className="flex items-center justify-center h-64">
-              <div className="text-center">
-                <p className="text-muted-foreground">Company information not available</p>
-              </div>
-            </div>
+            <Card>
+              <CardContent className="flex items-center justify-center h-64">
+                <div className="text-center">
+                  <p className="text-muted-foreground">Company information not available</p>
+                </div>
+              </CardContent>
+            </Card>
           )}
 
           <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
@@ -367,31 +439,86 @@ export default function CompaniesPage() {
       <div className="space-y-6">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-3xl font-bold">Companies</h1>
-            <p className="text-muted-foreground">Manage license holders and their user limits</p>
+            <h1 className="text-3xl font-bold tracking-tight">Companies</h1>
+            <p className="text-muted-foreground mt-1">Manage license holders and their user limits</p>
           </div>
-          <Button onClick={handleCreate}>
+          <Button onClick={handleCreate} size="lg">
             <Plus className="mr-2 h-4 w-4" />
             Add Company
           </Button>
         </div>
 
-        <DataTable
-          data={companies}
-          columns={columns}
-          loading={loading}
-          onEdit={handleEdit}
-          onDelete={handleDeleteClick}
-          onSearch={setSearch}
-          searchPlaceholder="Search companies..."
-          pagination={{
-            page,
-            limit: 10,
-            total,
-            totalPages: Math.ceil(total / 10),
-            onPageChange: setPage,
-          }}
-        />
+        {/* Stats Cards */}
+        <div className="grid gap-4 md:grid-cols-4">
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Total Companies</CardTitle>
+              <Building2 className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{total}</div>
+              <p className="text-xs text-muted-foreground">All companies</p>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Active Companies</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">
+                {companies.filter(c => c.isActive).length}
+              </div>
+              <p className="text-xs text-muted-foreground">Currently active</p>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Total Users</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">
+                {companies.reduce((sum, c) => sum + c.currentUserCount, 0)}
+              </div>
+              <p className="text-xs text-muted-foreground">Across all companies</p>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">User Capacity</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">
+                {companies.reduce((sum, c) => sum + c.maxUsers, 0)}
+              </div>
+              <p className="text-xs text-muted-foreground">Total capacity</p>
+            </CardContent>
+          </Card>
+        </div>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>All Companies</CardTitle>
+            <CardDescription>A comprehensive list of all license holders</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <DataTable
+              data={companies}
+              columns={columns}
+              loading={loading}
+              onEdit={handleEdit}
+              onDelete={handleDeleteClick}
+              onSearch={setSearch}
+              searchPlaceholder="Search companies by name, email, or plan..."
+              pagination={{
+                page,
+                limit: 10,
+                total,
+                totalPages: Math.ceil(total / 10),
+                onPageChange: setPage,
+              }}
+            />
+          </CardContent>
+        </Card>
 
         <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
           <AlertDialogContent>

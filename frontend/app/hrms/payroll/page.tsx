@@ -436,7 +436,7 @@ export default function PayrollPage() {
 
         {/* Create/Edit Dialog */}
         <Dialog open={formOpen} onOpenChange={setFormOpen}>
-          <DialogContent className="sm:max-w-[600px]">
+          <DialogContent className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>
                 {selectedPayroll ? 'Edit Payroll' : 'Create Payroll'}

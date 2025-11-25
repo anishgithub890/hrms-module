@@ -137,13 +137,15 @@ export interface Contact {
 
 export interface Deal {
   id: string;
-  name: string;
+  title: string;
   value: number;
+  currency?: string;
   stage: string;
   probability?: number;
   expectedCloseDate?: string;
   actualCloseDate?: string;
-  description?: string;
+  source?: string;
+  notes?: string;
   companyId: string;
   accountId?: string;
   contactId?: string;
@@ -151,6 +153,8 @@ export interface Deal {
   createdById: string;
   createdAt: string;
   updatedAt: string;
+  account?: Account;
+  contact?: Contact;
 }
 
 export interface Account {
@@ -182,16 +186,28 @@ export interface Activity {
   subject: string;
   description?: string;
   dueDate?: string;
-  completedDate?: string;
+  completedAt?: string;
   status: 'pending' | 'completed' | 'cancelled';
   priority?: 'low' | 'medium' | 'high';
+  source?: string;
   companyId: string;
-  relatedToType?: string;
-  relatedToId?: string;
-  assignedToId?: string;
-  createdById: string;
+  userId: string;
+  leadId?: string;
+  contactId?: string;
+  accountId?: string;
+  dealId?: string;
   createdAt: string;
   updatedAt: string;
+  user?: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+  };
+  lead?: Lead;
+  contact?: Contact;
+  account?: Account;
+  deal?: Deal;
 }
 
 // HRMS Types
@@ -398,5 +414,63 @@ export interface FilterParams {
   search?: string;
   status?: string;
   [key: string]: any;
+}
+
+// Kanban Types
+export interface KanbanBoard {
+  id: string;
+  name: string;
+  description?: string;
+  type: string; // deal, task, lead, custom
+  companyId: string;
+  createdById: string;
+  isPublic: boolean;
+  createdAt: string;
+  updatedAt: string;
+  columns?: KanbanColumn[];
+  createdBy?: {
+    id: string;
+    firstName: string;
+    lastName: string;
+  };
+  _count?: {
+    cards: number;
+  };
+}
+
+export interface KanbanColumn {
+  id: string;
+  boardId: string;
+  name: string;
+  order: number;
+  color?: string;
+  createdAt: string;
+  updatedAt: string;
+  cards?: KanbanCard[];
+}
+
+export interface KanbanCard {
+  id: string;
+  boardId: string;
+  columnId: string;
+  title: string;
+  description?: string;
+  order: number;
+  dueDate?: string;
+  assignedToId?: string;
+  createdById: string;
+  metadata?: any;
+  createdAt: string;
+  updatedAt: string;
+  assignedTo?: {
+    id: string;
+    firstName: string;
+    lastName: string;
+  };
+  createdBy?: {
+    id: string;
+    firstName: string;
+    lastName: string;
+  };
 }
 

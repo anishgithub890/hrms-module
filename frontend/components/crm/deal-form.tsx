@@ -1,0 +1,297 @@
+'use client';
+
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import * as z from 'zod';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { crmApi } from '@/lib/api/crm';
+import { Deal, Account, Contact } from '@/lib/types';
+import toast from 'react-hot-toast';
+import { useState, useEffect } from 'react';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { DatePicker } from '@/components/ui/date-picker';
+import { useCurrency } from '@/lib/contexts/currency-context';
+
+const dealSchema = z.object({
+  title: z.string().min(2, 'Deal title is required'),
+  value: z.number().min(0, 'Value must be positive'),
+  currency: z.string().optional(),
+  stage: z.string().min(1, 'Stage is required'),
+  probability: z.number().min(0).max(100).optional(),
+  expectedCloseDate: z.string().optional(),
+  source: z.string().optional(),
+  notes: z.string().optional(),
+  accountId: z.string().optional(),
+  contactId: z.string().optional(),
+});
+
+type DealFormData = z.infer<typeof dealSchema>;
+
+interface DealFormProps {
+  deal?: Deal | null;
+  onSuccess: () => void;
+}
+
+export function DealForm({ deal, onSuccess }: DealFormProps) {
+  const { formatCurrency, currency: defaultCurrency } = useCurrency();
+  const [isLoading, setIsLoading] = useState(false);
+  const [accounts, setAccounts] = useState<Account[]>([]);
+  const [contacts, setContacts] = useState<Contact[]>([]);
+
+  useEffect(() => {
+    // Fetch accounts and contacts for dropdowns
+    Promise.all([
+      crmApi.getAccounts({ limit: 1000 }).then((res) => setAccounts(res.data || [])).catch(() => {}),
+      crmApi.getContacts({ limit: 1000 }).then((res) => setContacts(res.data || [])).catch(() => {}),
+    ]);
+  }, []);
+
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+    setValue,
+    watch,
+  } = useForm<DealFormData>({
+    resolver: zodResolver(dealSchema),
+    defaultValues: deal
+      ? {
+          title: deal.title,
+          value: deal.value,
+          currency: deal.currency || defaultCurrency,
+          stage: deal.stage,
+          probability: deal.probability,
+          expectedCloseDate: deal.expectedCloseDate,
+          source: deal.source,
+          notes: deal.notes,
+          accountId: deal.accountId,
+          contactId: deal.contactId,
+        }
+      : {
+          currency: defaultCurrency,
+          stage: 'prospecting',
+          probability: 0,
+        },
+  });
+
+  const onSubmit = async (data: DealFormData) => {
+    setIsLoading(true);
+    try {
+      if (deal) {
+        await crmApi.updateDeal(deal.id, data);
+        toast.success('Deal updated successfully');
+      } else {
+        await crmApi.createDeal(data);
+        toast.success('Deal created successfully');
+      }
+      onSuccess();
+    } catch (error: any) {
+      toast.error(error.response?.data?.message || 'Failed to save deal');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const selectedAccountId = watch('accountId');
+  const filteredContacts = selectedAccountId
+    ? contacts.filter(c => c.accountId === selectedAccountId)
+    : contacts;
+
+  return (
+    <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+      {/* Deal Information */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Deal Information</CardTitle>
+          <CardDescription>Basic deal details</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="space-y-2">
+            <Label htmlFor="title">Deal Title <span className="text-destructive">*</span></Label>
+            <Input id="title" {...register('title')} placeholder="e.g., Enterprise Software License" />
+            {errors.title && (
+              <p className="text-sm text-destructive">{errors.title.message}</p>
+            )}
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="value">Deal Value <span className="text-destructive">*</span></Label>
+              <Input
+                id="value"
+                type="number"
+                step="0.01"
+                {...register('value', { valueAsNumber: true })}
+                min="0"
+              />
+              {errors.value && (
+                <p className="text-sm text-destructive">{errors.value.message}</p>
+              )}
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="currency">Currency</Label>
+              <Select
+                value={watch('currency') || defaultCurrency}
+                onValueChange={(value) => setValue('currency', value)}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="AED">AED - UAE Dirham</SelectItem>
+                  <SelectItem value="USD">USD - US Dollar</SelectItem>
+                  <SelectItem value="EUR">EUR - Euro</SelectItem>
+                  <SelectItem value="GBP">GBP - British Pound</SelectItem>
+                  <SelectItem value="INR">INR - Indian Rupee</SelectItem>
+                  <SelectItem value="NPR">NPR - Nepalese Rupee</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="stage">Stage <span className="text-destructive">*</span></Label>
+              <Select
+                value={watch('stage') || 'prospecting'}
+                onValueChange={(value) => setValue('stage', value)}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="prospecting">Prospecting</SelectItem>
+                  <SelectItem value="qualification">Qualification</SelectItem>
+                  <SelectItem value="proposal">Proposal</SelectItem>
+                  <SelectItem value="negotiation">Negotiation</SelectItem>
+                  <SelectItem value="closed-won">Closed Won</SelectItem>
+                  <SelectItem value="closed-lost">Closed Lost</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="probability">Probability (%)</Label>
+              <Input
+                id="probability"
+                type="number"
+                min="0"
+                max="100"
+                {...register('probability', { valueAsNumber: true })}
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="expectedCloseDate">Expected Close Date</Label>
+              <DatePicker
+                value={watch('expectedCloseDate') ? new Date(watch('expectedCloseDate')!) : undefined}
+                onChange={(date) => setValue('expectedCloseDate', date ? date.toISOString() : undefined)}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="source">Source</Label>
+              <Select
+                value={watch('source') || 'none'}
+                onValueChange={(value) => setValue('source', value === 'none' ? undefined : value)}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select source" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">None</SelectItem>
+                  <SelectItem value="Website">Website</SelectItem>
+                  <SelectItem value="Referral">Referral</SelectItem>
+                  <SelectItem value="Social Media">Social Media</SelectItem>
+                  <SelectItem value="Email Campaign">Email Campaign</SelectItem>
+                  <SelectItem value="Trade Show">Trade Show</SelectItem>
+                  <SelectItem value="Other">Other</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Related Information */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Related Information</CardTitle>
+          <CardDescription>Link to accounts and contacts</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="space-y-2">
+            <Label htmlFor="accountId">Account</Label>
+            <Select
+              value={watch('accountId') || 'none'}
+              onValueChange={(value) => {
+                setValue('accountId', value === 'none' ? undefined : value);
+                if (value === 'none') {
+                  setValue('contactId', undefined);
+                }
+              }}
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="Select an account (optional)" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">None</SelectItem>
+                {accounts.map((account) => (
+                  <SelectItem key={account.id} value={account.id}>
+                    {account.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="contactId">Contact</Label>
+            <Select
+              value={watch('contactId') || 'none'}
+              onValueChange={(value) => setValue('contactId', value === 'none' ? undefined : value)}
+              disabled={!selectedAccountId}
+            >
+              <SelectTrigger>
+                <SelectValue placeholder={selectedAccountId ? "Select a contact (optional)" : "Select an account first"} />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">None</SelectItem>
+                {filteredContacts.map((contact) => (
+                  <SelectItem key={contact.id} value={contact.id}>
+                    {contact.firstName} {contact.lastName} {contact.email && `(${contact.email})`}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Additional Information */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Additional Information</CardTitle>
+          <CardDescription>Notes and comments</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="space-y-2">
+            <Label htmlFor="notes">Notes</Label>
+            <Textarea id="notes" {...register('notes')} rows={4} placeholder="Add any additional notes about this deal..." />
+          </div>
+        </CardContent>
+      </Card>
+
+      <div className="flex justify-end gap-2">
+        <Button type="submit" disabled={isLoading} className="min-w-[120px]">
+          {isLoading ? 'Saving...' : deal ? 'Update Deal' : 'Create Deal'}
+        </Button>
+      </div>
+    </form>
+  );
+}
+

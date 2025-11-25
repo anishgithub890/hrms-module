@@ -89,5 +89,8 @@ export const crmApi = {
   deleteActivity: async (id: string) => {
     return apiClient.delete<ApiResponse>(`/crm/activities/${id}`);
   },
+  completeActivity: async (id: string) => {
+    return apiClient.post<ApiResponse<Activity>>(`/crm/activities/${id}/complete`);
+  },
 };
 
