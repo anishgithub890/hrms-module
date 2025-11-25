@@ -13,6 +13,7 @@ import { Attendance, Employee } from '@/lib/types';
 import toast from 'react-hot-toast';
 import { useState } from 'react';
 import { DatePicker } from '@/components/ui/date-picker';
+import { Clock } from 'lucide-react';
 
 const attendanceSchema = z.object({
   employeeId: z.string().min(1, 'Employee is required'),
@@ -47,10 +48,10 @@ export function AttendanceForm({ attendance, employees, onSuccess }: AttendanceF
           employeeId: attendance.employeeId,
           date: new Date(attendance.date).toISOString().split('T')[0],
           checkIn: attendance.checkIn
-            ? new Date(attendance.checkIn).toISOString().slice(0, 16).replace('T', 'T')
+            ? new Date(attendance.checkIn).toISOString()
             : undefined,
           checkOut: attendance.checkOut
-            ? new Date(attendance.checkOut).toISOString().slice(0, 16).replace('T', 'T')
+            ? new Date(attendance.checkOut).toISOString()
             : undefined,
           breakDuration: attendance.breakDuration || 0,
           status: attendance.status as any,
@@ -71,11 +72,24 @@ export function AttendanceForm({ attendance, employees, onSuccess }: AttendanceF
         date: new Date(data.date).toISOString().split('T')[0],
       };
 
+      // Handle check-in: convert to ISO string if exists
       if (data.checkIn) {
-        submitData.checkIn = new Date(data.checkIn).toISOString();
+        try {
+          submitData.checkIn = new Date(data.checkIn).toISOString();
+        } catch (e) {
+          // If already in correct format, use as is
+          submitData.checkIn = data.checkIn;
+        }
       }
+
+      // Handle check-out: convert to ISO string if exists
       if (data.checkOut) {
-        submitData.checkOut = new Date(data.checkOut).toISOString();
+        try {
+          submitData.checkOut = new Date(data.checkOut).toISOString();
+        } catch (e) {
+          // If already in correct format, use as is
+          submitData.checkOut = data.checkOut;
+        }
       }
 
       if (attendance) {
@@ -93,9 +107,41 @@ export function AttendanceForm({ attendance, employees, onSuccess }: AttendanceF
     }
   };
 
+  // Helper function to parse datetime string
+  const parseDateTime = (dateTimeStr: string | undefined) => {
+    if (!dateTimeStr) return { date: undefined, time: undefined };
+    try {
+      const date = new Date(dateTimeStr);
+      if (isNaN(date.getTime())) return { date: undefined, time: undefined };
+      return {
+        date: date.toISOString().split('T')[0],
+        time: date.toTimeString().slice(0, 5), // HH:mm format
+      };
+    } catch {
+      return { date: undefined, time: undefined };
+    }
+  };
+
+  // Helper function to combine date and time
+  const combineDateTime = (date: string | undefined, time: string | undefined) => {
+    if (!date || !time) return undefined;
+    try {
+      // Create a date object in local timezone
+      const [hours, minutes] = time.split(':');
+      const dateObj = new Date(date);
+      dateObj.setHours(parseInt(hours || '0', 10), parseInt(minutes || '0', 10), 0, 0);
+      return dateObj.toISOString();
+    } catch {
+      return undefined;
+    }
+  };
+
+  const checkInDateTime = parseDateTime(watch('checkIn'));
+  const checkOutDateTime = parseDateTime(watch('checkOut'));
+
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-      <div className="grid grid-cols-2 gap-4">
+    <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div className="space-y-2">
           <Label htmlFor="employeeId">Employee *</Label>
           <Select
@@ -136,26 +182,85 @@ export function AttendanceForm({ attendance, employees, onSuccess }: AttendanceF
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-4">
-        <div className="space-y-2">
-          <Label htmlFor="checkIn">Check In</Label>
-          <Input
-            id="checkIn"
-            type="datetime-local"
-            {...register('checkIn')}
-          />
+      {/* Check In Section */}
+      <div className="space-y-4 p-4 border rounded-lg bg-muted/30">
+        <div className="flex items-center gap-2">
+          <Clock className="h-4 w-4 text-primary" />
+          <Label className="text-base font-semibold">Check In</Label>
         </div>
-        <div className="space-y-2">
-          <Label htmlFor="checkOut">Check Out</Label>
-          <Input
-            id="checkOut"
-            type="datetime-local"
-            {...register('checkOut')}
-          />
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="space-y-2">
+            <Label htmlFor="checkInDate" className="text-sm font-normal">Date</Label>
+            <DatePicker
+              value={checkInDateTime.date ? new Date(checkInDateTime.date) : undefined}
+              onChange={(date) => {
+                const newDate = date ? date.toISOString().split('T')[0] : undefined;
+                const combined = combineDateTime(newDate, checkInDateTime.time);
+                setValue('checkIn', combined || '');
+              }}
+              placeholder="Select check-in date"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="checkInTime" className="text-sm font-normal">Time</Label>
+            <div className="relative">
+              <Input
+                id="checkInTime"
+                type="time"
+                value={checkInDateTime.time || ''}
+                onChange={(e) => {
+                  const newTime = e.target.value;
+                  const date = checkInDateTime.date || watch('date') || new Date().toISOString().split('T')[0];
+                  const combined = combineDateTime(date, newTime);
+                  setValue('checkIn', combined || '');
+                }}
+                className="w-full"
+              />
+            </div>
+          </div>
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-4">
+      {/* Check Out Section */}
+      <div className="space-y-4 p-4 border rounded-lg bg-muted/30">
+        <div className="flex items-center gap-2">
+          <Clock className="h-4 w-4 text-primary" />
+          <Label className="text-base font-semibold">Check Out</Label>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="space-y-2">
+            <Label htmlFor="checkOutDate" className="text-sm font-normal">Date</Label>
+            <DatePicker
+              value={checkOutDateTime.date ? new Date(checkOutDateTime.date) : undefined}
+              onChange={(date) => {
+                const newDate = date ? date.toISOString().split('T')[0] : undefined;
+                const combined = combineDateTime(newDate, checkOutDateTime.time);
+                setValue('checkOut', combined || '');
+              }}
+              placeholder="Select check-out date"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="checkOutTime" className="text-sm font-normal">Time</Label>
+            <div className="relative">
+              <Input
+                id="checkOutTime"
+                type="time"
+                value={checkOutDateTime.time || ''}
+                onChange={(e) => {
+                  const newTime = e.target.value;
+                  const date = checkOutDateTime.date || watch('date') || new Date().toISOString().split('T')[0];
+                  const combined = combineDateTime(date, newTime);
+                  setValue('checkOut', combined || '');
+                }}
+                className="w-full"
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div className="space-y-2">
           <Label htmlFor="status">Status *</Label>
           <Select
@@ -184,6 +289,7 @@ export function AttendanceForm({ attendance, employees, onSuccess }: AttendanceF
             id="breakDuration"
             type="number"
             min="0"
+            placeholder="0"
             {...register('breakDuration', { valueAsNumber: true })}
           />
           {errors.breakDuration && (
@@ -194,11 +300,16 @@ export function AttendanceForm({ attendance, employees, onSuccess }: AttendanceF
 
       <div className="space-y-2">
         <Label htmlFor="notes">Notes</Label>
-        <Textarea id="notes" {...register('notes')} rows={3} />
+        <Textarea 
+          id="notes" 
+          {...register('notes')} 
+          rows={3}
+          placeholder="Add any additional notes..."
+        />
       </div>
 
-      <div className="flex justify-end gap-2">
-        <Button type="submit" disabled={isLoading}>
+      <div className="flex flex-col sm:flex-row justify-end gap-2 pt-4 border-t">
+        <Button type="submit" disabled={isLoading} className="w-full sm:w-auto">
           {isLoading ? 'Saving...' : attendance ? 'Update Attendance' : 'Create Attendance'}
         </Button>
       </div>

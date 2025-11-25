@@ -108,17 +108,17 @@ export function LeadForm({ lead, onSuccess }: LeadFormProps) {
   };
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+    <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
       <Tabs defaultValue="basic" className="w-full">
-        <TabsList className="grid w-full grid-cols-4">
-          <TabsTrigger value="basic">Basic Info</TabsTrigger>
-          <TabsTrigger value="bant">BANT Qualification</TabsTrigger>
-          <TabsTrigger value="social">Social & Links</TabsTrigger>
-          <TabsTrigger value="followup">Follow-up</TabsTrigger>
+        <TabsList className="grid w-full grid-cols-2 md:grid-cols-4 gap-1 h-auto">
+          <TabsTrigger value="basic" className="text-xs md:text-sm py-2">Basic Info</TabsTrigger>
+          <TabsTrigger value="bant" className="text-xs md:text-sm py-2">BANT</TabsTrigger>
+          <TabsTrigger value="social" className="text-xs md:text-sm py-2">Social & Links</TabsTrigger>
+          <TabsTrigger value="followup" className="text-xs md:text-sm py-2">Follow-up</TabsTrigger>
         </TabsList>
 
-        <TabsContent value="basic" className="space-y-4 mt-4">
-          <div className="grid grid-cols-2 gap-4">
+        <TabsContent value="basic" className="space-y-4 mt-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label htmlFor="firstName">First Name *</Label>
               <Input id="firstName" {...register('firstName')} />
@@ -135,7 +135,7 @@ export function LeadForm({ lead, onSuccess }: LeadFormProps) {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label htmlFor="email">Email *</Label>
               <Input id="email" type="email" {...register('email')} />
@@ -149,7 +149,7 @@ export function LeadForm({ lead, onSuccess }: LeadFormProps) {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label htmlFor="companyName">Company Name</Label>
               <Input id="companyName" {...register('companyName')} />
@@ -160,7 +160,7 @@ export function LeadForm({ lead, onSuccess }: LeadFormProps) {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label htmlFor="source">Source</Label>
               <Select
@@ -199,7 +199,7 @@ export function LeadForm({ lead, onSuccess }: LeadFormProps) {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label htmlFor="value">Value ($)</Label>
               <Input
@@ -227,7 +227,7 @@ export function LeadForm({ lead, onSuccess }: LeadFormProps) {
           </div>
         </TabsContent>
 
-        <TabsContent value="bant" className="space-y-4 mt-4">
+        <TabsContent value="bant" className="space-y-4 mt-6">
           <div className="space-y-2">
             <Label htmlFor="budget">Budget (BANT)</Label>
             <Input
@@ -268,60 +268,62 @@ export function LeadForm({ lead, onSuccess }: LeadFormProps) {
           </div>
         </TabsContent>
 
-        <TabsContent value="social" className="space-y-4 mt-4">
-          <div className="space-y-2">
-            <Label htmlFor="website">Website</Label>
-            <Input
-              id="website"
-              type="url"
-              placeholder="https://example.com"
-              {...register('website')}
-            />
-            {errors.website && (
-              <p className="text-sm text-destructive">{errors.website.message}</p>
-            )}
+        <TabsContent value="social" className="space-y-4 mt-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="website">Website</Label>
+              <Input
+                id="website"
+                type="url"
+                placeholder="https://example.com"
+                {...register('website')}
+              />
+              {errors.website && (
+                <p className="text-sm text-destructive">{errors.website.message}</p>
+              )}
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="linkedinUrl">LinkedIn URL</Label>
+              <Input
+                id="linkedinUrl"
+                type="url"
+                placeholder="https://linkedin.com/in/username"
+                {...register('linkedinUrl')}
+              />
+              {errors.linkedinUrl && (
+                <p className="text-sm text-destructive">{errors.linkedinUrl.message}</p>
+              )}
+            </div>
           </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="linkedinUrl">LinkedIn URL</Label>
-            <Input
-              id="linkedinUrl"
-              type="url"
-              placeholder="https://linkedin.com/in/username"
-              {...register('linkedinUrl')}
-            />
-            {errors.linkedinUrl && (
-              <p className="text-sm text-destructive">{errors.linkedinUrl.message}</p>
-            )}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="twitterUrl">Twitter URL</Label>
+              <Input
+                id="twitterUrl"
+                type="url"
+                placeholder="https://twitter.com/username"
+                {...register('twitterUrl')}
+              />
+              {errors.twitterUrl && (
+                <p className="text-sm text-destructive">{errors.twitterUrl.message}</p>
+              )}
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="facebookUrl">Facebook URL</Label>
+              <Input
+                id="facebookUrl"
+                type="url"
+                placeholder="https://facebook.com/username"
+                {...register('facebookUrl')}
+              />
+              {errors.facebookUrl && (
+                <p className="text-sm text-destructive">{errors.facebookUrl.message}</p>
+              )}
+            </div>
           </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="twitterUrl">Twitter URL</Label>
-            <Input
-              id="twitterUrl"
-              type="url"
-              placeholder="https://twitter.com/username"
-              {...register('twitterUrl')}
-            />
-            {errors.twitterUrl && (
-              <p className="text-sm text-destructive">{errors.twitterUrl.message}</p>
-            )}
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="facebookUrl">Facebook URL</Label>
-            <Input
-              id="facebookUrl"
-              type="url"
-              placeholder="https://facebook.com/username"
-              {...register('facebookUrl')}
-            />
-            {errors.facebookUrl && (
-              <p className="text-sm text-destructive">{errors.facebookUrl.message}</p>
-            )}
-          </div>
-
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label htmlFor="leadSource">Lead Source</Label>
               <Input
@@ -341,8 +343,8 @@ export function LeadForm({ lead, onSuccess }: LeadFormProps) {
           </div>
         </TabsContent>
 
-        <TabsContent value="followup" className="space-y-4 mt-4">
-          <div className="grid grid-cols-2 gap-4">
+        <TabsContent value="followup" className="space-y-4 mt-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label htmlFor="lastContactedAt">Last Contacted</Label>
               <DatePicker
@@ -361,8 +363,8 @@ export function LeadForm({ lead, onSuccess }: LeadFormProps) {
         </TabsContent>
       </Tabs>
 
-      <div className="flex justify-end gap-2 pt-4">
-        <Button type="submit" disabled={isLoading}>
+      <div className="flex flex-col sm:flex-row justify-end gap-2 pt-6 border-t">
+        <Button type="submit" disabled={isLoading} className="w-full sm:w-auto">
           {isLoading ? 'Saving...' : lead ? 'Update Lead' : 'Create Lead'}
         </Button>
       </div>

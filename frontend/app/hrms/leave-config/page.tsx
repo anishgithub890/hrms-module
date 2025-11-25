@@ -18,6 +18,7 @@ export default function LeaveConfigPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [config, setConfig] = useState<LeaveConfiguration | null>(null);
+  const [compOffEnabled, setCompOffEnabled] = useState(true);
 
   const canManage = isCompanyAdmin() || isSuperAdmin();
 
@@ -31,7 +32,9 @@ export default function LeaveConfigPage() {
     setLoading(true);
     try {
       const response = await leaveConfigApi.getConfig();
-      setConfig(response.data || null);
+      const configData = response.data || null;
+      setConfig(configData);
+      setCompOffEnabled(configData?.compOffEnabled ?? true);
     } catch (error: any) {
       toast.error(error.response?.data?.message || 'Failed to fetch leave configuration');
     } finally {
@@ -56,14 +59,16 @@ export default function LeaveConfigPage() {
           : undefined,
         medicalCertLimit: parseInt(formData.get('medicalCertLimit') as string) || 10,
         medicalNonCertLimit: parseInt(formData.get('medicalNonCertLimit') as string) || 5,
-        compOffEnabled: formData.get('compOffEnabled') === 'true',
+        compOffEnabled: compOffEnabled,
         compOffValidityDays: formData.get('compOffValidityDays') 
           ? parseInt(formData.get('compOffValidityDays') as string) 
           : undefined,
       };
 
       const response = await leaveConfigApi.updateConfig(data);
-      setConfig(response.data || null);
+      const updatedConfig = response.data || null;
+      setConfig(updatedConfig);
+      setCompOffEnabled(updatedConfig?.compOffEnabled ?? true);
       toast.success('Leave configuration updated successfully');
     } catch (error: any) {
       toast.error(error.response?.data?.message || 'Failed to update leave configuration');
@@ -217,27 +222,24 @@ export default function LeaveConfigPage() {
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="flex items-center justify-between">
-                <div className="space-y-0.5">
-                  <Label htmlFor="compOffEnabled">Enable Comp Off</Label>
+                <div className="space-y-0.5 flex-1">
+                  <Label htmlFor="compOffEnabled" className="text-base font-medium">
+                    Enable Comp Off
+                  </Label>
                   <p className="text-sm text-muted-foreground">
                     Allow employees to request compensatory off leave
                   </p>
                 </div>
                 <Switch
                   id="compOffEnabled"
-                  name="compOffEnabled"
-                  defaultChecked={config?.compOffEnabled ?? true}
-                  value={config?.compOffEnabled ? 'true' : 'false'}
+                  checked={compOffEnabled}
                   onCheckedChange={(checked) => {
-                    const input = document.getElementById('compOffEnabled') as HTMLInputElement;
-                    if (input) {
-                      input.value = checked ? 'true' : 'false';
-                    }
+                    setCompOffEnabled(checked);
                   }}
+                  disabled={saving}
                 />
-                <input type="hidden" id="compOffEnabled" name="compOffEnabled" value={config?.compOffEnabled ? 'true' : 'false'} />
               </div>
-              <div className="space-y-2">
+              <div className={`space-y-2 transition-opacity ${compOffEnabled ? 'opacity-100' : 'opacity-50'}`}>
                 <Label htmlFor="compOffValidityDays">Validity Period (Days)</Label>
                 <Input
                   id="compOffValidityDays"
@@ -246,6 +248,7 @@ export default function LeaveConfigPage() {
                   min="0"
                   defaultValue={config?.compOffValidityDays || ''}
                   placeholder="No expiration"
+                  disabled={!compOffEnabled || saving}
                 />
                 <p className="text-xs text-muted-foreground">
                   Optional: Number of days before comp off expires (leave empty for no expiration)

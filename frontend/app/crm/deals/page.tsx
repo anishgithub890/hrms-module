@@ -218,9 +218,11 @@ export default function DealsPage() {
               <CardTitle className="text-sm font-medium">Total Deals</CardTitle>
               <TrendingUp className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{total}</div>
-              <p className="text-xs text-muted-foreground">All deals</p>
+            <CardContent className="overflow-hidden">
+              <div className="text-xl sm:text-2xl font-bold break-words min-w-0 leading-tight">
+                {total}
+              </div>
+              <p className="text-xs text-muted-foreground mt-1">All deals</p>
             </CardContent>
           </Card>
           <Card>
@@ -228,9 +230,11 @@ export default function DealsPage() {
               <CardTitle className="text-sm font-medium">Total Value</CardTitle>
               <DollarSign className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{formatCurrency(totalValue)}</div>
-              <p className="text-xs text-muted-foreground">Combined value</p>
+            <CardContent className="overflow-hidden">
+              <div className="text-xl sm:text-2xl font-bold break-words min-w-0 leading-tight">
+                {formatCurrency(totalValue)}
+              </div>
+              <p className="text-xs text-muted-foreground mt-1">Combined value</p>
             </CardContent>
           </Card>
           <Card>
@@ -238,9 +242,11 @@ export default function DealsPage() {
               <CardTitle className="text-sm font-medium">Won Value</CardTitle>
               <Target className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{formatCurrency(wonValue)}</div>
-              <p className="text-xs text-muted-foreground">{wonDeals.length} won deals</p>
+            <CardContent className="overflow-hidden">
+              <div className="text-xl sm:text-2xl font-bold break-words min-w-0 leading-tight">
+                {formatCurrency(wonValue)}
+              </div>
+              <p className="text-xs text-muted-foreground mt-1">{wonDeals.length} won deals</p>
             </CardContent>
           </Card>
           <Card>
@@ -248,9 +254,11 @@ export default function DealsPage() {
               <CardTitle className="text-sm font-medium">Avg Probability</CardTitle>
               <Target className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{avgProbability}%</div>
-              <p className="text-xs text-muted-foreground">Average win chance</p>
+            <CardContent className="overflow-hidden">
+              <div className="text-xl sm:text-2xl font-bold break-words min-w-0 leading-tight">
+                {avgProbability}%
+              </div>
+              <p className="text-xs text-muted-foreground mt-1">Average win chance</p>
             </CardContent>
           </Card>
         </div>
