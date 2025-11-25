@@ -104,6 +104,16 @@ LIMIT 999999;
 -- ==================== CLEANUP EXISTING SAMPLE DATA ====================
 -- Delete in reverse order of dependencies to avoid foreign key constraints
 
+DELETE FROM `deal_products` WHERE `id` LIKE 'deal_prod_%';
+DELETE FROM `products` WHERE `id` LIKE 'prod_%';
+DELETE FROM `email_templates` WHERE `id` LIKE 'template_%';
+DELETE FROM `notes` WHERE `id` LIKE 'note_%';
+DELETE FROM `attachments` WHERE `id` LIKE 'attach_%';
+DELETE FROM `deal_tags` WHERE `id` LIKE 'deal_tag_%';
+DELETE FROM `account_tags` WHERE `id` LIKE 'account_tag_%';
+DELETE FROM `contact_tags` WHERE `id` LIKE 'contact_tag_%';
+DELETE FROM `lead_tags` WHERE `id` LIKE 'lead_tag_%';
+DELETE FROM `tags` WHERE `id` LIKE 'tag_%';
 DELETE FROM `leave_requests` WHERE `id` LIKE 'leave_%';
 DELETE FROM `leave_types` WHERE `id` LIKE 'leave_type_%';
 DELETE FROM `leave_configurations` WHERE `id` LIKE 'leave_config_%';
@@ -199,33 +209,33 @@ INSERT INTO `employees` (`id`, `employeeId`, `firstName`, `lastName`, `email`, `
 
 -- ==================== SAMPLE LEADS ====================
 
-INSERT INTO `leads` (`id`, `firstName`, `lastName`, `email`, `phone`, `companyName`, `jobTitle`, `source`, `status`, `value`, `companyId`, `createdById`, `createdAt`, `updatedAt`) VALUES
-('lead_acme_001', 'Michael', 'Smith', 'michael.smith@prospect.com', '+1-555-3001', 'Prospect Corp', 'CEO', 'Website', 'new', 50000.00, 'comp_sample_1', 'user_acme_manager', NOW(), NOW()),
-('lead_acme_002', 'Sarah', 'Davis', 'sarah.davis@client.com', '+1-555-3002', 'Client Inc', 'CTO', 'Referral', 'contacted', 75000.00, 'comp_sample_1', 'user_acme_manager', NOW(), NOW());
+INSERT INTO `leads` (`id`, `firstName`, `lastName`, `email`, `phone`, `companyName`, `jobTitle`, `source`, `status`, `value`, `score`, `budget`, `authority`, `need`, `timeline`, `linkedinUrl`, `twitterUrl`, `facebookUrl`, `website`, `leadSource`, `campaignId`, `lastContactedAt`, `nextFollowUpDate`, `isDuplicate`, `duplicateOfId`, `convertedAt`, `companyId`, `createdById`, `createdAt`, `updatedAt`) VALUES
+('lead_acme_001', 'Michael', 'Smith', 'michael.smith@prospect.com', '+1-555-3001', 'Prospect Corp', 'CEO', 'Website', 'new', 50000.00, 75, 100000.00, TRUE, 'Looking for enterprise CRM solution', 'Q2 2024', 'https://linkedin.com/in/michaelsmith', 'https://twitter.com/michaelsmith', 'https://facebook.com/michaelsmith', 'https://prospectcorp.com', 'Website Form', NULL, DATE_SUB(NOW(), INTERVAL 2 DAY), DATE_ADD(NOW(), INTERVAL 3 DAY), FALSE, NULL, NULL, 'comp_sample_1', 'user_acme_manager', NOW(), NOW()),
+('lead_acme_002', 'Sarah', 'Davis', 'sarah.davis@client.com', '+1-555-3002', 'Client Inc', 'CTO', 'Referral', 'contacted', 75000.00, 85, 150000.00, TRUE, 'Need to replace legacy system', 'Within 30 days', 'https://linkedin.com/in/sarahdavis', NULL, NULL, 'https://clientinc.com', 'Customer Referral', NULL, DATE_SUB(NOW(), INTERVAL 1 DAY), DATE_ADD(NOW(), INTERVAL 2 DAY), FALSE, NULL, NULL, 'comp_sample_1', 'user_acme_manager', NOW(), NOW());
 
 -- ==================== SAMPLE CONTACTS ====================
 
-INSERT INTO `contacts` (`id`, `firstName`, `lastName`, `email`, `phone`, `companyName`, `jobTitle`, `companyId`, `createdById`, `createdAt`, `updatedAt`) VALUES
-('contact_acme_001', 'Robert', 'Taylor', 'robert.taylor@customer.com', '+1-555-4001', 'Customer Co', 'VP Sales', 'comp_sample_1', 'user_acme_manager', NOW(), NOW()),
-('contact_acme_002', 'Emily', 'Anderson', 'emily.anderson@partner.com', '+1-555-4002', 'Partner LLC', 'Director', 'comp_sample_1', 'user_acme_manager', NOW(), NOW());
+INSERT INTO `contacts` (`id`, `firstName`, `lastName`, `email`, `phone`, `companyName`, `jobTitle`, `linkedinUrl`, `twitterUrl`, `facebookUrl`, `birthday`, `assistantName`, `assistantPhone`, `department`, `lastContactedAt`, `nextFollowUpDate`, `isDuplicate`, `duplicateOfId`, `companyId`, `accountId`, `createdById`, `createdAt`, `updatedAt`) VALUES
+('contact_acme_001', 'Robert', 'Taylor', 'robert.taylor@customer.com', '+1-555-4001', 'Customer Co', 'VP Sales', 'https://linkedin.com/in/roberttaylor', 'https://twitter.com/roberttaylor', NULL, '1980-05-15', 'Sarah Johnson', '+1-555-4001-ext', 'Sales', DATE_SUB(NOW(), INTERVAL 5 DAY), DATE_ADD(NOW(), INTERVAL 7 DAY), FALSE, NULL, 'comp_sample_1', 'account_acme_001', 'user_acme_manager', NOW(), NOW()),
+('contact_acme_002', 'Emily', 'Anderson', 'emily.anderson@partner.com', '+1-555-4002', 'Partner LLC', 'Director', 'https://linkedin.com/in/emilyanderson', NULL, 'https://facebook.com/emilyanderson', '1975-08-22', NULL, NULL, 'Business Development', DATE_SUB(NOW(), INTERVAL 3 DAY), DATE_ADD(NOW(), INTERVAL 5 DAY), FALSE, NULL, 'comp_sample_1', 'account_acme_002', 'user_acme_manager', NOW(), NOW());
 
 -- ==================== SAMPLE ACCOUNTS ====================
 
-INSERT INTO `accounts` (`id`, `name`, `email`, `phone`, `website`, `industry`, `type`, `annualRevenue`, `employees`, `companyId`, `createdById`, `createdAt`, `updatedAt`) VALUES
-('account_acme_001', 'Customer Co', 'info@customer.com', '+1-555-5001', 'https://customer.com', 'Technology', 'Customer', 5000000.00, 150, 'comp_sample_1', 'user_acme_manager', NOW(), NOW()),
-('account_acme_002', 'Partner LLC', 'contact@partner.com', '+1-555-5002', 'https://partner.com', 'Services', 'Partner', 2000000.00, 50, 'comp_sample_1', 'user_acme_manager', NOW(), NOW());
+INSERT INTO `accounts` (`id`, `name`, `email`, `phone`, `website`, `industry`, `type`, `annualRevenue`, `employees`, `parentAccountId`, `ownership`, `tickerSymbol`, `description`, `sicCode`, `naicsCode`, `billingAddress`, `billingCity`, `billingState`, `billingCountry`, `billingZipCode`, `shippingAddress`, `shippingCity`, `shippingState`, `shippingCountry`, `shippingZipCode`, `lastContactedAt`, `nextFollowUpDate`, `isDuplicate`, `duplicateOfId`, `companyId`, `createdById`, `createdAt`, `updatedAt`) VALUES
+('account_acme_001', 'Customer Co', 'info@customer.com', '+1-555-5001', 'https://customer.com', 'Technology', 'Customer', 5000000.00, 150, NULL, 'Private', 'CUST', 'Leading technology company specializing in enterprise software solutions', '7372', '541511', '123 Tech Street', 'San Francisco', 'CA', 'USA', '94102', '123 Tech Street', 'San Francisco', 'CA', 'USA', '94102', DATE_SUB(NOW(), INTERVAL 5 DAY), DATE_ADD(NOW(), INTERVAL 7 DAY), FALSE, NULL, 'comp_sample_1', 'user_acme_manager', NOW(), NOW()),
+('account_acme_002', 'Partner LLC', 'contact@partner.com', '+1-555-5002', 'https://partner.com', 'Services', 'Partner', 2000000.00, 50, NULL, 'Private', NULL, 'Strategic partner providing consulting and integration services', '8742', '541611', '456 Business Ave', 'New York', 'NY', 'USA', '10001', '456 Business Ave', 'New York', 'NY', 'USA', '10001', DATE_SUB(NOW(), INTERVAL 3 DAY), DATE_ADD(NOW(), INTERVAL 5 DAY), FALSE, NULL, 'comp_sample_1', 'user_acme_manager', NOW(), NOW());
 
 -- ==================== SAMPLE DEALS ====================
 
-INSERT INTO `deals` (`id`, `title`, `value`, `currency`, `stage`, `probability`, `expectedCloseDate`, `source`, `companyId`, `accountId`, `contactId`, `createdById`, `createdAt`, `updatedAt`) VALUES
-('deal_acme_001', 'Enterprise Software License', 100000.00, 'AED', 'proposal', 60, '2024-06-30', 'Website', 'comp_sample_1', 'account_acme_001', 'contact_acme_001', 'user_acme_manager', NOW(), NOW()),
-('deal_acme_002', 'Annual Support Contract', 50000.00, 'AED', 'negotiation', 80, '2024-05-15', 'Referral', 'comp_sample_1', 'account_acme_002', 'contact_acme_002', 'user_acme_manager', NOW(), NOW());
+INSERT INTO `deals` (`id`, `title`, `value`, `currency`, `stage`, `probability`, `expectedCloseDate`, `source`, `type`, `forecastCategory`, `nextStep`, `competitor`, `winReason`, `lossReason`, `lossCategory`, `contractStartDate`, `contractEndDate`, `renewalDate`, `companyId`, `accountId`, `contactId`, `createdById`, `createdAt`, `updatedAt`) VALUES
+('deal_acme_001', 'Enterprise Software License', 100000.00, 'AED', 'proposal', 60, '2024-06-30', 'Website', 'New Business', 'Best Case', 'Send final proposal and schedule demo', 'Competitor A', NULL, NULL, NULL, NULL, NULL, NULL, 'comp_sample_1', 'account_acme_001', 'contact_acme_001', 'user_acme_manager', NOW(), NOW()),
+('deal_acme_002', 'Annual Support Contract', 50000.00, 'AED', 'negotiation', 80, '2024-05-15', 'Referral', 'Renewal', 'Commit', 'Finalize contract terms and pricing', NULL, NULL, NULL, NULL, '2024-06-01', '2025-05-31', '2025-05-01', 'comp_sample_1', 'account_acme_002', 'contact_acme_002', 'user_acme_manager', NOW(), NOW());
 
 -- ==================== SAMPLE ACTIVITIES ====================
 
-INSERT INTO `activities` (`id`, `type`, `subject`, `description`, `dueDate`, `status`, `priority`, `companyId`, `userId`, `leadId`, `contactId`, `accountId`, `dealId`, `createdAt`, `updatedAt`) VALUES
-('act_acme_001', 'call', 'Follow up with Michael Smith', 'Call to discuss requirements', DATE_ADD(NOW(), INTERVAL 2 DAY), 'pending', 'high', 'comp_sample_1', 'user_acme_manager', 'lead_acme_001', NULL, NULL, NULL, NOW(), NOW()),
-('act_acme_002', 'meeting', 'Product Demo - Customer Co', 'Schedule product demonstration', DATE_ADD(NOW(), INTERVAL 5 DAY), 'pending', 'medium', 'comp_sample_1', 'user_acme_manager', NULL, 'contact_acme_001', 'account_acme_001', 'deal_acme_001', NOW(), NOW());
+INSERT INTO `activities` (`id`, `type`, `subject`, `description`, `dueDate`, `status`, `priority`, `location`, `duration`, `callType`, `emailStatus`, `emailOpenedAt`, `emailClickedAt`, `emailRepliedAt`, `reminderDate`, `isAllDay`, `startTime`, `endTime`, `attendees`, `companyId`, `userId`, `leadId`, `contactId`, `accountId`, `dealId`, `createdAt`, `updatedAt`) VALUES
+('act_acme_001', 'call', 'Follow up with Michael Smith', 'Call to discuss requirements and answer questions', DATE_ADD(NOW(), INTERVAL 2 DAY), 'pending', 'high', NULL, 30, 'Outbound', NULL, NULL, NULL, NULL, DATE_ADD(NOW(), INTERVAL 1 DAY), FALSE, DATE_ADD(NOW(), INTERVAL 2 DAY), DATE_ADD(DATE_ADD(NOW(), INTERVAL 2 DAY), INTERVAL 30 MINUTE), NULL, 'comp_sample_1', 'user_acme_manager', 'lead_acme_001', NULL, NULL, NULL, NOW(), NOW()),
+('act_acme_002', 'meeting', 'Product Demo - Customer Co', 'Schedule product demonstration for key stakeholders', DATE_ADD(NOW(), INTERVAL 5 DAY), 'pending', 'medium', 'Customer Co Office', 60, NULL, NULL, NULL, NULL, NULL, DATE_ADD(NOW(), INTERVAL 4 DAY), FALSE, DATE_ADD(NOW(), INTERVAL 5 DAY), DATE_ADD(DATE_ADD(NOW(), INTERVAL 5 DAY), INTERVAL 60 MINUTE), '["user_acme_manager", "contact_acme_001"]', 'comp_sample_1', 'user_acme_manager', NULL, 'contact_acme_001', 'account_acme_001', 'deal_acme_001', NOW(), NOW());
 
 -- ==================== SAMPLE STATUSES ====================
 
@@ -377,4 +387,68 @@ INSERT INTO `leave_requests` (`id`, `type`, `startDate`, `endDate`, `days`, `rea
 ('leave_techstart_001', 'annual', DATE_ADD(CURDATE(), INTERVAL 7 DAY), DATE_ADD(CURDATE(), INTERVAL 14 DAY), 8, 'Annual leave', 'pending', NULL, NULL, 'emp_techstart_001', 'comp_sample_2', DATE_SUB(NOW(), INTERVAL 3 DAY), DATE_SUB(NOW(), INTERVAL 3 DAY)),
 ('leave_acme_004', 'comp_off', DATE_ADD(CURDATE(), INTERVAL 20 DAY), DATE_ADD(CURDATE(), INTERVAL 20 DAY), 1, 'Compensatory off for weekend work', 'pending', NULL, NULL, 'emp_acme_001', 'comp_sample_1', DATE_SUB(NOW(), INTERVAL 1 DAY), DATE_SUB(NOW(), INTERVAL 1 DAY))
 ON DUPLICATE KEY UPDATE `status` = VALUES(`status`), `updatedAt` = NOW();
+
+-- ==================== SAMPLE TAGS ====================
+
+INSERT INTO `tags` (`id`, `name`, `color`, `companyId`, `createdAt`, `updatedAt`) VALUES
+('tag_acme_hot', 'Hot Lead', '#EF4444', 'comp_sample_1', NOW(), NOW()),
+('tag_acme_vip', 'VIP Customer', '#F59E0B', 'comp_sample_1', NOW(), NOW()),
+('tag_acme_partner', 'Partner', '#10B981', 'comp_sample_1', NOW(), NOW()),
+('tag_acme_enterprise', 'Enterprise', '#3B82F6', 'comp_sample_1', NOW(), NOW())
+ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `color` = VALUES(`color`), `updatedAt` = NOW();
+
+-- ==================== SAMPLE TAG ASSIGNMENTS ====================
+
+INSERT INTO `lead_tags` (`id`, `leadId`, `tagId`, `createdAt`) VALUES
+('lead_tag_001', 'lead_acme_001', 'tag_acme_hot', NOW()),
+('lead_tag_002', 'lead_acme_001', 'tag_acme_enterprise', NOW()),
+('lead_tag_003', 'lead_acme_002', 'tag_acme_hot', NOW())
+ON DUPLICATE KEY UPDATE `createdAt` = VALUES(`createdAt`);
+
+INSERT INTO `contact_tags` (`id`, `contactId`, `tagId`, `createdAt`) VALUES
+('contact_tag_001', 'contact_acme_001', 'tag_acme_vip', NOW()),
+('contact_tag_002', 'contact_acme_002', 'tag_acme_partner', NOW())
+ON DUPLICATE KEY UPDATE `createdAt` = VALUES(`createdAt`);
+
+INSERT INTO `account_tags` (`id`, `accountId`, `tagId`, `createdAt`) VALUES
+('account_tag_001', 'account_acme_001', 'tag_acme_vip', NOW()),
+('account_tag_002', 'account_acme_001', 'tag_acme_enterprise', NOW()),
+('account_tag_003', 'account_acme_002', 'tag_acme_partner', NOW())
+ON DUPLICATE KEY UPDATE `createdAt` = VALUES(`createdAt`);
+
+INSERT INTO `deal_tags` (`id`, `dealId`, `tagId`, `createdAt`) VALUES
+('deal_tag_001', 'deal_acme_001', 'tag_acme_enterprise', NOW()),
+('deal_tag_002', 'deal_acme_002', 'tag_acme_partner', NOW())
+ON DUPLICATE KEY UPDATE `createdAt` = VALUES(`createdAt`);
+
+-- ==================== SAMPLE NOTES ====================
+
+INSERT INTO `notes` (`id`, `content`, `entityType`, `entityId`, `isPrivate`, `companyId`, `createdById`, `createdAt`, `updatedAt`) VALUES
+('note_lead_001', 'Initial conversation went well. Lead is very interested in our enterprise solution. Budget approved for Q2 2024.', 'lead', 'lead_acme_001', FALSE, 'comp_sample_1', 'user_acme_manager', NOW(), NOW()),
+('note_contact_001', 'Robert is the key decision maker. Very responsive to emails. Prefers phone calls for important discussions.', 'contact', 'contact_acme_001', FALSE, 'comp_sample_1', 'user_acme_manager', NOW(), NOW()),
+('note_deal_001', 'Deal is progressing well. Waiting for final approval from their board. Expected decision by end of June.', 'deal', 'deal_acme_001', FALSE, 'comp_sample_1', 'user_acme_manager', NOW(), NOW())
+ON DUPLICATE KEY UPDATE `content` = VALUES(`content`), `updatedAt` = NOW();
+
+-- ==================== SAMPLE EMAIL TEMPLATES ====================
+
+INSERT INTO `email_templates` (`id`, `name`, `subject`, `body`, `type`, `isActive`, `companyId`, `createdById`, `createdAt`, `updatedAt`) VALUES
+('template_welcome', 'Welcome Email', 'Welcome to {{companyName}}!', 'Dear {{firstName}},\n\nThank you for your interest in our services. We are excited to work with you.\n\nBest regards,\n{{senderName}}', 'welcome', TRUE, 'comp_sample_1', 'user_acme_admin', NOW(), NOW()),
+('template_followup', 'Follow-up Email', 'Following up on our conversation', 'Dear {{firstName}},\n\nI wanted to follow up on our recent conversation about {{topic}}.\n\nPlease let me know if you have any questions.\n\nBest regards,\n{{senderName}}', 'follow-up', TRUE, 'comp_sample_1', 'user_acme_admin', NOW(), NOW())
+ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `subject` = VALUES(`subject`), `body` = VALUES(`body`), `updatedAt` = NOW();
+
+-- ==================== SAMPLE PRODUCTS ====================
+
+INSERT INTO `products` (`id`, `name`, `description`, `sku`, `price`, `currency`, `cost`, `category`, `isActive`, `companyId`, `createdById`, `createdAt`, `updatedAt`) VALUES
+('prod_acme_001', 'Enterprise CRM License', 'Full-featured CRM solution for enterprise customers', 'CRM-ENT-001', 50000.00, 'AED', 30000.00, 'Software', TRUE, 'comp_sample_1', 'user_acme_admin', NOW(), NOW()),
+('prod_acme_002', 'Annual Support Package', '12 months of premium support and maintenance', 'SUP-ANN-001', 15000.00, 'AED', 5000.00, 'Services', TRUE, 'comp_sample_1', 'user_acme_admin', NOW(), NOW()),
+('prod_acme_003', 'Custom Integration', 'Custom integration services', 'INT-CUS-001', 25000.00, 'AED', 12000.00, 'Services', TRUE, 'comp_sample_1', 'user_acme_admin', NOW(), NOW())
+ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `price` = VALUES(`price`), `updatedAt` = NOW();
+
+-- ==================== SAMPLE DEAL PRODUCTS ====================
+
+INSERT INTO `deal_products` (`id`, `dealId`, `productId`, `quantity`, `unitPrice`, `discount`, `totalPrice`, `description`, `createdAt`, `updatedAt`) VALUES
+('deal_prod_001', 'deal_acme_001', 'prod_acme_001', 1, 50000.00, 0.00, 50000.00, 'Enterprise CRM License', NOW(), NOW()),
+('deal_prod_002', 'deal_acme_001', 'prod_acme_002', 1, 15000.00, 10.00, 13500.00, 'Annual Support Package with 10% discount', NOW(), NOW()),
+('deal_prod_003', 'deal_acme_002', 'prod_acme_002', 1, 15000.00, 0.00, 15000.00, 'Annual Support Package', NOW(), NOW())
+ON DUPLICATE KEY UPDATE `totalPrice` = VALUES(`totalPrice`), `updatedAt` = NOW();
 

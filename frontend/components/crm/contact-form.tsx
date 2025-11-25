@@ -14,6 +14,8 @@ import toast from 'react-hot-toast';
 import { useState, useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
+import { DatePicker } from '@/components/ui/date-picker';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 const contactSchema = z.object({
   firstName: z.string().min(2, 'First name is required'),
@@ -31,6 +33,16 @@ const contactSchema = z.object({
   website: z.string().url('Invalid URL').optional().or(z.literal('')),
   notes: z.string().optional(),
   accountId: z.string().optional(),
+  // Enterprise CRM fields
+  linkedinUrl: z.string().url('Invalid URL').optional().or(z.literal('')),
+  twitterUrl: z.string().url('Invalid URL').optional().or(z.literal('')),
+  facebookUrl: z.string().url('Invalid URL').optional().or(z.literal('')),
+  birthday: z.string().optional(),
+  assistantName: z.string().optional(),
+  assistantPhone: z.string().optional(),
+  department: z.string().optional(),
+  lastContactedAt: z.string().optional(),
+  nextFollowUpDate: z.string().optional(),
 });
 
 type ContactFormData = z.infer<typeof contactSchema>;
@@ -78,6 +90,15 @@ export function ContactForm({ contact, onSuccess }: ContactFormProps) {
           website: contact.website,
           notes: contact.notes,
           accountId: contact.accountId,
+          linkedinUrl: contact.linkedinUrl,
+          twitterUrl: contact.twitterUrl,
+          facebookUrl: contact.facebookUrl,
+          birthday: contact.birthday,
+          assistantName: contact.assistantName,
+          assistantPhone: contact.assistantPhone,
+          department: contact.department,
+          lastContactedAt: contact.lastContactedAt,
+          nextFollowUpDate: contact.nextFollowUpDate,
         }
       : {},
   });
@@ -227,6 +248,100 @@ export function ContactForm({ contact, onSuccess }: ContactFormProps) {
             <div className="space-y-2">
               <Label htmlFor="zipCode">ZIP/Postal Code</Label>
               <Input id="zipCode" {...register('zipCode')} />
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Enterprise CRM Fields */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Enterprise Details</CardTitle>
+          <CardDescription>Social links, assistant info, and follow-up dates</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="linkedinUrl">LinkedIn URL</Label>
+              <Input
+                id="linkedinUrl"
+                type="url"
+                placeholder="https://linkedin.com/in/username"
+                {...register('linkedinUrl')}
+              />
+              {errors.linkedinUrl && (
+                <p className="text-sm text-destructive">{errors.linkedinUrl.message}</p>
+              )}
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="twitterUrl">Twitter URL</Label>
+              <Input
+                id="twitterUrl"
+                type="url"
+                placeholder="https://twitter.com/username"
+                {...register('twitterUrl')}
+              />
+              {errors.twitterUrl && (
+                <p className="text-sm text-destructive">{errors.twitterUrl.message}</p>
+              )}
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="facebookUrl">Facebook URL</Label>
+            <Input
+              id="facebookUrl"
+              type="url"
+              placeholder="https://facebook.com/username"
+              {...register('facebookUrl')}
+            />
+            {errors.facebookUrl && (
+              <p className="text-sm text-destructive">{errors.facebookUrl.message}</p>
+            )}
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="birthday">Birthday</Label>
+              <DatePicker
+                value={watch('birthday') ? new Date(watch('birthday')!) : undefined}
+                onChange={(date) => setValue('birthday', date ? date.toISOString() : '')}
+                placeholder="Select birthday"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="department">Department</Label>
+              <Input id="department" {...register('department')} />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="assistantName">Assistant Name</Label>
+              <Input id="assistantName" {...register('assistantName')} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="assistantPhone">Assistant Phone</Label>
+              <Input id="assistantPhone" {...register('assistantPhone')} />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="lastContactedAt">Last Contacted</Label>
+              <DatePicker
+                value={watch('lastContactedAt') ? new Date(watch('lastContactedAt')!) : undefined}
+                onChange={(date) => setValue('lastContactedAt', date ? date.toISOString() : '')}
+                placeholder="Select date"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="nextFollowUpDate">Next Follow-up Date</Label>
+              <DatePicker
+                value={watch('nextFollowUpDate') ? new Date(watch('nextFollowUpDate')!) : undefined}
+                onChange={(date) => setValue('nextFollowUpDate', date ? date.toISOString() : '')}
+                placeholder="Select date"
+              />
             </div>
           </div>
         </CardContent>

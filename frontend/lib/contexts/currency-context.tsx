@@ -82,6 +82,13 @@ export function CurrencyProvider({ children }: { children: ReactNode }) {
 
   // Load currency from company settings and available currencies
   useEffect(() => {
+    // Skip if we're on login/register pages (user not authenticated yet)
+    if (typeof window !== 'undefined' && (window.location.pathname === '/login' || window.location.pathname === '/register')) {
+      setCurrencyState(DEFAULT_CURRENCY);
+      setIsLoading(false);
+      return;
+    }
+
     const loadCurrency = async () => {
       setIsLoading(true);
       

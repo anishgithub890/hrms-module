@@ -506,5 +506,261 @@ export class CRMController {
       next(error);
     }
   }
+
+  // ==================== TAGS ====================
+  async createTag(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        return sendError(res, 'Unauthorized', 401);
+      }
+
+      const tag = await crmService.createTag(req.body, req.user.companyId);
+      sendSuccess(res, tag, 'Tag created successfully', 201);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getTags(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        return sendError(res, 'Unauthorized', 401);
+      }
+
+      const tags = await crmService.getTags(req.user.companyId);
+      sendSuccess(res, tags);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async addTagToLead(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        return sendError(res, 'Unauthorized', 401);
+      }
+
+      const { tagId } = req.body;
+      const result = await crmService.addTagToLead(req.params.id, tagId, req.user.companyId);
+      sendSuccess(res, result, 'Tag added to lead successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async removeTagFromLead(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        return sendError(res, 'Unauthorized', 401);
+      }
+
+      const { tagId } = req.body;
+      await crmService.removeTagFromLead(req.params.id, tagId, req.user.companyId);
+      sendSuccess(res, null, 'Tag removed from lead successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async addTagToContact(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        return sendError(res, 'Unauthorized', 401);
+      }
+
+      const { tagId } = req.body;
+      const result = await crmService.addTagToContact(req.params.id, tagId, req.user.companyId);
+      sendSuccess(res, result, 'Tag added to contact successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async removeTagFromContact(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        return sendError(res, 'Unauthorized', 401);
+      }
+
+      const { tagId } = req.body;
+      await crmService.removeTagFromContact(req.params.id, tagId, req.user.companyId);
+      sendSuccess(res, null, 'Tag removed from contact successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async addTagToAccount(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        return sendError(res, 'Unauthorized', 401);
+      }
+
+      const { tagId } = req.body;
+      const result = await crmService.addTagToAccount(req.params.id, tagId, req.user.companyId);
+      sendSuccess(res, result, 'Tag added to account successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async removeTagFromAccount(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        return sendError(res, 'Unauthorized', 401);
+      }
+
+      const { tagId } = req.body;
+      await crmService.removeTagFromAccount(req.params.id, tagId, req.user.companyId);
+      sendSuccess(res, null, 'Tag removed from account successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async addTagToDeal(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        return sendError(res, 'Unauthorized', 401);
+      }
+
+      const { tagId } = req.body;
+      const result = await crmService.addTagToDeal(req.params.id, tagId, req.user.companyId);
+      sendSuccess(res, result, 'Tag added to deal successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async removeTagFromDeal(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        return sendError(res, 'Unauthorized', 401);
+      }
+
+      const { tagId } = req.body;
+      await crmService.removeTagFromDeal(req.params.id, tagId, req.user.companyId);
+      sendSuccess(res, null, 'Tag removed from deal successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // ==================== ATTACHMENTS ====================
+  async createAttachment(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        return sendError(res, 'Unauthorized', 401);
+      }
+
+      const attachment = await crmService.createAttachment(
+        req.body,
+        req.user.companyId,
+        req.user.id
+      );
+      sendSuccess(res, attachment, 'Attachment created successfully', 201);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getAttachments(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        return sendError(res, 'Unauthorized', 401);
+      }
+
+      const { entityType, entityId } = req.query;
+      const attachments = await crmService.getAttachments(
+        entityType as string,
+        entityId as string,
+        req.user.companyId
+      );
+      sendSuccess(res, attachments);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async deleteAttachment(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        return sendError(res, 'Unauthorized', 401);
+      }
+
+      await crmService.deleteAttachment(req.params.id, req.user.companyId);
+      sendSuccess(res, null, 'Attachment deleted successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // ==================== NOTES ====================
+  async createNote(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        return sendError(res, 'Unauthorized', 401);
+      }
+
+      const note = await crmService.createNote(
+        req.body,
+        req.user.companyId,
+        req.user.id
+      );
+      sendSuccess(res, note, 'Note created successfully', 201);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getNotes(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        return sendError(res, 'Unauthorized', 401);
+      }
+
+      const { entityType, entityId } = req.query;
+      const notes = await crmService.getNotes(
+        entityType as string,
+        entityId as string,
+        req.user.companyId,
+        req.user.id
+      );
+      sendSuccess(res, notes);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async updateNote(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        return sendError(res, 'Unauthorized', 401);
+      }
+
+      const note = await crmService.updateNote(
+        req.params.id,
+        req.body,
+        req.user.companyId,
+        req.user.id
+      );
+      sendSuccess(res, note, 'Note updated successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async deleteNote(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        return sendError(res, 'Unauthorized', 401);
+      }
+
+      await crmService.deleteNote(req.params.id, req.user.companyId, req.user.id);
+      sendSuccess(res, null, 'Note deleted successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
 }
 

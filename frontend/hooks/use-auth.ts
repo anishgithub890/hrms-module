@@ -17,10 +17,9 @@ export function useAuth() {
     isCompanyAdmin,
   } = useAuthStore();
 
-  useEffect(() => {
-    // Check auth status on mount
-    checkAuth();
-  }, [checkAuth]);
+  // Note: AuthProvider in root layout already calls checkAuth() on mount
+  // So we don't need to call it here to avoid duplicate calls
+  // Only call checkAuth manually when needed (e.g., after login/logout)
 
   return {
     isAuthenticated,

@@ -85,6 +85,13 @@ export class CRMService {
         createdBy: true,
         assignedTo: true,
         activities: true,
+        attachments: true,
+        tags: {
+          include: {
+            tag: true,
+          },
+        },
+        noteEntries: true,
         customFields: {
           include: {
             customField: true,
@@ -133,6 +140,10 @@ export class CRMService {
         phone: leadData.phone,
         companyName: leadData.companyName,
         jobTitle: leadData.jobTitle,
+        linkedinUrl: leadData.linkedinUrl,
+        twitterUrl: leadData.twitterUrl,
+        facebookUrl: leadData.facebookUrl,
+        website: leadData.website,
         companyId: leadData.companyId,
         createdById: userId,
       },
@@ -140,7 +151,10 @@ export class CRMService {
 
     await prisma.lead.update({
       where: { id: leadId },
-      data: { convertedToContactId: contact.id },
+      data: { 
+        convertedToContactId: contact.id,
+        convertedAt: new Date(),
+      },
     });
 
     return contact;
@@ -208,6 +222,13 @@ export class CRMService {
         createdBy: true,
         activities: true,
         deals: true,
+        attachments: true,
+        tags: {
+          include: {
+            tag: true,
+          },
+        },
+        noteEntries: true,
         customFields: {
           include: {
             customField: true,
@@ -303,9 +324,18 @@ export class CRMService {
       where: { id, companyId },
       include: {
         createdBy: true,
+        parentAccount: true,
+        childAccounts: true,
         contacts: true,
         deals: true,
         activities: true,
+        attachments: true,
+        tags: {
+          include: {
+            tag: true,
+          },
+        },
+        noteEntries: true,
         customFields: {
           include: {
             customField: true,
@@ -399,6 +429,18 @@ export class CRMService {
         contact: true,
         activities: true,
         kanbanCard: true,
+        products: {
+          include: {
+            product: true,
+          },
+        },
+        attachments: true,
+        tags: {
+          include: {
+            tag: true,
+          },
+        },
+        noteEntries: true,
         customFields: {
           include: {
             customField: true,
@@ -509,6 +551,7 @@ export class CRMService {
         contact: true,
         account: true,
         deal: true,
+        attachments: true,
       },
     });
 
@@ -548,6 +591,311 @@ export class CRMService {
         completedAt: new Date(),
       },
     });
+  }
+
+  // ==================== TAGS ====================
+  async createTag(data: { name: string; color: string }, companyId: string) {
+    return await prisma.tag.create({
+      data: {
+        ...data,
+        companyId,
+      },
+    });
+  }
+
+  async getTags(companyId: string) {
+    return await prisma.tag.findMany({
+      where: { companyId },
+      orderBy: { name: 'asc' },
+    });
+  }
+
+  async addTagToLead(leadId: string, tagId: string, companyId: string) {
+    await this.getLeadById(leadId, companyId);
+    return await prisma.leadTag.create({
+      data: {
+        leadId,
+        tagId,
+      },
+      include: {
+        tag: true,
+      },
+    });
+  }
+
+  async removeTagFromLead(leadId: string, tagId: string, companyId: string) {
+    await this.getLeadById(leadId, companyId);
+    await prisma.leadTag.deleteMany({
+      where: { leadId, tagId },
+    });
+  }
+
+  async addTagToContact(contactId: string, tagId: string, companyId: string) {
+    await this.getContactById(contactId, companyId);
+    return await prisma.contactTag.create({
+      data: {
+        contactId,
+        tagId,
+      },
+      include: {
+        tag: true,
+      },
+    });
+  }
+
+  async removeTagFromContact(contactId: string, tagId: string, companyId: string) {
+    await this.getContactById(contactId, companyId);
+    await prisma.contactTag.deleteMany({
+      where: { contactId, tagId },
+    });
+  }
+
+  async addTagToAccount(accountId: string, tagId: string, companyId: string) {
+    await this.getAccountById(accountId, companyId);
+    return await prisma.accountTag.create({
+      data: {
+        accountId,
+        tagId,
+      },
+      include: {
+        tag: true,
+      },
+    });
+  }
+
+  async removeTagFromAccount(accountId: string, tagId: string, companyId: string) {
+    await this.getAccountById(accountId, companyId);
+    await prisma.accountTag.deleteMany({
+      where: { accountId, tagId },
+    });
+  }
+
+  async addTagToDeal(dealId: string, tagId: string, companyId: string) {
+    await this.getDealById(dealId, companyId);
+    return await prisma.dealTag.create({
+      data: {
+        dealId,
+        tagId,
+      },
+      include: {
+        tag: true,
+      },
+    });
+  }
+
+  async removeTagFromDeal(dealId: string, tagId: string, companyId: string) {
+    await this.getDealById(dealId, companyId);
+    await prisma.dealTag.deleteMany({
+      where: { dealId, tagId },
+    });
+  }
+
+  // ==================== ATTACHMENTS ====================
+  async createAttachment(
+    data: {
+      fileName: string;
+      filePath: string;
+      fileSize?: number;
+      mimeType?: string;
+      entityType: string;
+      entityId: string;
+      description?: string;
+    },
+    companyId: string,
+    userId: string
+  ) {
+    // Set the appropriate foreign key based on entityType
+    const attachmentData: any = {
+      ...data,
+      companyId,
+      uploadedById: userId,
+    };
+
+    // Set the appropriate foreign key
+    if (data.entityType === 'lead') {
+      attachmentData.leadId = data.entityId;
+    } else if (data.entityType === 'contact') {
+      attachmentData.contactId = data.entityId;
+    } else if (data.entityType === 'account') {
+      attachmentData.accountId = data.entityId;
+    } else if (data.entityType === 'deal') {
+      attachmentData.dealId = data.entityId;
+    } else if (data.entityType === 'activity') {
+      attachmentData.activityId = data.entityId;
+    }
+
+    return await prisma.attachment.create({
+      data: attachmentData,
+      include: {
+        uploadedBy: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            email: true,
+          },
+        },
+      },
+    });
+  }
+
+  async getAttachments(entityType: string, entityId: string, companyId: string) {
+    const where: any = {
+      companyId,
+      entityType,
+      entityId,
+    };
+
+    return await prisma.attachment.findMany({
+      where,
+      include: {
+        uploadedBy: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            email: true,
+          },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
+  async deleteAttachment(id: string, companyId: string) {
+    const attachment = await prisma.attachment.findFirst({
+      where: { id, companyId },
+    });
+
+    if (!attachment) {
+      throw new AppError('Attachment not found', 404);
+    }
+
+    await prisma.attachment.delete({ where: { id } });
+  }
+
+  // ==================== NOTES ====================
+  async createNote(
+    data: {
+      content: string;
+      entityType: string;
+      entityId: string;
+      isPrivate?: boolean;
+    },
+    companyId: string,
+    userId: string
+  ) {
+    // Set the appropriate foreign key based on entityType
+    const noteData: any = {
+      ...data,
+      companyId,
+      createdById: userId,
+    };
+
+    // Set the appropriate foreign key
+    if (data.entityType === 'lead') {
+      noteData.leadId = data.entityId;
+    } else if (data.entityType === 'contact') {
+      noteData.contactId = data.entityId;
+    } else if (data.entityType === 'account') {
+      noteData.accountId = data.entityId;
+    } else if (data.entityType === 'deal') {
+      noteData.dealId = data.entityId;
+    }
+
+    return await prisma.note.create({
+      data: noteData,
+      include: {
+        createdBy: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            email: true,
+          },
+        },
+      },
+    });
+  }
+
+  async getNotes(entityType: string, entityId: string, companyId: string, userId?: string) {
+    const where: any = {
+      companyId,
+      entityType,
+      entityId,
+    };
+
+    // If user is provided, show private notes only if they created them
+    if (userId) {
+      where.OR = [
+        { isPrivate: false },
+        { isPrivate: true, createdById: userId },
+      ];
+    } else {
+      where.isPrivate = false;
+    }
+
+    return await prisma.note.findMany({
+      where,
+      include: {
+        createdBy: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            email: true,
+          },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
+  async updateNote(id: string, data: { content: string }, companyId: string, userId: string) {
+    const note = await prisma.note.findFirst({
+      where: { id, companyId },
+    });
+
+    if (!note) {
+      throw new AppError('Note not found', 404);
+    }
+
+    // Only creator can update
+    if (note.createdById !== userId) {
+      throw new AppError('You can only update your own notes', 403);
+    }
+
+    return await prisma.note.update({
+      where: { id },
+      data,
+      include: {
+        createdBy: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            email: true,
+          },
+        },
+      },
+    });
+  }
+
+  async deleteNote(id: string, companyId: string, userId: string) {
+    const note = await prisma.note.findFirst({
+      where: { id, companyId },
+    });
+
+    if (!note) {
+      throw new AppError('Note not found', 404);
+    }
+
+    // Only creator can delete
+    if (note.createdById !== userId) {
+      throw new AppError('You can only delete your own notes', 403);
+    }
+
+    await prisma.note.delete({ where: { id } });
   }
 }
 

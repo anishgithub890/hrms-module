@@ -46,5 +46,28 @@ router.put('/activities/:id', checkPermission('crm.activities.update'), crmContr
 router.delete('/activities/:id', checkPermission('crm.activities.delete'), crmController.deleteActivity.bind(crmController) as any);
 router.post('/activities/:id/complete', checkPermission('crm.activities.update'), crmController.completeActivity.bind(crmController) as any);
 
+// ==================== TAGS ====================
+router.post('/tags', checkPermission('crm.tags.create'), crmController.createTag.bind(crmController) as any);
+router.get('/tags', checkPermission('crm.tags.read'), crmController.getTags.bind(crmController) as any);
+router.post('/leads/:id/tags', checkPermission('crm.leads.update'), crmController.addTagToLead.bind(crmController) as any);
+router.delete('/leads/:id/tags', checkPermission('crm.leads.update'), crmController.removeTagFromLead.bind(crmController) as any);
+router.post('/contacts/:id/tags', checkPermission('crm.contacts.update'), crmController.addTagToContact.bind(crmController) as any);
+router.delete('/contacts/:id/tags', checkPermission('crm.contacts.update'), crmController.removeTagFromContact.bind(crmController) as any);
+router.post('/accounts/:id/tags', checkPermission('crm.accounts.update'), crmController.addTagToAccount.bind(crmController) as any);
+router.delete('/accounts/:id/tags', checkPermission('crm.accounts.update'), crmController.removeTagFromAccount.bind(crmController) as any);
+router.post('/deals/:id/tags', checkPermission('crm.deals.update'), crmController.addTagToDeal.bind(crmController) as any);
+router.delete('/deals/:id/tags', checkPermission('crm.deals.update'), crmController.removeTagFromDeal.bind(crmController) as any);
+
+// ==================== ATTACHMENTS ====================
+router.post('/attachments', checkPermission('crm.attachments.create'), crmController.createAttachment.bind(crmController) as any);
+router.get('/attachments', checkPermission('crm.attachments.read'), crmController.getAttachments.bind(crmController) as any);
+router.delete('/attachments/:id', checkPermission('crm.attachments.delete'), crmController.deleteAttachment.bind(crmController) as any);
+
+// ==================== NOTES ====================
+router.post('/notes', checkPermission('crm.notes.create'), crmController.createNote.bind(crmController) as any);
+router.get('/notes', checkPermission('crm.notes.read'), crmController.getNotes.bind(crmController) as any);
+router.put('/notes/:id', checkPermission('crm.notes.update'), crmController.updateNote.bind(crmController) as any);
+router.delete('/notes/:id', checkPermission('crm.notes.delete'), crmController.deleteNote.bind(crmController) as any);
+
 export default router;
 

@@ -13,6 +13,8 @@ import { Account } from '@/lib/types';
 import toast from 'react-hot-toast';
 import { useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { DatePicker } from '@/components/ui/date-picker';
+import { useEffect } from 'react';
 
 const accountSchema = z.object({
   name: z.string().min(2, 'Account name is required'),
@@ -29,6 +31,25 @@ const accountSchema = z.object({
   country: z.string().optional(),
   zipCode: z.string().optional(),
   notes: z.string().optional(),
+  // Enterprise CRM fields
+  parentAccountId: z.string().optional(),
+  ownership: z.string().optional(),
+  tickerSymbol: z.string().optional(),
+  description: z.string().optional(),
+  sicCode: z.string().optional(),
+  naicsCode: z.string().optional(),
+  billingAddress: z.string().optional(),
+  billingCity: z.string().optional(),
+  billingState: z.string().optional(),
+  billingCountry: z.string().optional(),
+  billingZipCode: z.string().optional(),
+  shippingAddress: z.string().optional(),
+  shippingCity: z.string().optional(),
+  shippingState: z.string().optional(),
+  shippingCountry: z.string().optional(),
+  shippingZipCode: z.string().optional(),
+  lastContactedAt: z.string().optional(),
+  nextFollowUpDate: z.string().optional(),
 });
 
 type AccountFormData = z.infer<typeof accountSchema>;
@@ -40,6 +61,17 @@ interface AccountFormProps {
 
 export function AccountForm({ account, onSuccess }: AccountFormProps) {
   const [isLoading, setIsLoading] = useState(false);
+  const [accounts, setAccounts] = useState<any[]>([]);
+
+  useEffect(() => {
+    // Fetch accounts for parent account dropdown
+    crmApi.getAccounts().then((res) => {
+      setAccounts(res.data || []);
+    }).catch(() => {
+      // Silently fail
+    });
+  }, []);
+
   const {
     register,
     handleSubmit,
@@ -64,6 +96,24 @@ export function AccountForm({ account, onSuccess }: AccountFormProps) {
           country: account.country,
           zipCode: account.zipCode,
           notes: account.description,
+          parentAccountId: account.parentAccountId,
+          ownership: account.ownership,
+          tickerSymbol: account.tickerSymbol,
+          description: account.description,
+          sicCode: account.sicCode,
+          naicsCode: account.naicsCode,
+          billingAddress: account.billingAddress,
+          billingCity: account.billingCity,
+          billingState: account.billingState,
+          billingCountry: account.billingCountry,
+          billingZipCode: account.billingZipCode,
+          shippingAddress: account.shippingAddress,
+          shippingCity: account.shippingCity,
+          shippingState: account.shippingState,
+          shippingCountry: account.shippingCountry,
+          shippingZipCode: account.shippingZipCode,
+          lastContactedAt: account.lastContactedAt,
+          nextFollowUpDate: account.nextFollowUpDate,
         }
       : {},
   });
@@ -239,6 +289,167 @@ export function AccountForm({ account, onSuccess }: AccountFormProps) {
             <div className="space-y-2">
               <Label htmlFor="zipCode">ZIP/Postal Code</Label>
               <Input id="zipCode" {...register('zipCode')} />
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Enterprise Details */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Enterprise Details</CardTitle>
+          <CardDescription>Account hierarchy, ownership, and classification</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="space-y-2">
+            <Label htmlFor="parentAccountId">Parent Account</Label>
+            <Select
+              value={watch('parentAccountId') || 'none'}
+              onValueChange={(value) => setValue('parentAccountId', value === 'none' ? undefined : value)}
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="Select parent account (optional)" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">None</SelectItem>
+                {accounts.filter(a => a.id !== account?.id).map((acc) => (
+                  <SelectItem key={acc.id} value={acc.id}>
+                    {acc.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="ownership">Ownership</Label>
+              <Select
+                value={watch('ownership') || 'none'}
+                onValueChange={(value) => setValue('ownership', value === 'none' ? undefined : value)}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select ownership" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">None</SelectItem>
+                  <SelectItem value="Public">Public</SelectItem>
+                  <SelectItem value="Private">Private</SelectItem>
+                  <SelectItem value="Subsidiary">Subsidiary</SelectItem>
+                  <SelectItem value="Partnership">Partnership</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="tickerSymbol">Ticker Symbol</Label>
+              <Input id="tickerSymbol" {...register('tickerSymbol')} placeholder="e.g., AAPL" />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="sicCode">SIC Code</Label>
+              <Input id="sicCode" {...register('sicCode')} placeholder="Standard Industrial Classification" />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="naicsCode">NAICS Code</Label>
+              <Input id="naicsCode" {...register('naicsCode')} placeholder="North American Industry Classification" />
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="description">Description</Label>
+            <Textarea id="description" {...register('description')} rows={3} placeholder="Account description..." />
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="lastContactedAt">Last Contacted</Label>
+              <DatePicker
+                value={watch('lastContactedAt') ? new Date(watch('lastContactedAt')!) : undefined}
+                onChange={(date) => setValue('lastContactedAt', date ? date.toISOString() : '')}
+                placeholder="Select date"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="nextFollowUpDate">Next Follow-up Date</Label>
+              <DatePicker
+                value={watch('nextFollowUpDate') ? new Date(watch('nextFollowUpDate')!) : undefined}
+                onChange={(date) => setValue('nextFollowUpDate', date ? date.toISOString() : '')}
+                placeholder="Select date"
+              />
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Billing Address */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Billing Address</CardTitle>
+          <CardDescription>Billing location details</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="space-y-2">
+            <Label htmlFor="billingAddress">Street Address</Label>
+            <Input id="billingAddress" {...register('billingAddress')} />
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="billingCity">City</Label>
+              <Input id="billingCity" {...register('billingCity')} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="billingState">State/Province</Label>
+              <Input id="billingState" {...register('billingState')} />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="billingCountry">Country</Label>
+              <Input id="billingCountry" {...register('billingCountry')} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="billingZipCode">ZIP/Postal Code</Label>
+              <Input id="billingZipCode" {...register('billingZipCode')} />
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Shipping Address */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Shipping Address</CardTitle>
+          <CardDescription>Shipping location details</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="space-y-2">
+            <Label htmlFor="shippingAddress">Street Address</Label>
+            <Input id="shippingAddress" {...register('shippingAddress')} />
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="shippingCity">City</Label>
+              <Input id="shippingCity" {...register('shippingCity')} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="shippingState">State/Province</Label>
+              <Input id="shippingState" {...register('shippingState')} />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="shippingCountry">Country</Label>
+              <Input id="shippingCountry" {...register('shippingCountry')} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="shippingZipCode">ZIP/Postal Code</Label>
+              <Input id="shippingZipCode" {...register('shippingZipCode')} />
             </div>
           </div>
         </CardContent>

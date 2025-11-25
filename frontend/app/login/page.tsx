@@ -1,7 +1,7 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useState, Suspense } from 'react';
+import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -27,21 +27,16 @@ const loginSchema = z.object({
 
 type LoginForm = z.infer<typeof loginSchema>;
 
-export default function LoginPage() {
+function LoginForm() {
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, isLoading: authLoading } = useAuth();
   const { setAuth } = useAuthStore();
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Redirect if already authenticated
-  useEffect(() => {
-    if (isAuthenticated) {
-      const redirect = searchParams.get('redirect') || '/dashboard';
-      router.push(redirect);
-    }
-  }, [isAuthenticated, router, searchParams]);
+  // Note: Middleware handles redirecting authenticated users to /dashboard
+  // We don't need client-side redirect here to avoid loops
+  // If middleware doesn't catch it, the user can still use the login form
 
   const {
     register,
@@ -67,7 +62,9 @@ export default function LoginPage() {
       toast.success('Login successful!');
       
       // Get redirect URL from query params or default to dashboard
-      const redirectUrl = new URLSearchParams(window.location.search).get('redirect') || '/dashboard';
+      const redirectUrl = typeof window !== 'undefined' 
+        ? new URLSearchParams(window.location.search).get('redirect') || '/dashboard'
+        : '/dashboard';
       router.push(redirectUrl);
     } catch (err: any) {
       const errorMessage = err.response?.data?.message || 'Login failed. Please try again.';
@@ -79,8 +76,26 @@ export default function LoginPage() {
   };
 
   // Show loading if checking auth
+  if (authLoading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto"></div>
+          <p className="mt-4 text-muted-foreground">Loading...</p>
+        </div>
+      </div>
+    );
+  }
+
+  // If authenticated, middleware should have redirected, but show a message just in case
   if (isAuthenticated) {
-    return null; // Will redirect via useEffect
+    return (
+      <div className="flex min-h-screen items-center justify-center">
+        <div className="text-center">
+          <p className="text-muted-foreground">You are already logged in. Redirecting...</p>
+        </div>
+      </div>
+    );
   }
 
   return (
@@ -156,6 +171,21 @@ export default function LoginPage() {
         </CardContent>
       </Card>
     </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={
+      <div className="flex min-h-screen items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto"></div>
+          <p className="mt-4 text-muted-foreground">Loading...</p>
+        </div>
+      </div>
+    }>
+      <LoginForm />
+    </Suspense>
   );
 }
 

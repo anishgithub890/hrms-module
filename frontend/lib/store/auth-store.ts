@@ -63,10 +63,20 @@ export const useAuthStore = create<AuthState>((set, get) => {
 
       const token = cookieUtils.getToken();
       const user = storageUtils.getUser();
+      const currentState = get();
 
+      // Only update state if it actually changed
       if (token && user) {
+        // Check if state is already correct to avoid unnecessary updates
+        if (currentState.isAuthenticated && currentState.user?.id === user.id) {
+          return; // State is already correct, no need to update
+        }
         set({ user, isAuthenticated: true, isLoading: false });
       } else {
+        // Check if state is already correct to avoid unnecessary updates
+        if (!currentState.isAuthenticated && !currentState.user) {
+          return; // State is already correct, no need to update
+        }
         set({ user: null, isAuthenticated: false, isLoading: false });
       }
     },

@@ -105,11 +105,34 @@ export interface Lead {
   status?: string;
   value?: number;
   notes?: string;
+  // Enterprise CRM fields
+  score?: number;
+  budget?: number;
+  authority?: boolean;
+  need?: string;
+  timeline?: string;
+  linkedinUrl?: string;
+  twitterUrl?: string;
+  facebookUrl?: string;
+  website?: string;
+  leadSource?: string;
+  campaignId?: string;
+  lastContactedAt?: string;
+  nextFollowUpDate?: string;
+  isDuplicate?: boolean;
+  duplicateOfId?: string;
+  convertedAt?: string;
   companyId: string;
   assignedToId?: string;
   createdById: string;
   createdAt: string;
   updatedAt: string;
+  // Relations
+  createdBy?: User;
+  assignedTo?: User;
+  attachments?: Attachment[];
+  tags?: { tag: Tag }[];
+  noteEntries?: Note[];
 }
 
 export interface Contact {
@@ -128,11 +151,28 @@ export interface Contact {
   zipCode?: string;
   website?: string;
   notes?: string;
+  // Enterprise CRM fields
+  linkedinUrl?: string;
+  twitterUrl?: string;
+  facebookUrl?: string;
+  birthday?: string;
+  assistantName?: string;
+  assistantPhone?: string;
+  department?: string;
+  lastContactedAt?: string;
+  nextFollowUpDate?: string;
+  isDuplicate?: boolean;
+  duplicateOfId?: string;
   companyId: string;
   accountId?: string;
   createdById: string;
   createdAt: string;
   updatedAt: string;
+  // Relations
+  account?: Account;
+  attachments?: Attachment[];
+  tags?: { tag: Tag }[];
+  noteEntries?: Note[];
 }
 
 export interface Deal {
@@ -146,6 +186,17 @@ export interface Deal {
   actualCloseDate?: string;
   source?: string;
   notes?: string;
+  // Enterprise CRM fields
+  type?: string;
+  forecastCategory?: string;
+  nextStep?: string;
+  competitor?: string;
+  winReason?: string;
+  lossReason?: string;
+  lossCategory?: string;
+  contractStartDate?: string;
+  contractEndDate?: string;
+  renewalDate?: string;
   companyId: string;
   accountId?: string;
   contactId?: string;
@@ -153,8 +204,13 @@ export interface Deal {
   createdById: string;
   createdAt: string;
   updatedAt: string;
+  // Relations
   account?: Account;
   contact?: Contact;
+  products?: { product: Product }[];
+  attachments?: Attachment[];
+  tags?: { tag: Tag }[];
+  noteEntries?: Note[];
 }
 
 export interface Account {
@@ -173,11 +229,37 @@ export interface Account {
   annualRevenue?: number;
   employeeCount?: number;
   description?: string;
+  // Enterprise CRM fields
+  parentAccountId?: string;
+  ownership?: string;
+  tickerSymbol?: string;
+  sicCode?: string;
+  naicsCode?: string;
+  billingAddress?: string;
+  billingCity?: string;
+  billingState?: string;
+  billingCountry?: string;
+  billingZipCode?: string;
+  shippingAddress?: string;
+  shippingCity?: string;
+  shippingState?: string;
+  shippingCountry?: string;
+  shippingZipCode?: string;
+  lastContactedAt?: string;
+  nextFollowUpDate?: string;
+  isDuplicate?: boolean;
+  duplicateOfId?: string;
   companyId: string;
   assignedToId?: string;
   createdById: string;
   createdAt: string;
   updatedAt: string;
+  // Relations
+  parentAccount?: Account;
+  childAccounts?: Account[];
+  attachments?: Attachment[];
+  tags?: { tag: Tag }[];
+  noteEntries?: Note[];
 }
 
 export interface Activity {
@@ -190,6 +272,19 @@ export interface Activity {
   status: 'pending' | 'completed' | 'cancelled';
   priority?: 'low' | 'medium' | 'high';
   source?: string;
+  // Enterprise CRM fields
+  location?: string;
+  duration?: number;
+  callType?: string;
+  emailStatus?: string;
+  emailOpenedAt?: string;
+  emailClickedAt?: string;
+  emailRepliedAt?: string;
+  reminderDate?: string;
+  isAllDay?: boolean;
+  startTime?: string;
+  endTime?: string;
+  attendees?: string[];
   companyId: string;
   userId: string;
   leadId?: string;
@@ -208,6 +303,71 @@ export interface Activity {
   contact?: Contact;
   account?: Account;
   deal?: Deal;
+  attachments?: Attachment[];
+}
+
+// CRM Enhancement Types
+export interface Tag {
+  id: string;
+  name: string;
+  color: string;
+  companyId: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Attachment {
+  id: string;
+  fileName: string;
+  filePath: string;
+  fileSize?: number;
+  mimeType?: string;
+  entityType: string;
+  entityId: string;
+  uploadedById: string;
+  companyId: string;
+  description?: string;
+  leadId?: string;
+  contactId?: string;
+  accountId?: string;
+  dealId?: string;
+  activityId?: string;
+  createdAt: string;
+  updatedAt: string;
+  uploadedBy?: User;
+}
+
+export interface Note {
+  id: string;
+  content: string;
+  entityType: string;
+  entityId: string;
+  isPrivate: boolean;
+  companyId: string;
+  createdById: string;
+  leadId?: string;
+  contactId?: string;
+  accountId?: string;
+  dealId?: string;
+  createdAt: string;
+  updatedAt: string;
+  createdBy?: User;
+}
+
+export interface Product {
+  id: string;
+  name: string;
+  description?: string;
+  sku?: string;
+  price: number;
+  currency: string;
+  cost?: number;
+  category?: string;
+  isActive: boolean;
+  companyId: string;
+  createdById: string;
+  createdAt: string;
+  updatedAt: string;
 }
 
 // HRMS Types
