@@ -192,7 +192,7 @@ export default function KanbanPage() {
                   className="group hover:shadow-xl transition-all duration-300 border-2 hover:border-primary/20 overflow-hidden relative"
                 >
                   {/* Gradient Header */}
-                  <div className={`h-2 bg-gradient-to-r ${typeConfig.color.split(' ')[0].replace('bg-', 'from-')} ${typeConfig.color.split(' ')[0].replace('bg-', 'to-')} opacity-60`} />
+                  <div className={`h-2 bg-linear-to-r ${typeConfig.color.split(' ')[0].replace('bg-', 'from-')} ${typeConfig.color.split(' ')[0].replace('bg-', 'to-')} opacity-60`} />
                   
                   <CardHeader className="pb-3">
                     <div className="flex items-start justify-between">

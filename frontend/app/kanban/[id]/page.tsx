@@ -400,7 +400,7 @@ export default function KanbanBoardPage() {
     <MainLayout>
       <div className="space-y-6">
         {/* Header with gradient background */}
-        <div className="relative overflow-hidden rounded-xl bg-gradient-to-r from-primary/10 via-primary/5 to-transparent border p-6 mb-6">
+        <div className="relative overflow-hidden rounded-xl bg-linear-to-r from-primary/10 via-primary/5 to-transparent border p-6 mb-6">
           <div className="relative z-10 flex items-center justify-between">
             <div className="flex items-center gap-4">
               <Button variant="ghost" size="sm" onClick={() => router.push('/kanban')} className="hover:bg-background/80">
@@ -450,7 +450,7 @@ export default function KanbanBoardPage() {
               
               return (
                 <DroppableColumn key={column.id} columnId={column.id}>
-                  <div className={`${shouldFillSpace ? 'flex-1' : 'shrink-0'} min-w-80 max-w-80 bg-gradient-to-b ${colorClass} rounded-xl p-5 border-2 shadow-sm hover:shadow-md transition-all duration-200 h-full`}>
+                  <div className={`${shouldFillSpace ? 'flex-1' : 'shrink-0'} min-w-80 max-w-80 bg-linear-to-b ${colorClass} rounded-xl p-5 border-2 shadow-sm hover:shadow-md transition-all duration-200 h-full`}>
                     {/* Column Header */}
                     <div className="flex items-center justify-between mb-5 pb-3 border-b border-border/50">
                       <div className="flex items-center gap-3">
@@ -516,7 +516,7 @@ export default function KanbanBoardPage() {
           <DragOverlay>
             {activeCard ? (
               <Card className="w-80 shadow-2xl border-2 border-primary/50 rotate-2">
-                <CardContent className="p-4 bg-gradient-to-br from-background to-muted/50">
+                <CardContent className="p-4 bg-linear-to-br from-background to-muted/50">
                   <div className="space-y-2">
                     <div className="flex items-start justify-between">
                       <h4 className="font-semibold text-sm">{activeCard.title}</h4>
