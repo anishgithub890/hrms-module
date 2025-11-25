@@ -1,6 +1,8 @@
 import prisma from '../config/database';
 import { AppError } from '../utils/errorHandler';
 import { PaginationParams } from '../types';
+import { CurrencyService } from './currency.service';
+import { PayrollConfigService } from './payroll-config.service';
 
 export class HRMSService {
   // ==================== EMPLOYEES ====================
@@ -1052,22 +1054,104 @@ export class HRMSService {
   async updatePayroll(id: string, data: any, companyId: string) {
     await this.getPayrollById(id, companyId);
 
-    // Recalculate net salary if salary components are updated
     const existing = await prisma.payroll.findUnique({ where: { id } });
-    const basicSalary = data.basicSalary !== undefined ? parseFloat(data.basicSalary) : (existing?.basicSalary ? parseFloat(existing.basicSalary.toString()) : 0);
-    const allowances = data.allowances !== undefined ? parseFloat(data.allowances) : (existing?.allowances ? parseFloat(existing.allowances.toString()) : 0);
-    const deductions = data.deductions !== undefined ? parseFloat(data.deductions) : (existing?.deductions ? parseFloat(existing.deductions.toString()) : 0);
-    const netSalary = basicSalary + allowances - deductions;
+    if (!existing) {
+      throw new AppError('Payroll not found', 404);
+    }
+
+    // Get company currency
+    const company = await prisma.company.findUnique({
+      where: { id: companyId },
+      select: { currency: true, country: true },
+    });
+
+    const payrollCurrency = data.currency || existing.currency || company?.currency || 'AED';
+    const companyCurrency = company?.currency || 'AED';
+
+    // Get exchange rate if currency differs
+    let exchangeRate: number | null = existing.exchangeRate ? Number(existing.exchangeRate) : null;
+    if (payrollCurrency !== companyCurrency && data.currency) {
+      try {
+        const currencyService = new CurrencyService();
+        exchangeRate = await currencyService.getExchangeRate(
+          payrollCurrency,
+          companyCurrency,
+          companyId
+        );
+      } catch (error) {
+        exchangeRate = null;
+      }
+    }
+
+    // Parse all salary components
+    const basicSalary = data.basicSalary !== undefined ? parseFloat(data.basicSalary) : (existing?.basicSalary ? Number(existing.basicSalary) : 0);
+    const overtimeHours = data.overtimeHours !== undefined ? parseFloat(data.overtimeHours) : (existing?.overtimeHours ? Number(existing.overtimeHours) : 0);
+    const overtimePay = data.overtimePay !== undefined ? parseFloat(data.overtimePay) : (existing?.overtimePay ? Number(existing.overtimePay) : 0);
+    const bonus = data.bonus !== undefined ? parseFloat(data.bonus) : (existing?.bonus ? Number(existing.bonus) : 0);
+    const commission = data.commission !== undefined ? parseFloat(data.commission) : (existing?.commission ? Number(existing.commission) : 0);
+    
+    // Allowances
+    const housingAllowance = data.housingAllowance !== undefined ? parseFloat(data.housingAllowance) : (existing?.housingAllowance ? Number(existing.housingAllowance) : 0);
+    const transportAllowance = data.transportAllowance !== undefined ? parseFloat(data.transportAllowance) : (existing?.transportAllowance ? Number(existing.transportAllowance) : 0);
+    const medicalAllowance = data.medicalAllowance !== undefined ? parseFloat(data.medicalAllowance) : (existing?.medicalAllowance ? Number(existing.medicalAllowance) : 0);
+    const otherAllowances = data.otherAllowances !== undefined ? parseFloat(data.otherAllowances) : (existing?.otherAllowances ? Number(existing.otherAllowances) : 0);
+    const allowances = data.allowances !== undefined ? parseFloat(data.allowances) : (existing?.allowances ? Number(existing.allowances) : 0);
+    const totalAllowances = allowances + housingAllowance + transportAllowance + medicalAllowance + otherAllowances;
+
+    // Deductions
+    const taxAmount = data.taxAmount !== undefined ? parseFloat(data.taxAmount) : (existing?.taxAmount ? Number(existing.taxAmount) : 0);
+    const insuranceAmount = data.insuranceAmount !== undefined ? parseFloat(data.insuranceAmount) : (existing?.insuranceAmount ? Number(existing.insuranceAmount) : 0);
+    const otherDeductions = data.otherDeductions !== undefined ? parseFloat(data.otherDeductions) : (existing?.otherDeductions ? Number(existing.otherDeductions) : 0);
+    const deductions = data.deductions !== undefined ? parseFloat(data.deductions) : (existing?.deductions ? Number(existing.deductions) : 0);
+    const totalDeductions = deductions + taxAmount + insuranceAmount + otherDeductions;
+
+    // Calculate gross and net salary
+    const grossSalary = basicSalary + totalAllowances + overtimePay + bonus + commission;
+    const netSalary = grossSalary - totalDeductions;
+
+    // Auto-calculate tax if needed
+    let finalTaxAmount = taxAmount;
+    if (!taxAmount && company?.country && !existing.taxAmount) {
+      try {
+        const payrollConfigService = new PayrollConfigService();
+        finalTaxAmount = await payrollConfigService.calculateTax(grossSalary, company.country, companyId);
+      } catch (error) {
+        // Use existing tax or 0
+        finalTaxAmount = existing.taxAmount ? Number(existing.taxAmount) : 0;
+      }
+    }
 
     const updateData: any = {};
     if (data.month !== undefined) updateData.month = data.month;
     if (data.year !== undefined) updateData.year = data.year;
     if (data.basicSalary !== undefined) updateData.basicSalary = basicSalary;
-    if (data.allowances !== undefined) updateData.allowances = allowances;
-    if (data.deductions !== undefined) updateData.deductions = deductions;
+    if (data.allowances !== undefined || data.housingAllowance !== undefined || data.transportAllowance !== undefined || data.medicalAllowance !== undefined || data.otherAllowances !== undefined) {
+      updateData.allowances = totalAllowances;
+      updateData.housingAllowance = housingAllowance > 0 ? housingAllowance : null;
+      updateData.transportAllowance = transportAllowance > 0 ? transportAllowance : null;
+      updateData.medicalAllowance = medicalAllowance > 0 ? medicalAllowance : null;
+      updateData.otherAllowances = otherAllowances > 0 ? otherAllowances : null;
+    }
+    if (data.deductions !== undefined || data.taxAmount !== undefined || data.insuranceAmount !== undefined || data.otherDeductions !== undefined) {
+      updateData.deductions = totalDeductions;
+      updateData.taxAmount = finalTaxAmount > 0 ? finalTaxAmount : null;
+      updateData.insuranceAmount = insuranceAmount > 0 ? insuranceAmount : null;
+      updateData.otherDeductions = otherDeductions > 0 ? otherDeductions : null;
+    }
+    if (data.overtimeHours !== undefined) updateData.overtimeHours = overtimeHours > 0 ? overtimeHours : null;
+    if (data.overtimePay !== undefined) updateData.overtimePay = overtimePay > 0 ? overtimePay : null;
+    if (data.bonus !== undefined) updateData.bonus = bonus > 0 ? bonus : null;
+    if (data.commission !== undefined) updateData.commission = commission > 0 ? commission : null;
+    if (data.currency !== undefined) {
+      updateData.currency = payrollCurrency;
+      updateData.exchangeRate = exchangeRate;
+    }
     if (data.status !== undefined) updateData.status = data.status;
     if (data.notes !== undefined) updateData.notes = data.notes;
-    updateData.netSalary = netSalary;
+    if (data.payrollTemplateId !== undefined) updateData.payrollTemplateId = data.payrollTemplateId;
+    
+    updateData.grossSalary = grossSalary > 0 ? grossSalary : null;
+    updateData.netSalary = netSalary >= 0 ? netSalary : 0;
 
     return await prisma.payroll.update({
       where: { id },

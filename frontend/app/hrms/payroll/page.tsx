@@ -23,9 +23,11 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { PayrollForm } from '@/components/hrms/payroll-form';
+import { useCurrency } from '@/lib/contexts/currency-context';
 
 export default function PayrollPage() {
   const { isCompanyAdmin, isSuperAdmin } = useAuth();
+  const { formatCurrency } = useCurrency();
   const canManagePayroll = isCompanyAdmin() || isSuperAdmin();
 
   const [payrolls, setPayrolls] = useState<Payroll[]>([]);
@@ -212,13 +214,6 @@ export default function PayrollPage() {
       'July', 'August', 'September', 'October', 'November', 'December'
     ];
     return months[month - 1] || '';
-  };
-
-  const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: 'USD',
-    }).format(amount);
   };
 
   const columns = [

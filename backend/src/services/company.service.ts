@@ -219,6 +219,7 @@ export class CompanyService {
     website?: string;
     logo?: string;
     taxId?: string;
+    currency?: string;
   }) {
     const company = await prisma.company.update({
       where: { id: companyId },

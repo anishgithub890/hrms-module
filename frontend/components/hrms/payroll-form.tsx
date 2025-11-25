@@ -11,7 +11,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { hrmsApi } from '@/lib/api/hrms';
 import { Payroll, Employee } from '@/lib/types';
 import toast from 'react-hot-toast';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { useCurrency } from '@/lib/contexts/currency-context';
+import { SUPPORTED_CURRENCIES } from '@/lib/utils/currency';
 
 const payrollSchema = z.object({
   employeeId: z.string().min(1, 'Employee is required'),
@@ -20,6 +22,19 @@ const payrollSchema = z.object({
   basicSalary: z.number().min(0, 'Basic salary must be greater than or equal to 0'),
   allowances: z.number().min(0, 'Allowances must be greater than or equal to 0').optional(),
   deductions: z.number().min(0, 'Deductions must be greater than or equal to 0').optional(),
+  // Advanced fields
+  overtimeHours: z.number().min(0).optional(),
+  overtimePay: z.number().min(0).optional(),
+  bonus: z.number().min(0).optional(),
+  commission: z.number().min(0).optional(),
+  housingAllowance: z.number().min(0).optional(),
+  transportAllowance: z.number().min(0).optional(),
+  medicalAllowance: z.number().min(0).optional(),
+  otherAllowances: z.number().min(0).optional(),
+  taxAmount: z.number().min(0).optional(),
+  insuranceAmount: z.number().min(0).optional(),
+  otherDeductions: z.number().min(0).optional(),
+  currency: z.string().optional(),
   status: z.enum(['draft', 'processed', 'paid']).optional(),
   notes: z.string().optional(),
 });
@@ -35,6 +50,12 @@ interface PayrollFormProps {
 export function PayrollForm({ payroll, employees, onSuccess }: PayrollFormProps) {
   const [isLoading, setIsLoading] = useState(false);
   const [netSalary, setNetSalary] = useState(0);
+  const [grossSalary, setGrossSalary] = useState(0);
+  const { formatCurrency, currency, currencies, convertCurrency, getExchangeRate } = useCurrency();
+  const [selectedCurrency, setSelectedCurrency] = useState<string>(payroll?.currency || currency);
+  const [exchangeRate, setExchangeRate] = useState<number | null>(null);
+  const [isConverting, setIsConverting] = useState(false);
+  const previousCurrencyRef = useRef<string>(selectedCurrency);
 
   const {
     register,
@@ -68,11 +89,98 @@ export function PayrollForm({ payroll, employees, onSuccess }: PayrollFormProps)
   const basicSalary = watch('basicSalary') || 0;
   const allowances = watch('allowances') || 0;
   const deductions = watch('deductions') || 0;
+  const overtimePay = watch('overtimePay') || 0;
+  const bonus = watch('bonus') || 0;
+  const commission = watch('commission') || 0;
+  const housingAllowance = watch('housingAllowance') || 0;
+  const transportAllowance = watch('transportAllowance') || 0;
+  const medicalAllowance = watch('medicalAllowance') || 0;
+  const otherAllowances = watch('otherAllowances') || 0;
+  const taxAmount = watch('taxAmount') || 0;
+  const insuranceAmount = watch('insuranceAmount') || 0;
+  const otherDeductions = watch('otherDeductions') || 0;
+
+  // Calculate totals
+  const totalAllowances = Number(allowances) + Number(housingAllowance) + Number(transportAllowance) + Number(medicalAllowance) + Number(otherAllowances);
+  const totalDeductions = Number(deductions) + Number(taxAmount) + Number(insuranceAmount) + Number(otherDeductions);
+  const calculatedGross = Number(basicSalary) + totalAllowances + Number(overtimePay) + Number(bonus) + Number(commission);
+  const calculatedNet = calculatedGross - totalDeductions;
 
   useEffect(() => {
-    const calculated = Number(basicSalary) + Number(allowances) - Number(deductions);
-    setNetSalary(calculated >= 0 ? calculated : 0);
-  }, [basicSalary, allowances, deductions]);
+    setGrossSalary(calculatedGross >= 0 ? calculatedGross : 0);
+    setNetSalary(calculatedNet >= 0 ? calculatedNet : 0);
+  }, [basicSalary, allowances, deductions, overtimePay, bonus, commission, housingAllowance, transportAllowance, medicalAllowance, otherAllowances, taxAmount, insuranceAmount, otherDeductions, calculatedGross, calculatedNet]);
+
+  // Fetch exchange rate when currency changes
+  useEffect(() => {
+    const fetchExchangeRate = async () => {
+      if (selectedCurrency !== currency && previousCurrencyRef.current !== selectedCurrency) {
+        try {
+          setIsConverting(true);
+          const rate = await getExchangeRate(currency, selectedCurrency);
+          setExchangeRate(rate);
+          previousCurrencyRef.current = selectedCurrency;
+        } catch (error) {
+          console.error('Failed to fetch exchange rate:', error);
+          setExchangeRate(null);
+        } finally {
+          setIsConverting(false);
+        }
+      } else if (selectedCurrency === currency) {
+        setExchangeRate(null);
+      }
+    };
+
+    fetchExchangeRate();
+  }, [selectedCurrency, currency, getExchangeRate]);
+
+  // Handle currency change with conversion
+  const handleCurrencyChange = async (newCurrency: string) => {
+    if (newCurrency === selectedCurrency) return;
+
+    const oldCurrency = selectedCurrency;
+    setIsConverting(true);
+
+    try {
+      // Get exchange rate
+      const rate = await getExchangeRate(oldCurrency, newCurrency);
+
+      // Convert all amount fields
+      const fieldsToConvert = [
+        'basicSalary',
+        'allowances',
+        'overtimePay',
+        'bonus',
+        'commission',
+        'housingAllowance',
+        'transportAllowance',
+        'medicalAllowance',
+        'otherAllowances',
+        'taxAmount',
+        'insuranceAmount',
+        'otherDeductions',
+        'deductions',
+      ];
+
+      for (const field of fieldsToConvert) {
+        const currentValue = watch(field as any) || 0;
+        if (currentValue > 0) {
+          const convertedValue = currentValue * rate;
+          setValue(field as any, parseFloat(convertedValue.toFixed(2)));
+        }
+      }
+
+      setSelectedCurrency(newCurrency);
+      setExchangeRate(rate);
+      previousCurrencyRef.current = newCurrency;
+      toast.success(`Amounts converted from ${oldCurrency} to ${newCurrency} (Rate: ${rate.toFixed(4)})`);
+    } catch (error: any) {
+      console.error('Currency conversion failed:', error);
+      toast.error(error.response?.data?.message || 'Failed to convert currency. Please check exchange rates.');
+    } finally {
+      setIsConverting(false);
+    }
+  };
 
   const getMonthName = (month: number) => {
     const months = [
@@ -82,21 +190,19 @@ export function PayrollForm({ payroll, employees, onSuccess }: PayrollFormProps)
     return months[month - 1] || '';
   };
 
-  const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: 'USD',
-    }).format(amount);
-  };
-
   const onSubmit = async (data: PayrollFormData) => {
     setIsLoading(true);
     try {
+      const payload = {
+        ...data,
+        currency: selectedCurrency,
+      };
+      
       if (payroll) {
-        await hrmsApi.updatePayroll(payroll.id, data);
+        await hrmsApi.updatePayroll(payroll.id, payload);
         toast.success('Payroll updated successfully');
       } else {
-        await hrmsApi.createPayroll(data);
+        await hrmsApi.createPayroll(payload);
         toast.success('Payroll created successfully');
       }
       onSuccess();
@@ -188,6 +294,45 @@ export function PayrollForm({ payroll, employees, onSuccess }: PayrollFormProps)
         </div>
       </div>
 
+      {/* Currency Selector */}
+      <div className="space-y-2">
+        <Label htmlFor="currency">Currency</Label>
+        <div className="flex items-center gap-2">
+          <Select
+            value={selectedCurrency}
+            onValueChange={handleCurrencyChange}
+            disabled={isConverting}
+          >
+            <SelectTrigger id="currency" className="w-full">
+              <SelectValue placeholder="Select currency" />
+            </SelectTrigger>
+            <SelectContent>
+              {(currencies.length > 0 ? currencies : SUPPORTED_CURRENCIES.map((c) => ({
+                id: c.code,
+                code: c.code,
+                name: c.name,
+                symbol: c.symbol,
+                country: c.country,
+                countryCode: c.countryCode,
+                isEnabled: true,
+              }))).map((curr) => (
+                <SelectItem key={curr.code} value={curr.code}>
+                  {curr.code} - {curr.name} ({curr.symbol}){curr.country ? ` - ${curr.country}` : ''}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {isConverting && (
+            <span className="text-sm text-muted-foreground">Converting...</span>
+          )}
+          {exchangeRate && exchangeRate !== 1 && (
+            <span className="text-sm text-muted-foreground">
+              Rate: {exchangeRate.toFixed(4)}
+            </span>
+          )}
+        </div>
+      </div>
+
       <div className="grid grid-cols-3 gap-4">
         <div className="space-y-2">
           <Label htmlFor="basicSalary">Basic Salary <span className="text-destructive">*</span></Label>
@@ -232,16 +377,45 @@ export function PayrollForm({ payroll, employees, onSuccess }: PayrollFormProps)
         </div>
       </div>
 
-      <div className="p-4 bg-muted/50 border rounded-md">
-        <div className="flex items-center justify-between">
-          <Label className="text-base font-semibold">Net Salary</Label>
-          <span className="text-2xl font-bold text-green-600">
-            {formatCurrency(netSalary)}
-          </span>
+      {/* Salary Summary */}
+      <div className="space-y-3">
+        <div className="p-4 bg-muted/50 border rounded-md">
+          <div className="flex items-center justify-between mb-2">
+            <Label className="text-base font-semibold">Gross Salary</Label>
+            <span className="text-xl font-bold text-blue-600">
+              {formatCurrency(grossSalary, selectedCurrency)}
+            </span>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Basic + All Allowances + Overtime + Bonus + Commission
+          </p>
         </div>
-        <p className="text-xs text-muted-foreground mt-1">
-          Calculated as: Basic Salary + Allowances - Deductions
-        </p>
+
+        <div className="p-4 bg-muted/50 border rounded-md">
+          <div className="flex items-center justify-between mb-2">
+            <Label className="text-base font-semibold">Total Deductions</Label>
+            <span className="text-xl font-bold text-red-600">
+              {formatCurrency(totalDeductions, selectedCurrency)}
+            </span>
+          </div>
+        </div>
+
+        <div className="p-4 bg-green-50 border-2 border-green-200 rounded-md">
+          <div className="flex items-center justify-between">
+            <Label className="text-base font-semibold">Net Salary</Label>
+            <span className="text-2xl font-bold text-green-600">
+              {formatCurrency(netSalary, selectedCurrency)}
+            </span>
+          </div>
+          <p className="text-xs text-muted-foreground mt-1">
+            Gross Salary - Total Deductions
+          </p>
+          {exchangeRate && exchangeRate !== 1 && (
+            <p className="text-xs text-muted-foreground mt-1">
+              Exchange Rate: {exchangeRate.toFixed(4)} ({currency} → {selectedCurrency})
+            </p>
+          )}
+        </div>
       </div>
 
       <div className="space-y-2">

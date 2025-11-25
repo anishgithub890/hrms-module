@@ -123,16 +123,16 @@ DELETE FROM `companies` WHERE `id` LIKE 'comp_sample_%' OR `slug` = 'super-admin
 -- Super Admin Company (System Owner - must be created first)
 -- This is the company that owns the platform/system
 -- Super admin can create other companies and set their user limits
-INSERT INTO `companies` (`id`, `name`, `slug`, `email`, `phone`, `address`, `city`, `state`, `country`, `zipCode`, `maxUsers`, `currentUserCount`, `isActive`, `subscriptionPlan`, `editLogEnabled`, `createdAt`, `updatedAt`) VALUES
-('super_admin_company', 'Super Admin Company', 'super-admin', 'admin@hrmscrm.com', NULL, NULL, NULL, NULL, NULL, NULL, 9999, 0, TRUE, 'enterprise', FALSE, NOW(), NOW());
+INSERT INTO `companies` (`id`, `name`, `slug`, `email`, `phone`, `address`, `city`, `state`, `country`, `zipCode`, `maxUsers`, `currentUserCount`, `isActive`, `subscriptionPlan`, `editLogEnabled`, `currency`, `createdAt`, `updatedAt`) VALUES
+('super_admin_company', 'Super Admin Company', 'super-admin', 'admin@hrmscrm.com', NULL, NULL, NULL, NULL, NULL, NULL, 9999, 0, TRUE, 'enterprise', FALSE, 'AED', NOW(), NOW());
 
 -- Sample Companies (License Holders)
 -- These are companies that purchased licenses
 -- maxUsers is set by super admin based on the license purchased
 -- Company admins within these companies can create users up to the maxUsers limit
-INSERT INTO `companies` (`id`, `name`, `slug`, `email`, `phone`, `address`, `city`, `state`, `country`, `zipCode`, `maxUsers`, `currentUserCount`, `isActive`, `subscriptionPlan`, `editLogEnabled`, `createdAt`, `updatedAt`) VALUES
-('comp_sample_1', 'Acme Corporation', 'acme-corp', 'contact@acme.com', '+1-555-0101', '123 Business St', 'New York', 'NY', 'USA', '10001', 50, 0, TRUE, 'premium', FALSE, NOW(), NOW()),
-('comp_sample_2', 'TechStart Inc', 'techstart', 'hello@techstart.com', '+1-555-0102', '456 Innovation Ave', 'San Francisco', 'CA', 'USA', '94102', 25, 0, TRUE, 'basic', FALSE, NOW(), NOW());
+INSERT INTO `companies` (`id`, `name`, `slug`, `email`, `phone`, `address`, `city`, `state`, `country`, `zipCode`, `maxUsers`, `currentUserCount`, `isActive`, `subscriptionPlan`, `editLogEnabled`, `currency`, `createdAt`, `updatedAt`) VALUES
+('comp_sample_1', 'Acme Corporation', 'acme-corp', 'contact@acme.com', '+1-555-0101', '123 Business St', 'New York', 'NY', 'USA', '10001', 50, 0, TRUE, 'premium', FALSE, 'USD', NOW(), NOW()),
+('comp_sample_2', 'TechStart Inc', 'techstart', 'hello@techstart.com', '+1-555-0102', '456 Innovation Ave', 'San Francisco', 'CA', 'USA', '94102', 25, 0, TRUE, 'basic', FALSE, 'AED', NOW(), NOW());
 
 -- ==================== SAMPLE ROLES ====================
 
@@ -215,8 +215,8 @@ INSERT INTO `accounts` (`id`, `name`, `email`, `phone`, `website`, `industry`, `
 -- ==================== SAMPLE DEALS ====================
 
 INSERT INTO `deals` (`id`, `title`, `value`, `currency`, `stage`, `probability`, `expectedCloseDate`, `source`, `companyId`, `accountId`, `contactId`, `createdById`, `createdAt`, `updatedAt`) VALUES
-('deal_acme_001', 'Enterprise Software License', 100000.00, 'USD', 'proposal', 60, '2024-06-30', 'Website', 'comp_sample_1', 'account_acme_001', 'contact_acme_001', 'user_acme_manager', NOW(), NOW()),
-('deal_acme_002', 'Annual Support Contract', 50000.00, 'USD', 'negotiation', 80, '2024-05-15', 'Referral', 'comp_sample_1', 'account_acme_002', 'contact_acme_002', 'user_acme_manager', NOW(), NOW());
+('deal_acme_001', 'Enterprise Software License', 100000.00, 'AED', 'proposal', 60, '2024-06-30', 'Website', 'comp_sample_1', 'account_acme_001', 'contact_acme_001', 'user_acme_manager', NOW(), NOW()),
+('deal_acme_002', 'Annual Support Contract', 50000.00, 'AED', 'negotiation', 80, '2024-05-15', 'Referral', 'comp_sample_1', 'account_acme_002', 'contact_acme_002', 'user_acme_manager', NOW(), NOW());
 
 -- ==================== SAMPLE ACTIVITIES ====================
 
@@ -248,4 +248,87 @@ SET `currentUserCount` = (
     WHERE u.`companyId` = c.`id`
 )
 WHERE c.`id` IN ('super_admin_company', 'comp_sample_1', 'comp_sample_2');
+
+-- ==================== SAMPLE CURRENCIES ====================
+-- Initialize default global currencies
+
+INSERT INTO `currencies` (`id`, `code`, `name`, `symbol`, `country`, `countryCode`, `isActive`, `isDefault`, `companyId`, `isEnabled`, `displayOrder`, `createdAt`, `updatedAt`) VALUES
+('curr_aed', 'AED', 'UAE Dirham', 'د.إ', 'United Arab Emirates', 'AE', TRUE, TRUE, NULL, TRUE, 1, NOW(), NOW()),
+('curr_usd', 'USD', 'US Dollar', '$', 'United States', 'US', TRUE, FALSE, NULL, TRUE, 2, NOW(), NOW()),
+('curr_eur', 'EUR', 'Euro', '€', 'European Union', 'EU', TRUE, FALSE, NULL, TRUE, 3, NOW(), NOW()),
+('curr_gbp', 'GBP', 'British Pound', '£', 'United Kingdom', 'GB', TRUE, FALSE, NULL, TRUE, 4, NOW(), NOW()),
+('curr_inr', 'INR', 'Indian Rupee', '₹', 'India', 'IN', TRUE, FALSE, NULL, TRUE, 5, NOW(), NOW()),
+('curr_npr', 'NPR', 'Nepalese Rupee', '₨', 'Nepal', 'NP', TRUE, FALSE, NULL, TRUE, 6, NOW(), NOW()),
+('curr_sar', 'SAR', 'Saudi Riyal', 'ر.س', 'Saudi Arabia', 'SA', TRUE, FALSE, NULL, TRUE, 7, NOW(), NOW()),
+('curr_kwd', 'KWD', 'Kuwaiti Dinar', 'د.ك', 'Kuwait', 'KW', TRUE, FALSE, NULL, TRUE, 8, NOW(), NOW()),
+('curr_bhd', 'BHD', 'Bahraini Dinar', '.د.ب', 'Bahrain', 'BH', TRUE, FALSE, NULL, TRUE, 9, NOW(), NOW()),
+('curr_omr', 'OMR', 'Omani Rial', 'ر.ع.', 'Oman', 'OM', TRUE, FALSE, NULL, TRUE, 10, NOW(), NOW()),
+('curr_qar', 'QAR', 'Qatari Riyal', 'ر.ق', 'Qatar', 'QA', TRUE, FALSE, NULL, TRUE, 11, NOW(), NOW()),
+('curr_pkr', 'PKR', 'Pakistani Rupee', '₨', 'Pakistan', 'PK', TRUE, FALSE, NULL, TRUE, 12, NOW(), NOW()),
+('curr_bdt', 'BDT', 'Bangladeshi Taka', '৳', 'Bangladesh', 'BD', TRUE, FALSE, NULL, TRUE, 13, NOW(), NOW()),
+('curr_cny', 'CNY', 'Chinese Yuan', '¥', 'China', 'CN', TRUE, FALSE, NULL, TRUE, 14, NOW(), NOW()),
+('curr_jpy', 'JPY', 'Japanese Yen', '¥', 'Japan', 'JP', TRUE, FALSE, NULL, TRUE, 15, NOW(), NOW()),
+('curr_sgd', 'SGD', 'Singapore Dollar', 'S$', 'Singapore', 'SG', TRUE, FALSE, NULL, TRUE, 16, NOW(), NOW()),
+('curr_myr', 'MYR', 'Malaysian Ringgit', 'RM', 'Malaysia', 'MY', TRUE, FALSE, NULL, TRUE, 17, NOW(), NOW()),
+('curr_thb', 'THB', 'Thai Baht', '฿', 'Thailand', 'TH', TRUE, FALSE, NULL, TRUE, 18, NOW(), NOW()),
+('curr_aud', 'AUD', 'Australian Dollar', 'A$', 'Australia', 'AU', TRUE, FALSE, NULL, TRUE, 19, NOW(), NOW()),
+('curr_cad', 'CAD', 'Canadian Dollar', 'C$', 'Canada', 'CA', TRUE, FALSE, NULL, TRUE, 20, NOW(), NOW())
+ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `symbol` = VALUES(`symbol`), `country` = VALUES(`country`), `countryCode` = VALUES(`countryCode`);
+
+-- ==================== SAMPLE CURRENCY EXCHANGE RATES ====================
+-- Sample exchange rates (AED as base currency)
+-- Note: These are example rates. In production, fetch from external API
+
+INSERT INTO `currency_exchange_rates` (`id`, `fromCurrency`, `toCurrency`, `rate`, `effectiveDate`, `source`, `companyId`, `isActive`, `createdAt`, `updatedAt`) VALUES
+('rate_aed_usd', 'AED', 'USD', 0.2723, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_aed_eur', 'AED', 'EUR', 0.2512, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_aed_gbp', 'AED', 'GBP', 0.2145, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_aed_inr', 'AED', 'INR', 22.65, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_aed_npr', 'AED', 'NPR', 36.25, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_aed_sar', 'AED', 'SAR', 1.02, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_usd_aed', 'USD', 'AED', 3.673, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_eur_aed', 'EUR', 'AED', 3.981, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_gbp_aed', 'GBP', 'AED', 4.662, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_inr_aed', 'INR', 'AED', 0.0441, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_npr_aed', 'NPR', 'AED', 0.0276, NOW(), 'manual', NULL, TRUE, NOW(), NOW())
+ON DUPLICATE KEY UPDATE `rate` = VALUES(`rate`), `updatedAt` = NOW();
+
+-- ==================== SAMPLE PAYROLL CONFIGURATIONS ====================
+-- Country-specific payroll configurations
+
+INSERT INTO `payroll_configurations` (`id`, `countryCode`, `countryName`, `companyId`, `taxRate`, `socialSecurityRate`, `insuranceRate`, `standardHousingAllowance`, `standardTransportAllowance`, `standardMedicalAllowance`, `standardWorkingHours`, `overtimeMultiplier`, `isActive`, `createdAt`, `updatedAt`) VALUES
+('payroll_config_ae', 'AE', 'United Arab Emirates', NULL, 0.00, 0.00, 0.00, 2000.00, 500.00, 300.00, 40, 1.5, TRUE, NOW(), NOW()),
+('payroll_config_us', 'US', 'United States', NULL, 22.00, 6.20, 1.45, 0.00, 0.00, 0.00, 40, 1.5, TRUE, NOW(), NOW()),
+('payroll_config_in', 'IN', 'India', NULL, 30.00, 12.00, 0.00, 0.00, 0.00, 0.00, 48, 2.0, TRUE, NOW(), NOW()),
+('payroll_config_np', 'NP', 'Nepal', NULL, 25.00, 10.00, 0.00, 0.00, 0.00, 0.00, 48, 2.0, TRUE, NOW(), NOW()),
+('payroll_config_sa', 'SA', 'Saudi Arabia', NULL, 0.00, 0.00, 0.00, 1500.00, 400.00, 250.00, 40, 1.5, TRUE, NOW(), NOW())
+ON DUPLICATE KEY UPDATE `countryName` = VALUES(`countryName`), `taxRate` = VALUES(`taxRate`), `updatedAt` = NOW();
+
+-- ==================== SAMPLE PAYROLL TEMPLATES ====================
+
+INSERT INTO `payroll_templates` (`id`, `name`, `description`, `countryCode`, `companyId`, `structure`, `isDefault`, `isActive`, `createdAt`, `updatedAt`) VALUES
+('template_ae_standard', 'UAE Standard Payroll', 'Standard payroll template for UAE companies', 'AE', NULL, 
+ JSON_OBJECT(
+   'basicSalary', 5000,
+   'housingAllowance', 2000,
+   'transportAllowance', 500,
+   'medicalAllowance', 300,
+   'overtimeMultiplier', 1.5
+ ), TRUE, TRUE, NOW(), NOW()),
+('template_us_standard', 'US Standard Payroll', 'Standard payroll template for US companies', 'US', NULL,
+ JSON_OBJECT(
+   'basicSalary', 5000,
+   'taxRate', 22,
+   'socialSecurityRate', 6.2,
+   'insuranceRate', 1.45,
+   'overtimeMultiplier', 1.5
+ ), FALSE, TRUE, NOW(), NOW()),
+('template_in_standard', 'India Standard Payroll', 'Standard payroll template for Indian companies', 'IN', NULL,
+ JSON_OBJECT(
+   'basicSalary', 50000,
+   'taxRate', 30,
+   'socialSecurityRate', 12,
+   'overtimeMultiplier', 2.0
+ ), FALSE, TRUE, NOW(), NOW())
+ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `description` = VALUES(`description`), `updatedAt` = NOW();
 

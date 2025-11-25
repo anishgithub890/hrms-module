@@ -101,6 +101,7 @@ model Company {
   subscriptionPlan  String    @default("basic") // basic, premium, enterprise
   licenseExpiryDate DateTime?
   editLogEnabled    Boolean   @default(false) // Enable/disable edit logging
+  currency          String    @default("AED") // Default currency for the company
   createdAt         DateTime  @default(now())
   updatedAt         DateTime  @updatedAt
 
@@ -119,6 +120,10 @@ model Company {
   leaveRequests     LeaveRequest[]
   payrolls          Payroll[]
   invoices          Invoice[]
+  currencyExchangeRates CurrencyExchangeRate[]
+  payrollConfigurations  PayrollConfiguration[]
+  payrollTemplates       PayrollTemplate[]
+  currencies             Currency[]
   payments          Payment[]
   kanbanBoards      KanbanBoard[]
   customFields      CustomField[]
@@ -308,7 +313,7 @@ model Deal {
   id                String    @id @default(cuid())
   title             String
   value             Decimal   @db.Decimal(10, 2)
-  currency          String    @default("USD")
+  currency          String    @default("AED")
   stage             String    @default("prospecting") // prospecting, qualification, proposal, negotiation, closed-won, closed-lost
   probability       Int       @default(0) // 0-100
   expectedCloseDate DateTime?
@@ -524,17 +529,139 @@ model Payroll {
   notes       String?   @db.Text
   employeeId  String
   companyId   String
+  currency    String    @default("AED") // Currency for this payroll entry
+  exchangeRate Decimal? @db.Decimal(10, 6) // Exchange rate used if different from company currency
+  // Advanced fields
+  overtimeHours    Decimal? @db.Decimal(10, 2)
+  overtimePay      Decimal? @db.Decimal(10, 2)
+  bonus            Decimal? @db.Decimal(10, 2)
+  commission       Decimal? @db.Decimal(10, 2)
+  grossSalary      Decimal? @db.Decimal(10, 2) // Before deductions
+  taxAmount        Decimal? @db.Decimal(10, 2)
+  insuranceAmount  Decimal? @db.Decimal(10, 2)
+  otherDeductions  Decimal? @db.Decimal(10, 2)
+  // Allowance breakdown
+  housingAllowance Decimal? @db.Decimal(10, 2)
+  transportAllowance Decimal? @db.Decimal(10, 2)
+  medicalAllowance Decimal? @db.Decimal(10, 2)
+  otherAllowances  Decimal? @db.Decimal(10, 2)
+  // Payroll configuration
+  payrollTemplateId String? // Reference to payroll template used
+  countryCode       String? // Country-specific payroll rules applied
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
   // Relations
   employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
   company  Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  payrollTemplate PayrollTemplate? @relation(fields: [payrollTemplateId], references: [id], onDelete: SetNull)
 
   @@unique([employeeId, month, year])
   @@index([companyId])
   @@index([employeeId])
+  @@index([currency])
   @@map("payrolls")
+}
+
+// Currency Exchange Rates for real-time conversion
+model CurrencyExchangeRate {
+  id          String    @id @default(cuid())
+  fromCurrency String   // Base currency
+  toCurrency   String   // Target currency
+  rate         Decimal  @db.Decimal(10, 6) // Exchange rate
+  effectiveDate DateTime @default(now())
+  source       String?  // API source (e.g., 'fixer.io', 'manual')
+  companyId    String?  // Optional: company-specific rates
+  isActive     Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  company Company? @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([fromCurrency, toCurrency, effectiveDate, companyId])
+  @@index([fromCurrency, toCurrency])
+  @@index([companyId])
+  @@map("currency_exchange_rates")
+}
+
+// Customizable Currency List - allows companies to enable/disable currencies
+model Currency {
+  id          String    @id @default(cuid())
+  code        String    // ISO currency code (e.g., 'USD', 'EUR', 'NPR')
+  name        String    // Currency name
+  symbol      String    // Currency symbol
+  country     String?   // Country name
+  countryCode String?   // ISO country code
+  isActive    Boolean   @default(true) // Global active status
+  isDefault   Boolean   @default(false) // Default currency
+  companyId   String?   // Optional: company-specific currency settings
+  isEnabled   Boolean   @default(true) // Company-specific enable/disable
+  displayOrder Int      @default(0) // Display order in dropdown
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  company Company? @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([code, companyId])
+  @@index([code])
+  @@index([companyId])
+  @@index([isActive])
+  @@map("currencies")
+}
+
+// Country-specific Payroll Configuration
+model PayrollConfiguration {
+  id              String    @id @default(cuid())
+  countryCode     String    // ISO country code (e.g., 'AE', 'US', 'IN')
+  countryName     String
+  companyId       String?   // Optional: company-specific config
+  // Tax configuration
+  taxBrackets     Json?     // Tax brackets as JSON array
+  taxRate         Decimal?  @db.Decimal(5, 2) // Default tax rate percentage
+  // Social security / Insurance
+  socialSecurityRate Decimal? @db.Decimal(5, 2)
+  insuranceRate      Decimal? @db.Decimal(5, 2)
+  // Standard allowances (defaults)
+  standardHousingAllowance Decimal? @db.Decimal(10, 2)
+  standardTransportAllowance Decimal? @db.Decimal(10, 2)
+  standardMedicalAllowance Decimal? @db.Decimal(10, 2)
+  // Working hours
+  standardWorkingHours Int? @default(40) // Hours per week
+  overtimeMultiplier   Decimal? @db.Decimal(5, 2) @default(1.5) // 1.5x for overtime
+  // Other settings
+  settings        Json?     // Additional country-specific settings
+  isActive        Boolean   @default(true)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  company Company? @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([countryCode, companyId])
+  @@index([countryCode])
+  @@index([companyId])
+  @@map("payroll_configurations")
+}
+
+// Payroll Templates for quick setup
+model PayrollTemplate {
+  id          String    @id @default(cuid())
+  name        String
+  description String?   @db.Text
+  countryCode String?   // Country this template is for
+  companyId   String?   // Optional: company-specific template
+  // Template structure
+  structure   Json      // Template structure with default values
+  isDefault   Boolean   @default(false)
+  isActive    Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  company Company? @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  payrolls Payroll[]
+
+  @@index([companyId])
+  @@index([countryCode])
+  @@map("payroll_templates")
 }
 
 // ==================== PAYMENT & INVOICE ====================
@@ -547,7 +674,7 @@ model Invoice {
   amount            Decimal   @db.Decimal(10, 2)
   tax               Decimal   @default(0) @db.Decimal(10, 2)
   totalAmount       Decimal   @db.Decimal(10, 2)
-  currency          String    @default("USD")
+  currency          String    @default("AED")
   status            String    @default("draft") // draft, sent, paid, overdue, cancelled
   dueDate           DateTime
   paidDate          DateTime?
@@ -572,7 +699,7 @@ model Payment {
   id            String    @id @default(cuid())
   invoiceId     String
   amount        Decimal   @db.Decimal(10, 2)
-  currency      String    @default("USD")
+  currency      String    @default("AED")
   method        String // credit_card, bank_transfer, cash, cheque, paypal, stripe
   transactionId String?
   status        String    @default("pending") // pending, completed, failed, refunded

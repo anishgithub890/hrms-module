@@ -75,6 +75,7 @@ CREATE TABLE IF NOT EXISTS `companies` (
   `subscriptionPlan` VARCHAR(191) NOT NULL DEFAULT 'basic',
   `licenseExpiryDate` DATETIME(3) NULL,
   `editLogEnabled` BOOLEAN NOT NULL DEFAULT FALSE,
+  `currency` VARCHAR(191) NOT NULL DEFAULT 'AED',
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   `updatedAt` DATETIME(3) NOT NULL,
   PRIMARY KEY (`id`),
@@ -216,7 +217,7 @@ CREATE TABLE IF NOT EXISTS `deals` (
   `id` VARCHAR(191) NOT NULL,
   `title` VARCHAR(191) NOT NULL,
   `value` DECIMAL(10,2) NOT NULL,
-  `currency` VARCHAR(191) NOT NULL DEFAULT 'USD',
+  `currency` VARCHAR(191) NOT NULL DEFAULT 'AED',
   `stage` VARCHAR(191) NOT NULL DEFAULT 'prospecting',
   `probability` INT NOT NULL DEFAULT 0,
   `expectedCloseDate` DATETIME(3) NULL,
@@ -382,12 +383,29 @@ CREATE TABLE IF NOT EXISTS `payrolls` (
   `notes` TEXT NULL,
   `employeeId` VARCHAR(191) NOT NULL,
   `companyId` VARCHAR(191) NOT NULL,
+  `currency` VARCHAR(191) NOT NULL DEFAULT 'AED',
+  `exchangeRate` DECIMAL(10,6) NULL,
+  `overtimeHours` DECIMAL(10,2) NULL,
+  `overtimePay` DECIMAL(10,2) NULL,
+  `bonus` DECIMAL(10,2) NULL,
+  `commission` DECIMAL(10,2) NULL,
+  `grossSalary` DECIMAL(10,2) NULL,
+  `taxAmount` DECIMAL(10,2) NULL,
+  `insuranceAmount` DECIMAL(10,2) NULL,
+  `otherDeductions` DECIMAL(10,2) NULL,
+  `housingAllowance` DECIMAL(10,2) NULL,
+  `transportAllowance` DECIMAL(10,2) NULL,
+  `medicalAllowance` DECIMAL(10,2) NULL,
+  `otherAllowances` DECIMAL(10,2) NULL,
+  `payrollTemplateId` VARCHAR(191) NULL,
+  `countryCode` VARCHAR(191) NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   `updatedAt` DATETIME(3) NOT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `payrolls_employeeId_month_year_key` (`employeeId`, `month`, `year`),
   KEY `payrolls_companyId_idx` (`companyId`),
-  KEY `payrolls_employeeId_idx` (`employeeId`)
+  KEY `payrolls_employeeId_idx` (`employeeId`),
+  KEY `payrolls_currency_idx` (`currency`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ==================== PAYMENT & INVOICE ====================
@@ -400,7 +418,7 @@ CREATE TABLE IF NOT EXISTS `invoices` (
   `amount` DECIMAL(10,2) NOT NULL,
   `tax` DECIMAL(10,2) NOT NULL DEFAULT 0,
   `totalAmount` DECIMAL(10,2) NOT NULL,
-  `currency` VARCHAR(191) NOT NULL DEFAULT 'USD',
+  `currency` VARCHAR(191) NOT NULL DEFAULT 'AED',
   `status` VARCHAR(191) NOT NULL DEFAULT 'draft',
   `dueDate` DATETIME(3) NOT NULL,
   `paidDate` DATETIME(3) NULL,
@@ -420,7 +438,7 @@ CREATE TABLE IF NOT EXISTS `payments` (
   `id` VARCHAR(191) NOT NULL,
   `invoiceId` VARCHAR(191) NOT NULL,
   `amount` DECIMAL(10,2) NOT NULL,
-  `currency` VARCHAR(191) NOT NULL DEFAULT 'USD',
+  `currency` VARCHAR(191) NOT NULL DEFAULT 'AED',
   `method` VARCHAR(191) NOT NULL,
   `transactionId` VARCHAR(191) NULL,
   `status` VARCHAR(191) NOT NULL DEFAULT 'pending',
@@ -434,6 +452,88 @@ CREATE TABLE IF NOT EXISTS `payments` (
   KEY `payments_invoiceId_idx` (`invoiceId`),
   KEY `payments_companyId_idx` (`companyId`),
   KEY `payments_status_idx` (`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ==================== CURRENCY MANAGEMENT ====================
+
+CREATE TABLE IF NOT EXISTS `currency_exchange_rates` (
+  `id` VARCHAR(191) NOT NULL,
+  `fromCurrency` VARCHAR(191) NOT NULL,
+  `toCurrency` VARCHAR(191) NOT NULL,
+  `rate` DECIMAL(10,6) NOT NULL,
+  `effectiveDate` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `source` VARCHAR(191) NULL,
+  `companyId` VARCHAR(191) NULL,
+  `isActive` BOOLEAN NOT NULL DEFAULT TRUE,
+  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `updatedAt` DATETIME(3) NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `curr_exch_rates_unique` (`fromCurrency`, `toCurrency`, `effectiveDate`, `companyId`),
+  KEY `curr_exch_rates_from_to_idx` (`fromCurrency`, `toCurrency`),
+  KEY `curr_exch_rates_company_idx` (`companyId`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `currencies` (
+  `id` VARCHAR(191) NOT NULL,
+  `code` VARCHAR(191) NOT NULL,
+  `name` VARCHAR(191) NOT NULL,
+  `symbol` VARCHAR(191) NOT NULL,
+  `country` VARCHAR(191) NULL,
+  `countryCode` VARCHAR(191) NULL,
+  `isActive` BOOLEAN NOT NULL DEFAULT TRUE,
+  `isDefault` BOOLEAN NOT NULL DEFAULT FALSE,
+  `companyId` VARCHAR(191) NULL,
+  `isEnabled` BOOLEAN NOT NULL DEFAULT TRUE,
+  `displayOrder` INT NOT NULL DEFAULT 0,
+  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `updatedAt` DATETIME(3) NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `currencies_code_companyId_key` (`code`, `companyId`),
+  KEY `currencies_code_idx` (`code`),
+  KEY `currencies_companyId_idx` (`companyId`),
+  KEY `currencies_isActive_idx` (`isActive`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ==================== PAYROLL CONFIGURATION ====================
+
+CREATE TABLE IF NOT EXISTS `payroll_configurations` (
+  `id` VARCHAR(191) NOT NULL,
+  `countryCode` VARCHAR(191) NOT NULL,
+  `countryName` VARCHAR(191) NOT NULL,
+  `companyId` VARCHAR(191) NULL,
+  `taxBrackets` JSON NULL,
+  `taxRate` DECIMAL(5,2) NULL,
+  `socialSecurityRate` DECIMAL(5,2) NULL,
+  `insuranceRate` DECIMAL(5,2) NULL,
+  `standardHousingAllowance` DECIMAL(10,2) NULL,
+  `standardTransportAllowance` DECIMAL(10,2) NULL,
+  `standardMedicalAllowance` DECIMAL(10,2) NULL,
+  `standardWorkingHours` INT NULL DEFAULT 40,
+  `overtimeMultiplier` DECIMAL(5,2) NULL DEFAULT 1.5,
+  `settings` JSON NULL,
+  `isActive` BOOLEAN NOT NULL DEFAULT TRUE,
+  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `updatedAt` DATETIME(3) NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `payroll_config_country_comp_key` (`countryCode`, `companyId`),
+  KEY `payroll_config_country_idx` (`countryCode`),
+  KEY `payroll_config_company_idx` (`companyId`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `payroll_templates` (
+  `id` VARCHAR(191) NOT NULL,
+  `name` VARCHAR(191) NOT NULL,
+  `description` TEXT NULL,
+  `countryCode` VARCHAR(191) NULL,
+  `companyId` VARCHAR(191) NULL,
+  `structure` JSON NOT NULL,
+  `isDefault` BOOLEAN NOT NULL DEFAULT FALSE,
+  `isActive` BOOLEAN NOT NULL DEFAULT TRUE,
+  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `updatedAt` DATETIME(3) NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `payroll_tmpl_company_idx` (`companyId`),
+  KEY `payroll_tmpl_country_idx` (`countryCode`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ==================== KANBAN BOARDS ====================
@@ -855,6 +955,319 @@ DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `edit_logs` ADD CONSTRAINT `edit_logs_userId_fkey` FOREIGN KEY (`userId`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 ALTER TABLE `edit_logs` ADD CONSTRAINT `edit_logs_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Currency Exchange Rates
+SET @tablename = 'currency_exchange_rates';
+SET @constraintname = 'currency_exchange_rates_companyId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
+   WHERE TABLE_SCHEMA = @dbname 
+   AND TABLE_NAME = @tablename 
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `currency_exchange_rates` ADD CONSTRAINT `currency_exchange_rates_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Currencies
+SET @tablename = 'currencies';
+SET @constraintname = 'currencies_companyId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
+   WHERE TABLE_SCHEMA = @dbname 
+   AND TABLE_NAME = @tablename 
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `currencies` ADD CONSTRAINT `currencies_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Payroll Configurations
+SET @tablename = 'payroll_configurations';
+SET @constraintname = 'payroll_configurations_companyId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
+   WHERE TABLE_SCHEMA = @dbname 
+   AND TABLE_NAME = @tablename 
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `payroll_configurations` ADD CONSTRAINT `payroll_configurations_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Payroll Templates
+SET @tablename = 'payroll_templates';
+SET @constraintname = 'payroll_templates_companyId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
+   WHERE TABLE_SCHEMA = @dbname 
+   AND TABLE_NAME = @tablename 
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `payroll_templates` ADD CONSTRAINT `payroll_templates_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Payrolls - Add missing columns if table already exists (migration support)
+SET @tablename = 'payrolls';
+
+-- Add currency column if missing
+SET @columnname = 'currency';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND COLUMN_NAME = @columnname) > 0,
+  'SELECT 1;',
+  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(191) NOT NULL DEFAULT ''AED'' AFTER `companyId`;')
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+-- Add exchangeRate column if missing
+SET @columnname = 'exchangeRate';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND COLUMN_NAME = @columnname) > 0,
+  'SELECT 1;',
+  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` DECIMAL(10,6) NULL AFTER `currency`;')
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+-- Add overtimeHours
+SET @columnname = 'overtimeHours';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND COLUMN_NAME = @columnname) > 0,
+  'SELECT 1;',
+  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` DECIMAL(10,2) NULL AFTER `exchangeRate`;')
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+-- Add overtimePay
+SET @columnname = 'overtimePay';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND COLUMN_NAME = @columnname) > 0,
+  'SELECT 1;',
+  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` DECIMAL(10,2) NULL AFTER `overtimeHours`;')
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+-- Add bonus
+SET @columnname = 'bonus';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND COLUMN_NAME = @columnname) > 0,
+  'SELECT 1;',
+  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` DECIMAL(10,2) NULL AFTER `overtimePay`;')
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+-- Add commission
+SET @columnname = 'commission';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND COLUMN_NAME = @columnname) > 0,
+  'SELECT 1;',
+  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` DECIMAL(10,2) NULL AFTER `bonus`;')
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+-- Add grossSalary
+SET @columnname = 'grossSalary';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND COLUMN_NAME = @columnname) > 0,
+  'SELECT 1;',
+  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` DECIMAL(10,2) NULL AFTER `commission`;')
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+-- Add taxAmount
+SET @columnname = 'taxAmount';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND COLUMN_NAME = @columnname) > 0,
+  'SELECT 1;',
+  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` DECIMAL(10,2) NULL AFTER `grossSalary`;')
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+-- Add insuranceAmount
+SET @columnname = 'insuranceAmount';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND COLUMN_NAME = @columnname) > 0,
+  'SELECT 1;',
+  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` DECIMAL(10,2) NULL AFTER `taxAmount`;')
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+-- Add otherDeductions
+SET @columnname = 'otherDeductions';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND COLUMN_NAME = @columnname) > 0,
+  'SELECT 1;',
+  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` DECIMAL(10,2) NULL AFTER `insuranceAmount`;')
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+-- Add housingAllowance
+SET @columnname = 'housingAllowance';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND COLUMN_NAME = @columnname) > 0,
+  'SELECT 1;',
+  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` DECIMAL(10,2) NULL AFTER `otherDeductions`;')
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+-- Add transportAllowance
+SET @columnname = 'transportAllowance';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND COLUMN_NAME = @columnname) > 0,
+  'SELECT 1;',
+  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` DECIMAL(10,2) NULL AFTER `housingAllowance`;')
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+-- Add medicalAllowance
+SET @columnname = 'medicalAllowance';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND COLUMN_NAME = @columnname) > 0,
+  'SELECT 1;',
+  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` DECIMAL(10,2) NULL AFTER `transportAllowance`;')
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+-- Add otherAllowances
+SET @columnname = 'otherAllowances';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND COLUMN_NAME = @columnname) > 0,
+  'SELECT 1;',
+  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` DECIMAL(10,2) NULL AFTER `medicalAllowance`;')
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+-- Add payrollTemplateId
+SET @columnname = 'payrollTemplateId';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND COLUMN_NAME = @columnname) > 0,
+  'SELECT 1;',
+  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(191) NULL AFTER `otherAllowances`;')
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+-- Add countryCode
+SET @columnname = 'countryCode';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND COLUMN_NAME = @columnname) > 0,
+  'SELECT 1;',
+  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(191) NULL AFTER `payrollTemplateId`;')
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+-- Payrolls - PayrollTemplate relation
+
+-- Now add the foreign key constraint
+SET @constraintname = 'payrolls_payrollTemplateId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
+   WHERE TABLE_SCHEMA = @dbname 
+   AND TABLE_NAME = @tablename 
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `payrolls` ADD CONSTRAINT `payrolls_payrollTemplateId_fkey` FOREIGN KEY (`payrollTemplateId`) REFERENCES `payroll_templates`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- Add more foreign keys as needed for other tables...
 -- (Due to length, I'll add the most critical ones. You can add the rest following the same pattern)

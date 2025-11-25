@@ -51,6 +51,7 @@ export interface Company {
   subscriptionPlan: 'basic' | 'premium' | 'enterprise';
   licenseExpiryDate?: string;
   editLogEnabled: boolean;
+  currency?: string; // Currency preference for the company
   _count?: {
     users?: number;
     employees?: number;
@@ -307,12 +308,79 @@ export interface Payroll {
   paidAt?: string;
   notes?: string;
   companyId: string;
+  currency?: string;
+  exchangeRate?: number;
+  // Advanced fields
+  overtimeHours?: number;
+  overtimePay?: number;
+  bonus?: number;
+  commission?: number;
+  grossSalary?: number;
+  taxAmount?: number;
+  insuranceAmount?: number;
+  otherDeductions?: number;
+  housingAllowance?: number;
+  transportAllowance?: number;
+  medicalAllowance?: number;
+  otherAllowances?: number;
+  payrollTemplateId?: string;
+  countryCode?: string;
   employee?: {
     id: string;
     employeeId: string;
     firstName: string;
     lastName: string;
   };
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CurrencyExchangeRate {
+  id: string;
+  fromCurrency: string;
+  toCurrency: string;
+  rate: number;
+  effectiveDate: string;
+  source?: string;
+  companyId?: string;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PayrollConfiguration {
+  id: string;
+  countryCode: string;
+  countryName: string;
+  companyId?: string;
+  taxBrackets?: Array<{
+    min: number;
+    max?: number;
+    rate: number;
+  }>;
+  taxRate?: number;
+  socialSecurityRate?: number;
+  insuranceRate?: number;
+  standardHousingAllowance?: number;
+  standardTransportAllowance?: number;
+  standardMedicalAllowance?: number;
+  standardWorkingHours?: number;
+  overtimeMultiplier?: number;
+  settings?: any;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PayrollTemplate {
+  id: string;
+  name: string;
+  description?: string;
+  countryCode?: string;
+  companyId?: string;
+  structure: any;
+  isDefault: boolean;
+  isActive: boolean;
   createdAt: string;
   updatedAt: string;
 }

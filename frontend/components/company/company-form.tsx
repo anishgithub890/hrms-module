@@ -13,6 +13,7 @@ import { companyApi } from '@/lib/api/company';
 import { Company } from '@/lib/types';
 import toast from 'react-hot-toast';
 import { useState } from 'react';
+import { SUPPORTED_CURRENCIES } from '@/lib/utils/currency';
 
 // Schema for super admin (all fields)
 const fullCompanySchema = z.object({
@@ -44,6 +45,7 @@ const companyAdminSchema = z.object({
   website: z.string().optional(),
   logo: z.string().optional(),
   taxId: z.string().optional(),
+  currency: z.string().optional(),
 });
 
 type FullCompanyFormData = z.infer<typeof fullCompanySchema>;
@@ -78,6 +80,7 @@ export function CompanyForm({ company, onSuccess, isCompanyAdmin = false }: Comp
             website: company.website,
             logo: company.logo,
             taxId: company.taxId,
+            currency: company.currency || 'AED',
           }
         : {
             name: company.name,
