@@ -371,5 +371,163 @@ export class AuthService {
       role: user.role,
     };
   }
+
+  async getCompanyUsers(companyId: string, pagination: any = {}) {
+    const { page = 1, limit = 100 } = pagination;
+    const skip = (page - 1) * limit;
+
+    const where = {
+      companyId,
+      isActive: true,
+    };
+
+    const [users, total] = await Promise.all([
+      prisma.user.findMany({
+        where,
+        skip,
+        take: limit,
+        orderBy: {
+          createdAt: 'desc',
+        },
+        select: {
+          id: true,
+          email: true,
+          firstName: true,
+          lastName: true,
+          phone: true,
+          avatar: true,
+          isCompanyAdmin: true,
+          isSuperAdmin: true,
+          role: {
+            select: {
+              id: true,
+              name: true,
+              slug: true,
+            },
+          },
+        },
+      }),
+      prisma.user.count({ where }),
+    ]);
+
+    return { users, total };
+  }
+
+  async getCompanyRoles(companyId: string) {
+    const roles = await prisma.role.findMany({
+      where: {
+        companyId,
+      },
+      orderBy: {
+        name: 'asc',
+      },
+      select: {
+        id: true,
+        name: true,
+        slug: true,
+        description: true,
+        isSystem: true,
+      },
+    });
+
+    return roles;
+  }
+
+  async createUser(data: {
+    email: string;
+    password: string;
+    firstName: string;
+    lastName: string;
+    phone?: string;
+    roleId: string;
+  }, companyId: string) {
+    // Check if user already exists
+    const existingUser = await prisma.user.findUnique({
+      where: { email: data.email },
+    });
+
+    if (existingUser) {
+      throw new AppError('User with this email already exists', 400);
+    }
+
+    // Check company user limit
+    const company = await prisma.company.findUnique({
+      where: { id: companyId },
+    });
+
+    if (!company) {
+      throw new AppError('Company not found', 404);
+    }
+
+    if (company.currentUserCount >= company.maxUsers) {
+      throw new AppError('Company user limit reached', 403);
+    }
+
+    // Verify role belongs to company
+    const role = await prisma.role.findFirst({
+      where: {
+        id: data.roleId,
+        companyId,
+      },
+    });
+
+    if (!role) {
+      throw new AppError('Role not found or does not belong to this company', 404);
+    }
+
+    // Determine admin status based on role slug
+    const isSuperAdmin = role.slug === 'super_admin';
+    const isCompanyAdmin = role.slug === 'company_admin';
+
+    // Hash password
+    const hashedPassword = await bcrypt.hash(data.password, 10);
+
+    // Create user
+    const user = await prisma.user.create({
+      data: {
+        email: data.email,
+        password: hashedPassword,
+        firstName: data.firstName,
+        lastName: data.lastName,
+        phone: data.phone,
+        companyId,
+        roleId: data.roleId,
+        isSuperAdmin,
+        isCompanyAdmin,
+      },
+      include: {
+        company: true,
+        role: {
+          select: {
+            id: true,
+            name: true,
+            slug: true,
+          },
+        },
+      },
+    });
+
+    // Update company user count
+    await prisma.company.update({
+      where: { id: companyId },
+      data: {
+        currentUserCount: {
+          increment: 1,
+        },
+      },
+    });
+
+    return {
+      id: user.id,
+      email: user.email,
+      firstName: user.firstName,
+      lastName: user.lastName,
+      phone: user.phone,
+      isCompanyAdmin: user.isCompanyAdmin,
+      isSuperAdmin: user.isSuperAdmin,
+      company: user.company,
+      role: user.role,
+    };
+  }
 }
 

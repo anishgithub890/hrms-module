@@ -35,6 +35,7 @@ interface DataTableProps<T> {
   onEdit?: (row: T) => void;
   onDelete?: (row: T) => void;
   onView?: (row: T) => void;
+  customActions?: (row: T) => React.ReactNode;
   searchPlaceholder?: string;
   onSearch?: (value: string) => void;
   pagination?: {
@@ -53,6 +54,7 @@ export function DataTable<T extends { id: string }>({
   onEdit,
   onDelete,
   onView,
+  customActions,
   searchPlaceholder = 'Search...',
   onSearch,
   pagination,
@@ -87,7 +89,7 @@ export function DataTable<T extends { id: string }>({
               {columns.map((column) => (
                 <TableHead key={column.key}>{column.header}</TableHead>
               ))}
-              {(onEdit || onDelete || onView) && <TableHead className="w-[100px]">Actions</TableHead>}
+              {(onEdit || onDelete || onView || customActions) && <TableHead className="w-[100px]">Actions</TableHead>}
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -111,33 +113,38 @@ export function DataTable<T extends { id: string }>({
                       {column.render ? column.render(row) : (row as any)[column.key]}
                     </TableCell>
                   ))}
-                  {(onEdit || onDelete || onView) && (
+                  {(onEdit || onDelete || onView || customActions) && (
                     <TableCell>
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" className="h-8 w-8 p-0">
-                            <MoreHorizontal className="h-4 w-4" />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                          <DropdownMenuSeparator />
-                          {onView && (
-                            <DropdownMenuItem onClick={() => onView(row)}>View</DropdownMenuItem>
-                          )}
-                          {onEdit && (
-                            <DropdownMenuItem onClick={() => onEdit(row)}>Edit</DropdownMenuItem>
-                          )}
-                          {onDelete && (
-                            <DropdownMenuItem
-                              onClick={() => onDelete(row)}
-                              className="text-destructive"
-                            >
-                              Delete
-                            </DropdownMenuItem>
-                          )}
-                        </DropdownMenuContent>
-                      </DropdownMenu>
+                      <div className="flex items-center gap-2">
+                        {customActions && customActions(row)}
+                        {(onEdit || onDelete || onView) && (
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button variant="ghost" className="h-8 w-8 p-0">
+                                <MoreHorizontal className="h-4 w-4" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                              <DropdownMenuSeparator />
+                              {onView && (
+                                <DropdownMenuItem onClick={() => onView(row)}>View</DropdownMenuItem>
+                              )}
+                              {onEdit && (
+                                <DropdownMenuItem onClick={() => onEdit(row)}>Edit</DropdownMenuItem>
+                              )}
+                              {onDelete && (
+                                <DropdownMenuItem
+                                  onClick={() => onDelete(row)}
+                                  className="text-destructive"
+                                >
+                                  Delete
+                                </DropdownMenuItem>
+                              )}
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        )}
+                      </div>
                     </TableCell>
                   )}
                 </TableRow>

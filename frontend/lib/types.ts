@@ -104,6 +104,7 @@ export interface Lead {
   source?: string;
   status?: string;
   value?: number;
+  currency?: string;
   notes?: string;
   // Enterprise CRM fields
   score?: number;
@@ -400,6 +401,10 @@ export interface Employee {
   userId?: string;
   createdAt: string;
   updatedAt: string;
+  // Relations
+  user?: User;
+  department?: Department;
+  designation?: Designation;
 }
 
 export interface Department {

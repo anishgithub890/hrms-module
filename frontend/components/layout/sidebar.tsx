@@ -81,6 +81,12 @@ const menuItems = [
     roles: ['super_admin', 'company_admin', 'manager'],
   },
   {
+    title: 'Users',
+    icon: UserCircle,
+    href: '/users',
+    roles: ['super_admin', 'company_admin'],
+  },
+  {
     title: 'Companies',
     icon: Building2,
     href: '/companies',

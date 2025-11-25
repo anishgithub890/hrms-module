@@ -101,6 +101,28 @@ router.post('/logout', authenticate, authController.logout.bind(authController) 
 // Get current user
 router.get('/me', authenticate, authController.me.bind(authController) as any);
 
+// Get company users
+router.get('/company-users', authenticate, authController.getCompanyUsers.bind(authController) as any);
+
+// Get company roles
+router.get('/company-roles', authenticate, authController.getCompanyRoles.bind(authController) as any);
+
+// Create user (Company Admin only)
+router.post(
+  '/users',
+  authenticate,
+  [
+    emailRule,
+    passwordRule,
+    body('firstName').trim().isLength({ min: 2 }).withMessage('First name is required'),
+    body('lastName').trim().isLength({ min: 2 }).withMessage('Last name is required'),
+    body('phone').optional().trim(),
+    body('roleId').notEmpty().withMessage('Role ID is required'),
+  ],
+  validate,
+  authController.createUser.bind(authController) as any
+);
+
 // Update profile
 router.put(
   '/profile',

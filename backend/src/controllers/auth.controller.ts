@@ -1,7 +1,7 @@
 import { Response, NextFunction } from 'express';
 import { AuthRequest } from '../types';
 import { AuthService } from '../services/auth.service';
-import { sendSuccess, sendError } from '../utils/response';
+import { sendSuccess, sendError, sendPaginated } from '../utils/response';
 import { AppError } from '../utils/errorHandler';
 import { validationResult } from 'express-validator';
 
@@ -107,6 +107,59 @@ export class AuthController {
         company: req.user.company,
         role: req.user.role,
       }, 'User retrieved successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getCompanyUsers(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        return sendError(res, 'Unauthorized', 401);
+      }
+
+      const pagination = {
+        page: parseInt(req.query.page as string) || 1,
+        limit: parseInt(req.query.limit as string) || 100,
+      };
+
+      const { users, total } = await authService.getCompanyUsers(
+        req.user.companyId,
+        pagination
+      );
+
+      sendPaginated(res, users, { ...pagination, total }, 'Company users retrieved successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getCompanyRoles(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        return sendError(res, 'Unauthorized', 401);
+      }
+
+      const roles = await authService.getCompanyRoles(req.user.companyId);
+      sendSuccess(res, roles, 'Company roles retrieved successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async createUser(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        return sendError(res, 'Unauthorized', 401);
+      }
+
+      // Only company admins and super admins can create users
+      if (!req.user.isCompanyAdmin && !req.user.isSuperAdmin) {
+        return sendError(res, 'Only company admins can create users', 403);
+      }
+
+      const user = await authService.createUser(req.body, req.user.companyId);
+      sendSuccess(res, user, 'User created successfully', 201);
     } catch (error) {
       next(error);
     }

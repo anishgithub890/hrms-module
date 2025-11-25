@@ -13,6 +13,7 @@ import paymentRoutes from './payment.routes';
 import masterDataRoutes from './master-data.routes';
 import editLogRoutes from './edit-log.routes';
 import companyRoutes from './company.routes';
+import roleRoutes from './role.routes';
 
 const router = Router();
 
@@ -31,6 +32,7 @@ router.use('/payments', paymentRoutes);
 router.use('/master-data', masterDataRoutes);
 router.use('/edit-logs', editLogRoutes);
 router.use('/company', companyRoutes);
+router.use('/roles', roleRoutes);
 
 export default router;
 
