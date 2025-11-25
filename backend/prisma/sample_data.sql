@@ -104,6 +104,9 @@ LIMIT 999999;
 -- ==================== CLEANUP EXISTING SAMPLE DATA ====================
 -- Delete in reverse order of dependencies to avoid foreign key constraints
 
+DELETE FROM `leave_requests` WHERE `id` LIKE 'leave_%';
+DELETE FROM `leave_types` WHERE `id` LIKE 'leave_type_%';
+DELETE FROM `leave_configurations` WHERE `id` LIKE 'leave_config_%';
 DELETE FROM `activities` WHERE `id` LIKE 'act_%';
 DELETE FROM `deals` WHERE `id` LIKE 'deal_%';
 DELETE FROM `accounts` WHERE `id` LIKE 'account_%';
@@ -189,10 +192,10 @@ INSERT INTO `designations` (`id`, `name`, `code`, `description`, `departmentId`,
 
 -- ==================== SAMPLE EMPLOYEES ====================
 
-INSERT INTO `employees` (`id`, `employeeId`, `firstName`, `lastName`, `email`, `phone`, `joiningDate`, `status`, `companyId`, `departmentId`, `designationId`, `createdAt`, `updatedAt`) VALUES
-('emp_acme_001', 'EMP001', 'Alice', 'Johnson', 'alice.johnson@acme.com', '+1-555-1011', '2023-01-15', 'active', 'comp_sample_1', 'dept_acme_sales', 'desig_acme_sales_rep', NOW(), NOW()),
-('emp_acme_002', 'EMP002', 'Charlie', 'Brown', 'charlie.brown@acme.com', '+1-555-1012', '2023-02-01', 'active', 'comp_sample_1', 'dept_acme_hr', 'desig_acme_hr_specialist', NOW(), NOW()),
-('emp_techstart_001', 'TS001', 'David', 'Wilson', 'david.wilson@techstart.com', '+1-555-2011', '2023-03-01', 'active', 'comp_sample_2', 'dept_techstart_dev', 'desig_techstart_dev', NOW(), NOW());
+INSERT INTO `employees` (`id`, `employeeId`, `firstName`, `lastName`, `email`, `phone`, `joiningDate`, `status`, `annualLeaveBalance`, `lastAccrualDate`, `companyId`, `departmentId`, `designationId`, `createdAt`, `updatedAt`) VALUES
+('emp_acme_001', 'EMP001', 'Alice', 'Johnson', 'alice.johnson@acme.com', '+1-555-1011', '2023-01-15', 'active', 30.00, DATE_SUB(NOW(), INTERVAL 1 MONTH), 'comp_sample_1', 'dept_acme_sales', 'desig_acme_sales_rep', NOW(), NOW()),
+('emp_acme_002', 'EMP002', 'Charlie', 'Brown', 'charlie.brown@acme.com', '+1-555-1012', '2023-02-01', 'active', 27.50, DATE_SUB(NOW(), INTERVAL 1 MONTH), 'comp_sample_1', 'dept_acme_hr', 'desig_acme_hr_specialist', NOW(), NOW()),
+('emp_techstart_001', 'TS001', 'David', 'Wilson', 'david.wilson@techstart.com', '+1-555-2011', '2023-03-01', 'active', 25.00, DATE_SUB(NOW(), INTERVAL 1 MONTH), 'comp_sample_2', 'dept_techstart_dev', 'desig_techstart_dev', NOW(), NOW());
 
 -- ==================== SAMPLE LEADS ====================
 
@@ -331,4 +334,47 @@ INSERT INTO `payroll_templates` (`id`, `name`, `description`, `countryCode`, `co
    'overtimeMultiplier', 2.0
  ), FALSE, TRUE, NOW(), NOW())
 ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `description` = VALUES(`description`), `updatedAt` = NOW();
+
+-- ==================== SAMPLE LEAVE CONFIGURATIONS ====================
+-- Leave configuration for each company with default values
+
+INSERT INTO `leave_configurations` (`id`, `companyId`, `annualLeaveAccrualRate`, `annualLeaveMaxBalance`, `medicalCertLimit`, `medicalNonCertLimit`, `compOffEnabled`, `compOffValidityDays`, `createdAt`, `updatedAt`) VALUES
+('leave_config_acme', 'comp_sample_1', 2.5, 30.0, 10, 5, TRUE, 90, NOW(), NOW()),
+('leave_config_techstart', 'comp_sample_2', 2.5, NULL, 10, 5, TRUE, NULL, NOW(), NOW())
+ON DUPLICATE KEY UPDATE 
+  `annualLeaveAccrualRate` = VALUES(`annualLeaveAccrualRate`),
+  `medicalCertLimit` = VALUES(`medicalCertLimit`),
+  `medicalNonCertLimit` = VALUES(`medicalNonCertLimit`),
+  `compOffEnabled` = VALUES(`compOffEnabled`),
+  `updatedAt` = NOW();
+
+-- ==================== SAMPLE CUSTOM LEAVE TYPES ====================
+-- Custom leave types for each company
+
+INSERT INTO `leave_types` (`id`, `companyId`, `name`, `code`, `description`, `limit`, `limitPeriod`, `requiresApproval`, `isActive`, `order`, `createdAt`, `updatedAt`) VALUES
+-- Acme Corporation custom leave types
+('leave_type_acme_sick', 'comp_sample_1', 'Sick Leave', 'sick_leave', 'Sick leave for employees', 12, 'year', TRUE, TRUE, 5, NOW(), NOW()),
+('leave_type_acme_casual', 'comp_sample_1', 'Casual Leave', 'casual_leave', 'Casual leave for personal matters', 10, 'year', TRUE, TRUE, 6, NOW(), NOW()),
+('leave_type_acme_maternity', 'comp_sample_1', 'Maternity Leave', 'maternity_leave', 'Maternity leave for expecting mothers', 90, 'lifetime', TRUE, TRUE, 7, NOW(), NOW()),
+('leave_type_acme_paternity', 'comp_sample_1', 'Paternity Leave', 'paternity_leave', 'Paternity leave for new fathers', 7, 'lifetime', TRUE, TRUE, 8, NOW(), NOW()),
+-- TechStart Inc custom leave types
+('leave_type_techstart_sick', 'comp_sample_2', 'Sick Leave', 'sick_leave', 'Sick leave for employees', 10, 'year', TRUE, TRUE, 5, NOW(), NOW()),
+('leave_type_techstart_personal', 'comp_sample_2', 'Personal Leave', 'personal_leave', 'Personal leave for various needs', NULL, 'year', TRUE, TRUE, 6, NOW(), NOW())
+ON DUPLICATE KEY UPDATE 
+  `name` = VALUES(`name`),
+  `description` = VALUES(`description`),
+  `limit` = VALUES(`limit`),
+  `limitPeriod` = VALUES(`limitPeriod`),
+  `updatedAt` = NOW();
+
+-- ==================== SAMPLE LEAVE REQUESTS ====================
+-- Sample leave requests with new leave types
+
+INSERT INTO `leave_requests` (`id`, `type`, `startDate`, `endDate`, `days`, `reason`, `status`, `approvedBy`, `approvedAt`, `employeeId`, `companyId`, `createdAt`, `updatedAt`) VALUES
+('leave_acme_001', 'annual', DATE_SUB(CURDATE(), INTERVAL 5 DAY), DATE_SUB(CURDATE(), INTERVAL 3 DAY), 3, 'Family vacation', 'approved', 'user_acme_admin', DATE_SUB(NOW(), INTERVAL 4 DAY), 'emp_acme_001', 'comp_sample_1', DATE_SUB(NOW(), INTERVAL 6 DAY), DATE_SUB(NOW(), INTERVAL 4 DAY)),
+('leave_acme_002', 'medical_cert', DATE_ADD(CURDATE(), INTERVAL 2 DAY), DATE_ADD(CURDATE(), INTERVAL 4 DAY), 3, 'Medical appointment with certificate', 'pending', NULL, NULL, 'emp_acme_001', 'comp_sample_1', DATE_SUB(NOW(), INTERVAL 1 DAY), DATE_SUB(NOW(), INTERVAL 1 DAY)),
+('leave_acme_003', 'medical_non_cert', DATE_ADD(CURDATE(), INTERVAL 10 DAY), DATE_ADD(CURDATE(), INTERVAL 10 DAY), 1, 'Sick day', 'pending', NULL, NULL, 'emp_acme_002', 'comp_sample_1', DATE_SUB(NOW(), INTERVAL 2 DAY), DATE_SUB(NOW(), INTERVAL 2 DAY)),
+('leave_techstart_001', 'annual', DATE_ADD(CURDATE(), INTERVAL 7 DAY), DATE_ADD(CURDATE(), INTERVAL 14 DAY), 8, 'Annual leave', 'pending', NULL, NULL, 'emp_techstart_001', 'comp_sample_2', DATE_SUB(NOW(), INTERVAL 3 DAY), DATE_SUB(NOW(), INTERVAL 3 DAY)),
+('leave_acme_004', 'comp_off', DATE_ADD(CURDATE(), INTERVAL 20 DAY), DATE_ADD(CURDATE(), INTERVAL 20 DAY), 1, 'Compensatory off for weekend work', 'pending', NULL, NULL, 'emp_acme_001', 'comp_sample_1', DATE_SUB(NOW(), INTERVAL 1 DAY), DATE_SUB(NOW(), INTERVAL 1 DAY))
+ON DUPLICATE KEY UPDATE `status` = VALUES(`status`), `updatedAt` = NOW();
 

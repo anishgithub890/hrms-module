@@ -20,23 +20,26 @@ const payrollSchema = z.object({
   month: z.number().min(1).max(12, 'Month must be between 1 and 12'),
   year: z.number().min(2000).max(2100, 'Year must be between 2000 and 2100'),
   basicSalary: z.number().min(0, 'Basic salary must be greater than or equal to 0'),
-  allowances: z.number().min(0, 'Allowances must be greater than or equal to 0').optional(),
-  deductions: z.number().min(0, 'Deductions must be greater than or equal to 0').optional(),
+  // Optional fields - use z.any() to allow any value, we'll validate in onSubmit
+  allowances: z.any().optional(),
+  deductions: z.any().optional(),
   // Advanced fields
-  overtimeHours: z.number().min(0).optional(),
-  overtimePay: z.number().min(0).optional(),
-  bonus: z.number().min(0).optional(),
-  commission: z.number().min(0).optional(),
-  housingAllowance: z.number().min(0).optional(),
-  transportAllowance: z.number().min(0).optional(),
-  medicalAllowance: z.number().min(0).optional(),
-  otherAllowances: z.number().min(0).optional(),
-  taxAmount: z.number().min(0).optional(),
-  insuranceAmount: z.number().min(0).optional(),
-  otherDeductions: z.number().min(0).optional(),
-  currency: z.string().optional(),
+  overtimeHours: z.any().optional(),
+  overtimePay: z.any().optional(),
+  bonus: z.any().optional(),
+  commission: z.any().optional(),
+  housingAllowance: z.any().optional(),
+  transportAllowance: z.any().optional(),
+  medicalAllowance: z.any().optional(),
+  otherAllowances: z.any().optional(),
+  taxAmount: z.any().optional(),
+  insuranceAmount: z.any().optional(),
+  otherDeductions: z.any().optional(),
+  currency: z.string().optional().nullable(),
   status: z.enum(['draft', 'processed', 'paid']).optional(),
-  notes: z.string().optional(),
+  notes: z.string().optional().nullable(),
+  payrollTemplateId: z.string().optional().nullable(),
+  countryCode: z.string().optional().nullable(),
 });
 
 type PayrollFormData = z.infer<typeof payrollSchema>;
@@ -73,8 +76,22 @@ export function PayrollForm({ payroll, employees, onSuccess }: PayrollFormProps)
           basicSalary: Number(payroll.basicSalary),
           allowances: Number(payroll.allowances),
           deductions: Number(payroll.deductions),
+          overtimeHours: payroll.overtimeHours ? Number(payroll.overtimeHours) : undefined,
+          overtimePay: payroll.overtimePay ? Number(payroll.overtimePay) : undefined,
+          bonus: payroll.bonus ? Number(payroll.bonus) : undefined,
+          commission: payroll.commission ? Number(payroll.commission) : undefined,
+          housingAllowance: payroll.housingAllowance ? Number(payroll.housingAllowance) : undefined,
+          transportAllowance: payroll.transportAllowance ? Number(payroll.transportAllowance) : undefined,
+          medicalAllowance: payroll.medicalAllowance ? Number(payroll.medicalAllowance) : undefined,
+          otherAllowances: payroll.otherAllowances ? Number(payroll.otherAllowances) : undefined,
+          taxAmount: payroll.taxAmount ? Number(payroll.taxAmount) : undefined,
+          insuranceAmount: payroll.insuranceAmount ? Number(payroll.insuranceAmount) : undefined,
+          otherDeductions: payroll.otherDeductions ? Number(payroll.otherDeductions) : undefined,
+          currency: payroll.currency,
           status: payroll.status,
           notes: payroll.notes || '',
+          payrollTemplateId: payroll.payrollTemplateId || undefined,
+          countryCode: payroll.countryCode || undefined,
         }
       : {
           month: new Date().getMonth() + 1,
@@ -89,6 +106,7 @@ export function PayrollForm({ payroll, employees, onSuccess }: PayrollFormProps)
   const basicSalary = watch('basicSalary') || 0;
   const allowances = watch('allowances') || 0;
   const deductions = watch('deductions') || 0;
+  const overtimeHours = watch('overtimeHours') || 0;
   const overtimePay = watch('overtimePay') || 0;
   const bonus = watch('bonus') || 0;
   const commission = watch('commission') || 0;
@@ -109,7 +127,7 @@ export function PayrollForm({ payroll, employees, onSuccess }: PayrollFormProps)
   useEffect(() => {
     setGrossSalary(calculatedGross >= 0 ? calculatedGross : 0);
     setNetSalary(calculatedNet >= 0 ? calculatedNet : 0);
-  }, [basicSalary, allowances, deductions, overtimePay, bonus, commission, housingAllowance, transportAllowance, medicalAllowance, otherAllowances, taxAmount, insuranceAmount, otherDeductions, calculatedGross, calculatedNet]);
+  }, [basicSalary, allowances, deductions, overtimeHours, overtimePay, bonus, commission, housingAllowance, transportAllowance, medicalAllowance, otherAllowances, taxAmount, insuranceAmount, otherDeductions, calculatedGross, calculatedNet]);
 
   // Fetch exchange rate when currency changes
   useEffect(() => {
@@ -149,6 +167,7 @@ export function PayrollForm({ payroll, employees, onSuccess }: PayrollFormProps)
       const fieldsToConvert = [
         'basicSalary',
         'allowances',
+        'overtimeHours',
         'overtimePay',
         'bonus',
         'commission',
@@ -190,13 +209,73 @@ export function PayrollForm({ payroll, employees, onSuccess }: PayrollFormProps)
     return months[month - 1] || '';
   };
 
-  const onSubmit = async (data: PayrollFormData) => {
+  // Helper to parse optional number field
+  const parseOptionalNumber = (val: any): number | undefined => {
+    if (val === '' || val === null || val === undefined) return undefined;
+    if (typeof val === 'number') return isNaN(val) ? undefined : (val >= 0 ? val : undefined);
+    if (typeof val === 'string') {
+      const num = parseFloat(val);
+      return isNaN(num) ? undefined : (num >= 0 ? num : undefined);
+    }
+    return undefined;
+  };
+
+  const onSubmit = async (data: any) => {
     setIsLoading(true);
     try {
-      const payload = {
-        ...data,
+      // Clean up the payload - parse and validate optional number fields
+      const payload: any = {
+        employeeId: data.employeeId,
+        month: data.month,
+        year: data.year,
+        basicSalary: data.basicSalary,
         currency: selectedCurrency,
       };
+
+      // Parse and include optional fields only if they have valid values
+      const allowances = parseOptionalNumber(data.allowances);
+      if (allowances !== undefined) payload.allowances = allowances;
+
+      const deductions = parseOptionalNumber(data.deductions);
+      if (deductions !== undefined) payload.deductions = deductions;
+
+      const overtimeHours = parseOptionalNumber(data.overtimeHours);
+      if (overtimeHours !== undefined) payload.overtimeHours = overtimeHours;
+
+      const overtimePay = parseOptionalNumber(data.overtimePay);
+      if (overtimePay !== undefined) payload.overtimePay = overtimePay;
+
+      const bonus = parseOptionalNumber(data.bonus);
+      if (bonus !== undefined) payload.bonus = bonus;
+
+      const commission = parseOptionalNumber(data.commission);
+      if (commission !== undefined) payload.commission = commission;
+
+      const housingAllowance = parseOptionalNumber(data.housingAllowance);
+      if (housingAllowance !== undefined) payload.housingAllowance = housingAllowance;
+
+      const transportAllowance = parseOptionalNumber(data.transportAllowance);
+      if (transportAllowance !== undefined) payload.transportAllowance = transportAllowance;
+
+      const medicalAllowance = parseOptionalNumber(data.medicalAllowance);
+      if (medicalAllowance !== undefined) payload.medicalAllowance = medicalAllowance;
+
+      const otherAllowances = parseOptionalNumber(data.otherAllowances);
+      if (otherAllowances !== undefined) payload.otherAllowances = otherAllowances;
+
+      const taxAmount = parseOptionalNumber(data.taxAmount);
+      if (taxAmount !== undefined) payload.taxAmount = taxAmount;
+
+      const insuranceAmount = parseOptionalNumber(data.insuranceAmount);
+      if (insuranceAmount !== undefined) payload.insuranceAmount = insuranceAmount;
+
+      const otherDeductions = parseOptionalNumber(data.otherDeductions);
+      if (otherDeductions !== undefined) payload.otherDeductions = otherDeductions;
+
+      if (data.status) payload.status = data.status;
+      if (data.notes && data.notes.trim()) payload.notes = data.notes.trim();
+      if (data.payrollTemplateId && data.payrollTemplateId.trim()) payload.payrollTemplateId = data.payrollTemplateId.trim();
+      if (data.countryCode && data.countryCode.trim()) payload.countryCode = data.countryCode.trim();
       
       if (payroll) {
         await hrmsApi.updatePayroll(payroll.id, payload);
@@ -358,7 +437,7 @@ export function PayrollForm({ payroll, employees, onSuccess }: PayrollFormProps)
             min="0"
           />
           {errors.allowances && (
-            <p className="text-sm text-destructive">{errors.allowances.message}</p>
+            <p className="text-sm text-destructive">{String(errors.allowances.message || 'Invalid value')}</p>
           )}
         </div>
 
@@ -372,8 +451,175 @@ export function PayrollForm({ payroll, employees, onSuccess }: PayrollFormProps)
             min="0"
           />
           {errors.deductions && (
-            <p className="text-sm text-destructive">{errors.deductions.message}</p>
+            <p className="text-sm text-destructive">{String(errors.deductions.message || 'Invalid value')}</p>
           )}
+        </div>
+      </div>
+
+      {/* Advanced Fields - Overtime */}
+      <div className="space-y-3 border-t pt-4">
+        <h3 className="text-lg font-semibold">Overtime</h3>
+        <div className="grid grid-cols-2 gap-4">
+          <div className="space-y-2">
+            <Label htmlFor="overtimeHours">Overtime Hours</Label>
+            <Input
+              id="overtimeHours"
+              type="number"
+              step="0.01"
+              {...register('overtimeHours', { valueAsNumber: true })}
+              min="0"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="overtimePay">Overtime Pay</Label>
+            <Input
+              id="overtimePay"
+              type="number"
+              step="0.01"
+              {...register('overtimePay', { valueAsNumber: true })}
+              min="0"
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* Additional Earnings */}
+      <div className="space-y-3 border-t pt-4">
+        <h3 className="text-lg font-semibold">Additional Earnings</h3>
+        <div className="grid grid-cols-2 gap-4">
+          <div className="space-y-2">
+            <Label htmlFor="bonus">Bonus</Label>
+            <Input
+              id="bonus"
+              type="number"
+              step="0.01"
+              {...register('bonus', { valueAsNumber: true })}
+              min="0"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="commission">Commission</Label>
+            <Input
+              id="commission"
+              type="number"
+              step="0.01"
+              {...register('commission', { valueAsNumber: true })}
+              min="0"
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* Allowance Breakdown */}
+      <div className="space-y-3 border-t pt-4">
+        <h3 className="text-lg font-semibold">Allowance Breakdown</h3>
+        <div className="grid grid-cols-2 gap-4">
+          <div className="space-y-2">
+            <Label htmlFor="housingAllowance">Housing Allowance</Label>
+            <Input
+              id="housingAllowance"
+              type="number"
+              step="0.01"
+              {...register('housingAllowance', { valueAsNumber: true })}
+              min="0"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="transportAllowance">Transport Allowance</Label>
+            <Input
+              id="transportAllowance"
+              type="number"
+              step="0.01"
+              {...register('transportAllowance', { valueAsNumber: true })}
+              min="0"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="medicalAllowance">Medical Allowance</Label>
+            <Input
+              id="medicalAllowance"
+              type="number"
+              step="0.01"
+              {...register('medicalAllowance', { valueAsNumber: true })}
+              min="0"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="otherAllowances">Other Allowances</Label>
+            <Input
+              id="otherAllowances"
+              type="number"
+              step="0.01"
+              {...register('otherAllowances', { valueAsNumber: true })}
+              min="0"
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* Deduction Breakdown */}
+      <div className="space-y-3 border-t pt-4">
+        <h3 className="text-lg font-semibold">Deduction Breakdown</h3>
+        <div className="grid grid-cols-2 gap-4">
+          <div className="space-y-2">
+            <Label htmlFor="taxAmount">Tax Amount</Label>
+            <Input
+              id="taxAmount"
+              type="number"
+              step="0.01"
+              {...register('taxAmount', { valueAsNumber: true })}
+              min="0"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="insuranceAmount">Insurance Amount</Label>
+            <Input
+              id="insuranceAmount"
+              type="number"
+              step="0.01"
+              {...register('insuranceAmount', { valueAsNumber: true })}
+              min="0"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="otherDeductions">Other Deductions</Label>
+            <Input
+              id="otherDeductions"
+              type="number"
+              step="0.01"
+              {...register('otherDeductions', { valueAsNumber: true })}
+              min="0"
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* Payroll Configuration */}
+      <div className="space-y-3 border-t pt-4">
+        <h3 className="text-lg font-semibold">Payroll Configuration</h3>
+        <div className="grid grid-cols-2 gap-4">
+          <div className="space-y-2">
+            <Label htmlFor="countryCode">Country Code</Label>
+            <Input
+              id="countryCode"
+              {...register('countryCode')}
+              placeholder="e.g., AE, US, IN"
+            />
+            <p className="text-xs text-muted-foreground">
+              Country code for payroll rules (e.g., AE for UAE, US for United States)
+            </p>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="payrollTemplateId">Payroll Template</Label>
+            <Input
+              id="payrollTemplateId"
+              {...register('payrollTemplateId')}
+              placeholder="Template ID (optional)"
+            />
+            <p className="text-xs text-muted-foreground">
+              Optional: Reference to a payroll template
+            </p>
+          </div>
         </div>
       </div>
 

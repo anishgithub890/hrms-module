@@ -3,7 +3,15 @@
 import { useState, useEffect } from 'react';
 import { MainLayout } from '@/components/layout/main-layout';
 import { Button } from '@/components/ui/button';
-import { Plus, Kanban as KanbanIcon, MoreVertical, Edit, Trash2, Settings } from 'lucide-react';
+import { Plus, Kanban as KanbanIcon, MoreVertical, Edit, Trash2, Settings, User } from 'lucide-react';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { kanbanApi } from '@/lib/api/kanban';
 import { KanbanBoard } from '@/lib/types';
 import toast from 'react-hot-toast';
@@ -175,53 +183,92 @@ export default function KanbanPage() {
             </CardContent>
           </Card>
         ) : (
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
             {boards.map((board) => {
               const typeConfig = boardTypes.find(t => t.value === board.type) || boardTypes[3];
               return (
-                <Card key={board.id} className="hover:shadow-lg transition-shadow">
-                  <CardHeader>
+                <Card 
+                  key={board.id} 
+                  className="group hover:shadow-xl transition-all duration-300 border-2 hover:border-primary/20 overflow-hidden relative"
+                >
+                  {/* Gradient Header */}
+                  <div className={`h-2 bg-gradient-to-r ${typeConfig.color.split(' ')[0].replace('bg-', 'from-')} ${typeConfig.color.split(' ')[0].replace('bg-', 'to-')} opacity-60`} />
+                  
+                  <CardHeader className="pb-3">
                     <div className="flex items-start justify-between">
                       <div className="flex-1">
-                        <CardTitle className="flex items-center gap-2">
-                          <KanbanIcon className="h-5 w-5" />
-                          {board.name}
+                        <CardTitle className="flex items-center gap-2.5 mb-2">
+                          <div className="p-1.5 rounded-lg bg-primary/10 group-hover:bg-primary/20 transition-colors">
+                            <KanbanIcon className="h-4 w-4 text-primary" />
+                          </div>
+                          <span className="text-lg">{board.name}</span>
                         </CardTitle>
-                        <CardDescription className="mt-1">
-                          {board.description || 'No description'}
+                        <CardDescription className="text-sm line-clamp-2">
+                          {board.description || 'No description provided'}
                         </CardDescription>
                       </div>
-                      <div className="relative">
-                        <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
-                          <MoreVertical className="h-4 w-4" />
-                        </Button>
-                      </div>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="ghost" size="sm" className="h-8 w-8 p-0 opacity-0 group-hover:opacity-100 transition-opacity">
+                            <MoreVertical className="h-4 w-4" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem onClick={() => handleEdit(board)}>
+                            <Edit className="mr-2 h-4 w-4" />
+                            Edit
+                          </DropdownMenuItem>
+                          <DropdownMenuItem 
+                            onClick={() => handleDeleteClick(board)}
+                            className="text-destructive"
+                          >
+                            <Trash2 className="mr-2 h-4 w-4" />
+                            Delete
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
                     </div>
                   </CardHeader>
                   <CardContent>
                     <div className="space-y-4">
                       <div className="flex items-center justify-between">
-                        <Badge className={typeConfig.color}>
+                        <Badge className={`${typeConfig.color} font-semibold`}>
                           {typeConfig.label}
                         </Badge>
                         {board.isPublic && (
-                          <Badge variant="outline">Public</Badge>
+                          <Badge variant="outline" className="bg-background">
+                            <span className="h-1.5 w-1.5 rounded-full bg-green-500 mr-1.5" />
+                            Public
+                          </Badge>
                         )}
                       </div>
-                      <div className="text-sm text-muted-foreground">
-                        <p>{board._count?.cards || 0} cards</p>
-                        {board.createdBy && (
-                          <p className="mt-1">
-                            Created by {board.createdBy.firstName} {board.createdBy.lastName}
+                      
+                      {/* Stats */}
+                      <div className="grid grid-cols-2 gap-3 p-3 bg-muted/50 rounded-lg">
+                        <div>
+                          <p className="text-xs text-muted-foreground mb-1">Total Cards</p>
+                          <p className="text-2xl font-bold">{board._count?.cards || 0}</p>
+                        </div>
+                        <div>
+                          <p className="text-xs text-muted-foreground mb-1">Created</p>
+                          <p className="text-sm font-medium">
+                            {format(new Date(board.createdAt), 'MMM dd, yyyy')}
                           </p>
-                        )}
-                        <p className="mt-1">
-                          {format(new Date(board.createdAt), 'MMM dd, yyyy')}
-                        </p>
+                        </div>
                       </div>
-                      <div className="flex items-center gap-2 pt-2 border-t">
+
+                      {board.createdBy && (
+                        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                          <User className="h-4 w-4" />
+                          <span>{board.createdBy.firstName} {board.createdBy.lastName}</span>
+                        </div>
+                      )}
+
+                      <div className="flex items-center gap-2 pt-3 border-t">
                         <Link href={`/kanban/${board.id}`} className="flex-1">
-                          <Button variant="default" className="w-full">
+                          <Button variant="default" className="w-full font-semibold">
                             Open Board
                           </Button>
                         </Link>
@@ -229,6 +276,7 @@ export default function KanbanPage() {
                           variant="outline"
                           size="sm"
                           onClick={() => handleEdit(board)}
+                          className="hover:bg-muted"
                         >
                           <Edit className="h-4 w-4" />
                         </Button>
@@ -236,6 +284,7 @@ export default function KanbanPage() {
                           variant="outline"
                           size="sm"
                           onClick={() => handleDeleteClick(board)}
+                          className="hover:bg-destructive/10 hover:text-destructive"
                         >
                           <Trash2 className="h-4 w-4" />
                         </Button>

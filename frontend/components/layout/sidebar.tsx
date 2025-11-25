@@ -52,11 +52,11 @@ const menuItems = [
     href: '/crm',
     roles: ['super_admin', 'company_admin', 'manager'],
     children: [
-      { title: 'Leads', href: '/crm/leads' },
-      { title: 'Contacts', href: '/crm/contacts' },
-      { title: 'Deals', href: '/crm/deals' },
-      { title: 'Accounts', href: '/crm/accounts' },
-      { title: 'Activities', href: '/crm/activities' },
+      { title: 'Leads', href: '/crm/leads', roles: undefined },
+      { title: 'Contacts', href: '/crm/contacts', roles: undefined },
+      { title: 'Deals', href: '/crm/deals', roles: undefined },
+      { title: 'Accounts', href: '/crm/accounts', roles: undefined },
+      { title: 'Activities', href: '/crm/activities', roles: undefined },
     ],
   },
   {
@@ -65,11 +65,13 @@ const menuItems = [
     href: '/hrms',
     roles: ['super_admin', 'company_admin', 'manager'],
     children: [
-      { title: 'Employees', href: '/hrms/employees' },
-      { title: 'Departments', href: '/hrms/departments' },
-      { title: 'Attendance', href: '/hrms/attendance' },
-      { title: 'Leave Requests', href: '/hrms/leave-requests' },
-      { title: 'Payroll', href: '/hrms/payroll' },
+      { title: 'Employees', href: '/hrms/employees', roles: undefined },
+      { title: 'Departments', href: '/hrms/departments', roles: undefined },
+      { title: 'Attendance', href: '/hrms/attendance', roles: undefined },
+      { title: 'Leave Requests', href: '/hrms/leave-requests', roles: undefined },
+      { title: 'Leave Configuration', href: '/hrms/leave-config', roles: ['super_admin', 'company_admin'] },
+      { title: 'Custom Leave Types', href: '/hrms/leave-types', roles: ['super_admin', 'company_admin'] },
+      { title: 'Payroll', href: '/hrms/payroll', roles: undefined },
     ],
   },
   {
@@ -221,6 +223,13 @@ export function Sidebar() {
                 <div className="ml-8 mt-1 space-y-1">
                   {item.children?.map((child) => {
                     const childActive = pathname === child.href;
+                    // Filter children by roles if specified
+                    if (child.roles) {
+                      if (!user) return null;
+                      if (!isSuperAdmin() && !child.roles.includes(user.role.slug)) {
+                        return null;
+                      }
+                    }
                     return (
                       <Link
                         key={child.href}

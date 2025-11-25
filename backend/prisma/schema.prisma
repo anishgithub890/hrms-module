@@ -118,6 +118,8 @@ model Company {
   designations      Designation[]
   attendanceRecords Attendance[]
   leaveRequests     LeaveRequest[]
+  leaveConfiguration LeaveConfiguration?
+  leaveTypes        LeaveType[]
   payrolls          Payroll[]
   invoices          Invoice[]
   currencyExchangeRates CurrencyExchangeRate[]
@@ -402,6 +404,8 @@ model Employee {
   leavingDate           DateTime?
   status                String    @default("active") // active, inactive, terminated
   salary                Decimal?  @db.Decimal(10, 2)
+  annualLeaveBalance    Decimal   @default(0) @db.Decimal(5, 2) // Accrued annual leave balance
+  lastAccrualDate       DateTime? // Last date when annual leave was accrued
   userId                String?   @unique // Link to User if has system access
   companyId             String
   departmentId          String?
@@ -492,7 +496,7 @@ model Attendance {
 
 model LeaveRequest {
   id              String    @id @default(cuid())
-  type            String // annual, sick, casual, maternity, paternity, unpaid
+  type            String // annual, medical_cert, medical_non_cert, comp_off, sick, casual, maternity, paternity, unpaid
   startDate       DateTime  @db.Date
   endDate         DateTime  @db.Date
   days            Int
@@ -513,7 +517,55 @@ model LeaveRequest {
   @@index([companyId])
   @@index([employeeId])
   @@index([status])
+  @@index([type])
   @@map("leave_requests")
+}
+
+// Leave Configuration for Company
+model LeaveConfiguration {
+  id                      String    @id @default(cuid())
+  companyId               String    @unique
+  // Annual Leave
+  annualLeaveAccrualRate  Decimal   @default(2.5) @db.Decimal(4, 2) // Days per month
+  annualLeaveMaxBalance   Decimal?  @db.Decimal(5, 2) // Maximum balance cap (optional)
+  // Medical Leave (customizable limits)
+  medicalCertLimit        Int       @default(10) // Days per year
+  medicalNonCertLimit     Int       @default(5) // Days per year
+  // Comp Off
+  compOffEnabled          Boolean   @default(true)
+  compOffValidityDays     Int?      // Days before comp off expires (optional)
+  createdAt               DateTime  @default(now())
+  updatedAt               DateTime  @updatedAt
+
+  // Relations
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([companyId])
+  @@map("leave_configurations")
+}
+
+// Custom Leave Types for Company
+model LeaveType {
+  id              String    @id @default(cuid())
+  companyId       String
+  name            String    // Display name (e.g., "Sick Leave", "Casual Leave")
+  code            String    // Unique code within company (e.g., "sick", "casual")
+  description     String?   @db.Text
+  limit           Int?      // Days per year (null = unlimited)
+  limitPeriod     String    @default("year") // year, month, lifetime
+  requiresApproval Boolean  @default(true)
+  isActive        Boolean   @default(true)
+  order           Int       @default(0) // Display order
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  // Relations
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, code])
+  @@index([companyId])
+  @@index([code])
+  @@map("leave_types")
 }
 
 model Payroll {

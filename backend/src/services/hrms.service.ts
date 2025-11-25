@@ -3,6 +3,7 @@ import { AppError } from '../utils/errorHandler';
 import { PaginationParams } from '../types';
 import { CurrencyService } from './currency.service';
 import { PayrollConfigService } from './payroll-config.service';
+import { LeaveConfigService } from './leave-config.service';
 
 export class HRMSService {
   // ==================== EMPLOYEES ====================
@@ -572,6 +573,19 @@ export class HRMSService {
     startDate.setHours(0, 0, 0, 0);
     endDate.setHours(0, 0, 0, 0);
 
+    // Check leave balance and limits
+    const leaveConfigService = new LeaveConfigService();
+    const balanceCheck = await leaveConfigService.checkLeaveBalance(
+      employeeId,
+      data.type,
+      days,
+      companyId
+    );
+
+    if (!balanceCheck.allowed) {
+      throw new AppError(balanceCheck.message || 'Insufficient leave balance', 400);
+    }
+
     return await prisma.leaveRequest.create({
       data: {
         employeeId,
@@ -589,6 +603,7 @@ export class HRMSService {
             employeeId: true,
             firstName: true,
             lastName: true,
+            annualLeaveBalance: true,
           },
         },
       },
@@ -677,6 +692,13 @@ export class HRMSService {
       throw new AppError('Leave request not found', 404);
     }
 
+    const leaveConfigService = new LeaveConfigService();
+
+    // Deduct annual leave balance if it's an annual leave
+    if (leaveRequest.type === 'annual' && leaveRequest.status !== 'approved') {
+      await leaveConfigService.deductAnnualLeave(leaveRequest.employeeId, leaveRequest.days);
+    }
+
     return await prisma.leaveRequest.update({
       where: { id },
       data: {
@@ -704,6 +726,13 @@ export class HRMSService {
 
     if (!leaveRequest) {
       throw new AppError('Leave request not found', 404);
+    }
+
+    const leaveConfigService = new LeaveConfigService();
+
+    // Restore annual leave balance if it was previously approved
+    if (leaveRequest.type === 'annual' && leaveRequest.status === 'approved') {
+      await leaveConfigService.restoreAnnualLeave(leaveRequest.employeeId, leaveRequest.days, companyId);
     }
 
     return await prisma.leaveRequest.update({
@@ -858,6 +887,8 @@ export class HRMSService {
       status,
     };
 
+    const leaveConfigService = new LeaveConfigService();
+
     // Handle approval
     if (status === 'approved') {
       if (!approvedBy) {
@@ -866,6 +897,11 @@ export class HRMSService {
       updateData.approvedBy = approvedBy;
       updateData.approvedAt = new Date();
       updateData.rejectionReason = null; // Clear rejection reason if it exists
+
+      // Deduct annual leave balance if it's an annual leave
+      if (leaveRequest.type === 'annual' && leaveRequest.status !== 'approved') {
+        await leaveConfigService.deductAnnualLeave(leaveRequest.employeeId, leaveRequest.days);
+      }
     }
 
     // Handle rejection
@@ -873,6 +909,11 @@ export class HRMSService {
       updateData.rejectionReason = rejectionReason || null;
       updateData.approvedBy = null;
       updateData.approvedAt = null;
+
+      // Restore annual leave balance if it was previously approved
+      if (leaveRequest.type === 'annual' && leaveRequest.status === 'approved') {
+        await leaveConfigService.restoreAnnualLeave(leaveRequest.employeeId, leaveRequest.days, companyId);
+      }
     }
 
     // Handle cancellation
@@ -884,6 +925,11 @@ export class HRMSService {
         updateData.approvedAt = null;
       }
       updateData.rejectionReason = null;
+
+      // Restore annual leave balance if it was previously approved
+      if (leaveRequest.type === 'annual' && leaveRequest.status === 'approved') {
+        await leaveConfigService.restoreAnnualLeave(leaveRequest.employeeId, leaveRequest.days, companyId);
+      }
     }
 
     return await prisma.leaveRequest.update({
@@ -896,6 +942,7 @@ export class HRMSService {
             employeeId: true,
             firstName: true,
             lastName: true,
+            annualLeaveBalance: true,
           },
         },
       },
@@ -918,11 +965,71 @@ export class HRMSService {
       throw new AppError('Payroll already exists for this employee, month, and year', 400);
     }
 
-    // Calculate net salary
+    // Get company currency and country
+    const company = await prisma.company.findUnique({
+      where: { id: companyId },
+      select: { currency: true, country: true },
+    });
+
+    const payrollCurrency = data.currency || company?.currency || 'AED';
+    const companyCurrency = company?.currency || 'AED';
+
+    // Get exchange rate if currency differs
+    let exchangeRate: number | null = null;
+    if (payrollCurrency !== companyCurrency) {
+      try {
+        const currencyService = new CurrencyService();
+        exchangeRate = await currencyService.getExchangeRate(
+          payrollCurrency,
+          companyCurrency,
+          companyId
+        );
+      } catch (error) {
+        exchangeRate = null;
+      }
+    }
+
+    // Parse all salary components
     const basicSalary = parseFloat(data.basicSalary) || 0;
+    const overtimeHours = parseFloat(data.overtimeHours) || 0;
+    const overtimePay = parseFloat(data.overtimePay) || 0;
+    const bonus = parseFloat(data.bonus) || 0;
+    const commission = parseFloat(data.commission) || 0;
+    
+    // Allowances
+    const housingAllowance = parseFloat(data.housingAllowance) || 0;
+    const transportAllowance = parseFloat(data.transportAllowance) || 0;
+    const medicalAllowance = parseFloat(data.medicalAllowance) || 0;
+    const otherAllowances = parseFloat(data.otherAllowances) || 0;
     const allowances = parseFloat(data.allowances) || 0;
+    const totalAllowances = allowances + housingAllowance + transportAllowance + medicalAllowance + otherAllowances;
+
+    // Deductions
+    const taxAmount = parseFloat(data.taxAmount) || 0;
+    const insuranceAmount = parseFloat(data.insuranceAmount) || 0;
+    const otherDeductions = parseFloat(data.otherDeductions) || 0;
     const deductions = parseFloat(data.deductions) || 0;
-    const netSalary = basicSalary + allowances - deductions;
+    const totalDeductions = deductions + taxAmount + insuranceAmount + otherDeductions;
+
+    // Calculate gross and net salary
+    const grossSalary = basicSalary + totalAllowances + overtimePay + bonus + commission;
+    let finalNetSalary = grossSalary - totalDeductions;
+
+    // Auto-calculate tax if needed and country is available
+    let finalTaxAmount = taxAmount;
+    if (!taxAmount && company?.country) {
+      try {
+        const payrollConfigService = new PayrollConfigService();
+        finalTaxAmount = await payrollConfigService.calculateTax(grossSalary, company.country, companyId);
+        finalNetSalary = grossSalary - (totalDeductions - taxAmount + finalTaxAmount);
+      } catch (error) {
+        // Use provided tax or 0
+        finalTaxAmount = taxAmount;
+      }
+    }
+
+    // Get country code from company or data
+    const countryCode = data.countryCode || company?.country || null;
 
     return await prisma.payroll.create({
       data: {
@@ -930,12 +1037,31 @@ export class HRMSService {
         month: data.month,
         year: data.year,
         basicSalary,
-        allowances,
-        deductions,
-        netSalary,
+        allowances: totalAllowances,
+        deductions: totalDeductions,
+        netSalary: finalNetSalary >= 0 ? finalNetSalary : 0,
         status: data.status || 'draft',
         notes: data.notes,
         companyId,
+        currency: payrollCurrency,
+        exchangeRate: exchangeRate,
+        // Advanced fields
+        overtimeHours: overtimeHours > 0 ? overtimeHours : null,
+        overtimePay: overtimePay > 0 ? overtimePay : null,
+        bonus: bonus > 0 ? bonus : null,
+        commission: commission > 0 ? commission : null,
+        grossSalary: grossSalary > 0 ? grossSalary : null,
+        taxAmount: finalTaxAmount > 0 ? finalTaxAmount : null,
+        insuranceAmount: insuranceAmount > 0 ? insuranceAmount : null,
+        otherDeductions: otherDeductions > 0 ? otherDeductions : null,
+        // Allowance breakdown
+        housingAllowance: housingAllowance > 0 ? housingAllowance : null,
+        transportAllowance: transportAllowance > 0 ? transportAllowance : null,
+        medicalAllowance: medicalAllowance > 0 ? medicalAllowance : null,
+        otherAllowances: otherAllowances > 0 ? otherAllowances : null,
+        // Payroll configuration
+        payrollTemplateId: data.payrollTemplateId || null,
+        countryCode: countryCode,
       },
       include: {
         employee: {
@@ -944,6 +1070,13 @@ export class HRMSService {
             employeeId: true,
             firstName: true,
             lastName: true,
+          },
+        },
+        payrollTemplate: {
+          select: {
+            id: true,
+            name: true,
+            description: true,
           },
         },
       },
@@ -1039,6 +1172,13 @@ export class HRMSService {
             employeeId: true,
             firstName: true,
             lastName: true,
+          },
+        },
+        payrollTemplate: {
+          select: {
+            id: true,
+            name: true,
+            description: true,
           },
         },
       },
@@ -1148,7 +1288,10 @@ export class HRMSService {
     }
     if (data.status !== undefined) updateData.status = data.status;
     if (data.notes !== undefined) updateData.notes = data.notes;
-    if (data.payrollTemplateId !== undefined) updateData.payrollTemplateId = data.payrollTemplateId;
+    if (data.payrollTemplateId !== undefined) updateData.payrollTemplateId = data.payrollTemplateId || null;
+    if (data.countryCode !== undefined) {
+      updateData.countryCode = data.countryCode || company?.country || null;
+    }
     
     updateData.grossSalary = grossSalary > 0 ? grossSalary : null;
     updateData.netSalary = netSalary >= 0 ? netSalary : 0;

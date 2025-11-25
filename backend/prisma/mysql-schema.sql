@@ -314,6 +314,8 @@ CREATE TABLE IF NOT EXISTS `employees` (
   `leavingDate` DATETIME(3) NULL,
   `status` VARCHAR(191) NOT NULL DEFAULT 'active',
   `salary` DECIMAL(10,2) NULL,
+  `annualLeaveBalance` DECIMAL(5,2) NOT NULL DEFAULT 0,
+  `lastAccrualDate` DATETIME(3) NULL,
   `userId` VARCHAR(191) NULL,
   `companyId` VARCHAR(191) NOT NULL,
   `departmentId` VARCHAR(191) NULL,
@@ -367,7 +369,49 @@ CREATE TABLE IF NOT EXISTS `leave_requests` (
   PRIMARY KEY (`id`),
   KEY `leave_requests_companyId_idx` (`companyId`),
   KEY `leave_requests_employeeId_idx` (`employeeId`),
-  KEY `leave_requests_status_idx` (`status`)
+  KEY `leave_requests_status_idx` (`status`),
+  KEY `leave_requests_type_idx` (`type`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ==================== LEAVE CONFIGURATION ====================
+
+CREATE TABLE IF NOT EXISTS `leave_configurations` (
+  `id` VARCHAR(191) NOT NULL,
+  `companyId` VARCHAR(191) NOT NULL,
+  `annualLeaveAccrualRate` DECIMAL(4,2) NOT NULL DEFAULT 2.5,
+  `annualLeaveMaxBalance` DECIMAL(5,2) NULL,
+  `medicalCertLimit` INT NOT NULL DEFAULT 10,
+  `medicalNonCertLimit` INT NOT NULL DEFAULT 5,
+  `compOffEnabled` BOOLEAN NOT NULL DEFAULT TRUE,
+  `compOffValidityDays` INT NULL,
+  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `updatedAt` DATETIME(3) NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `leave_config_company_key` (`companyId`),
+  KEY `leave_config_company_idx` (`companyId`),
+  CONSTRAINT `leave_config_company_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ==================== CUSTOM LEAVE TYPES ====================
+
+CREATE TABLE IF NOT EXISTS `leave_types` (
+  `id` VARCHAR(191) NOT NULL,
+  `companyId` VARCHAR(191) NOT NULL,
+  `name` VARCHAR(191) NOT NULL,
+  `code` VARCHAR(191) NOT NULL,
+  `description` TEXT NULL,
+  `limit` INT NULL,
+  `limitPeriod` VARCHAR(191) NOT NULL DEFAULT 'year',
+  `requiresApproval` BOOLEAN NOT NULL DEFAULT TRUE,
+  `isActive` BOOLEAN NOT NULL DEFAULT TRUE,
+  `order` INT NOT NULL DEFAULT 0,
+  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `updatedAt` DATETIME(3) NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `leave_types_company_code_key` (`companyId`, `code`),
+  KEY `leave_types_company_idx` (`companyId`),
+  KEY `leave_types_code_idx` (`code`),
+  CONSTRAINT `leave_types_company_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `payrolls` (
@@ -1268,6 +1312,51 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `payrolls` ADD CONSTRAINT `payrolls_payrollTemplateId_fkey` FOREIGN KEY (`payrollTemplateId`) REFERENCES `payroll_templates`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- ==================== MIGRATIONS FOR NEW COLUMNS ====================
+
+-- Add annualLeaveBalance and lastAccrualDate to employees table if they don't exist
+SET @tablename = 'employees';
+SET @columnname = 'annualLeaveBalance';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS 
+   WHERE TABLE_SCHEMA = @dbname 
+   AND TABLE_NAME = @tablename 
+   AND COLUMN_NAME = @columnname) > 0,
+  'SELECT 1;',
+  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` DECIMAL(5,2) NOT NULL DEFAULT 0 AFTER `salary`;')
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+SET @columnname = 'lastAccrualDate';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS 
+   WHERE TABLE_SCHEMA = @dbname 
+   AND TABLE_NAME = @tablename 
+   AND COLUMN_NAME = @columnname) > 0,
+  'SELECT 1;',
+  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` DATETIME(3) NULL AFTER `annualLeaveBalance`;')
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+-- Add type index to leave_requests if it doesn't exist
+SET @tablename = 'leave_requests';
+SET @indexname = 'leave_requests_type_idx';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.STATISTICS 
+   WHERE TABLE_SCHEMA = @dbname 
+   AND TABLE_NAME = @tablename 
+   AND INDEX_NAME = @indexname) > 0,
+  'SELECT 1;',
+  CONCAT('ALTER TABLE `', @tablename, '` ADD INDEX `', @indexname, '` (`type`);')
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
 
 -- Add more foreign keys as needed for other tables...
 -- (Due to length, I'll add the most critical ones. You can add the rest following the same pattern)

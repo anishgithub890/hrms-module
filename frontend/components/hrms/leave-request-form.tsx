@@ -9,7 +9,8 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { hrmsApi } from '@/lib/api/hrms';
-import { LeaveRequest, Employee } from '@/lib/types';
+import { leaveTypeApi } from '@/lib/api/leave-type';
+import { LeaveRequest, Employee, LeaveType } from '@/lib/types';
 import toast from 'react-hot-toast';
 import { useState, useEffect } from 'react';
 import { DatePicker } from '@/components/ui/date-picker';
@@ -17,7 +18,7 @@ import { useAuth } from '@/hooks/use-auth';
 
 const leaveRequestSchema = z.object({
   employeeId: z.string().min(1, 'Employee is required'),
-  type: z.enum(['annual', 'sick', 'casual', 'maternity', 'paternity', 'unpaid']),
+  type: z.string().min(1, 'Leave type is required'),
   startDate: z.string().min(1, 'Start date is required'),
   endDate: z.string().min(1, 'End date is required'),
   reason: z.string().optional(),
@@ -43,12 +44,15 @@ export function LeaveRequestForm({ leaveRequest, employees, onSuccess, canManage
   const { user } = useAuth();
   const [isLoading, setIsLoading] = useState(false);
   const [currentEmployee, setCurrentEmployee] = useState<Employee | null>(null);
+  const [selectedEmployee, setSelectedEmployee] = useState<Employee | null>(null);
+  const [leaveTypes, setLeaveTypes] = useState<Array<LeaveType & { isDefault?: boolean }>>([]);
 
   useEffect(() => {
     if (!canManageAll && user) {
       const employee = employees.find(emp => emp.userId === user.id);
       if (employee) {
         setCurrentEmployee(employee);
+        setSelectedEmployee(employee);
       }
     }
   }, [employees, user, canManageAll]);
@@ -80,6 +84,39 @@ export function LeaveRequestForm({ leaveRequest, employees, onSuccess, canManage
       setValue('employeeId', currentEmployee.id);
     }
   }, [currentEmployee, leaveRequest, setValue]);
+
+  // Fetch company leave types
+  useEffect(() => {
+    const fetchLeaveTypes = async () => {
+      try {
+        const response = await leaveTypeApi.getLeaveTypes();
+        if (response.data?.all) {
+          setLeaveTypes(response.data.all);
+        }
+      } catch (error) {
+        console.error('Failed to fetch leave types:', error);
+        // Fallback to default types
+        setLeaveTypes([
+          { code: 'annual', name: 'Annual Leave', isDefault: true } as any,
+          { code: 'medical_cert', name: 'Medical Leave (Cert)', isDefault: true } as any,
+          { code: 'medical_non_cert', name: 'Medical Leave (Non Cert)', isDefault: true } as any,
+          { code: 'comp_off', name: 'Comp Off', isDefault: true } as any,
+        ]);
+      }
+    };
+    fetchLeaveTypes();
+  }, []);
+
+  // Update selected employee when employeeId changes
+  const employeeId = watch('employeeId');
+  useEffect(() => {
+    if (employeeId) {
+      const emp = employees.find(e => e.id === employeeId);
+      setSelectedEmployee(emp || null);
+    } else {
+      setSelectedEmployee(null);
+    }
+  }, [employeeId, employees, setValue]);
 
   const onSubmit = async (data: LeaveRequestFormData) => {
     setIsLoading(true);
@@ -152,22 +189,38 @@ export function LeaveRequestForm({ leaveRequest, employees, onSuccess, canManage
           <Label htmlFor="type">Leave Type *</Label>
           <Select
             value={watch('type')}
-            onValueChange={(value) => setValue('type', value as any)}
+            onValueChange={(value) => setValue('type', value)}
           >
             <SelectTrigger>
               <SelectValue placeholder="Select leave type" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="annual">Annual</SelectItem>
-              <SelectItem value="sick">Sick</SelectItem>
-              <SelectItem value="casual">Casual</SelectItem>
-              <SelectItem value="maternity">Maternity</SelectItem>
-              <SelectItem value="paternity">Paternity</SelectItem>
-              <SelectItem value="unpaid">Unpaid</SelectItem>
+              {leaveTypes.length > 0 ? (
+                leaveTypes.map((type) => (
+                  <SelectItem key={type.code} value={type.code}>
+                    {type.name}
+                  </SelectItem>
+                ))
+              ) : (
+                <>
+                  <SelectItem value="annual">Annual Leave</SelectItem>
+                  <SelectItem value="medical_cert">Medical Leave (Cert)</SelectItem>
+                  <SelectItem value="medical_non_cert">Medical Leave (Non Cert)</SelectItem>
+                  <SelectItem value="comp_off">Comp Off</SelectItem>
+                </>
+              )}
             </SelectContent>
           </Select>
           {errors.type && (
             <p className="text-sm text-destructive">{errors.type.message}</p>
+          )}
+          {/* Show leave balance for annual leave */}
+          {watch('type') === 'annual' && selectedEmployee && (
+            <p className="text-xs text-muted-foreground">
+              Available Balance: {selectedEmployee.annualLeaveBalance != null 
+                ? Number(selectedEmployee.annualLeaveBalance).toFixed(1) 
+                : '0.0'} days
+            </p>
           )}
         </div>
         <div className="space-y-2">

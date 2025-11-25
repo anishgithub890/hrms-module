@@ -261,12 +261,15 @@ export default function LeaveRequestsPage() {
 
   const getTypeLabel = (type: string) => {
     const labels: Record<string, string> = {
-      annual: 'Annual',
-      sick: 'Sick',
-      casual: 'Casual',
-      maternity: 'Maternity',
-      paternity: 'Paternity',
-      unpaid: 'Unpaid',
+      annual: 'Annual Leave',
+      medical_cert: 'Medical Leave (Cert)',
+      medical_non_cert: 'Medical Leave (Non Cert)',
+      comp_off: 'Comp Off',
+      sick: 'Sick Leave',
+      casual: 'Casual Leave',
+      maternity: 'Maternity Leave',
+      paternity: 'Paternity Leave',
+      unpaid: 'Unpaid Leave',
     };
     return labels[type] || type;
   };
@@ -377,13 +380,16 @@ export default function LeaveRequestsPage() {
                 <SelectValue placeholder="All types" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All types</SelectItem>
-                <SelectItem value="annual">Annual</SelectItem>
-                <SelectItem value="sick">Sick</SelectItem>
-                <SelectItem value="casual">Casual</SelectItem>
-                <SelectItem value="maternity">Maternity</SelectItem>
-                <SelectItem value="paternity">Paternity</SelectItem>
-                <SelectItem value="unpaid">Unpaid</SelectItem>
+                <SelectItem value="all">All Types</SelectItem>
+                <SelectItem value="annual">Annual Leave</SelectItem>
+                <SelectItem value="medical_cert">Medical Leave (Cert)</SelectItem>
+                <SelectItem value="medical_non_cert">Medical Leave (Non Cert)</SelectItem>
+                <SelectItem value="comp_off">Comp Off</SelectItem>
+                <SelectItem value="sick">Sick Leave</SelectItem>
+                <SelectItem value="casual">Casual Leave</SelectItem>
+                <SelectItem value="maternity">Maternity Leave</SelectItem>
+                <SelectItem value="paternity">Paternity Leave</SelectItem>
+                <SelectItem value="unpaid">Unpaid Leave</SelectItem>
               </SelectContent>
             </Select>
           </div>

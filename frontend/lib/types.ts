@@ -232,6 +232,8 @@ export interface Employee {
   leavingDate?: string;
   status: 'active' | 'inactive' | 'terminated';
   salary?: number;
+  annualLeaveBalance?: number;
+  lastAccrualDate?: string;
   companyId: string;
   departmentId?: string;
   designationId?: string;
@@ -306,7 +308,37 @@ export interface LeaveRequest {
     employeeId: string;
     firstName: string;
     lastName: string;
+    annualLeaveBalance?: number;
   };
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface LeaveConfiguration {
+  id: string;
+  companyId: string;
+  annualLeaveAccrualRate: number;
+  annualLeaveMaxBalance?: number;
+  medicalCertLimit: number;
+  medicalNonCertLimit: number;
+  compOffEnabled: boolean;
+  compOffValidityDays?: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface LeaveType {
+  id: string;
+  companyId: string;
+  name: string;
+  code: string;
+  description?: string;
+  limit?: number;
+  limitPeriod: 'year' | 'month' | 'lifetime';
+  requiresApproval: boolean;
+  isActive: boolean;
+  order: number;
+  isDefault?: boolean;
   createdAt: string;
   updatedAt: string;
 }
