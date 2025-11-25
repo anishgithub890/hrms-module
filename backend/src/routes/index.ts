@@ -14,6 +14,7 @@ import masterDataRoutes from './master-data.routes';
 import editLogRoutes from './edit-log.routes';
 import companyRoutes from './company.routes';
 import roleRoutes from './role.routes';
+import permissionRoutes from './permission.routes';
 
 const router = Router();
 
@@ -33,6 +34,7 @@ router.use('/master-data', masterDataRoutes);
 router.use('/edit-logs', editLogRoutes);
 router.use('/company', companyRoutes);
 router.use('/roles', roleRoutes);
+router.use('/permissions', permissionRoutes);
 
 export default router;
 

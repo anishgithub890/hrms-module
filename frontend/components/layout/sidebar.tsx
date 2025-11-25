@@ -72,6 +72,11 @@ const menuItems = [
       { title: 'Leave Configuration', href: '/hrms/leave-config', roles: ['super_admin', 'company_admin'] },
       { title: 'Custom Leave Types', href: '/hrms/leave-types', roles: ['super_admin', 'company_admin'] },
       { title: 'Payroll', href: '/hrms/payroll', roles: undefined },
+      { title: 'User Management', href: '/user-management', roles: ['super_admin', 'company_admin'], children: [
+        { title: 'Users', href: '/users', roles: undefined },
+        { title: 'Roles', href: '/users?tab=roles', roles: undefined },
+        { title: 'Permissions', href: '/users/permissions', roles: undefined },
+      ]},
     ],
   },
   {
@@ -79,12 +84,6 @@ const menuItems = [
     icon: Kanban,
     href: '/kanban',
     roles: ['super_admin', 'company_admin', 'manager'],
-  },
-  {
-    title: 'Users',
-    icon: UserCircle,
-    href: '/users',
-    roles: ['super_admin', 'company_admin'],
   },
   {
     title: 'Companies',
@@ -146,7 +145,13 @@ export function Sidebar() {
   const isItemExpanded = (item: typeof menuItems[0]) => {
     if (expandedItems.has(item.href)) return true;
     if (item.children) {
-      return item.children.some((child) => pathname === child.href);
+      return item.children.some((child) => {
+        const childMatches = pathname === child.href || pathname?.startsWith(child.href + '/');
+        if (child.children) {
+          return childMatches || child.children.some((gc) => pathname === gc.href || pathname?.startsWith(gc.href + '/'));
+        }
+        return childMatches;
+      });
     }
     return false;
   };
@@ -228,7 +233,8 @@ export function Sidebar() {
               {hasChildren && !isCollapsed && isExpanded && (
                 <div className="ml-8 mt-1 space-y-1">
                   {item.children?.map((child) => {
-                    const childActive = pathname === child.href;
+                    const childActive = pathname === child.href || pathname?.startsWith(child.href + '/');
+                    const hasGrandChildren = child.children && child.children.length > 0;
                     // Filter children by roles if specified
                     if (child.roles) {
                       if (!user) return null;
@@ -237,18 +243,52 @@ export function Sidebar() {
                       }
                     }
                     return (
-                      <Link
-                        key={child.href}
-                        href={child.href}
-                        className={cn(
-                          'block rounded-lg px-3 py-2 text-sm transition-colors',
-                          childActive
-                            ? 'bg-primary/10 text-primary font-medium'
-                            : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'
+                      <div key={child.href}>
+                        {hasGrandChildren ? (
+                          <div>
+                            <div className="text-xs font-semibold text-muted-foreground uppercase px-3 py-2">
+                              {child.title}
+                            </div>
+                            <div className="ml-4 space-y-1">
+                              {child.children?.map((grandChild: any) => {
+                                const grandChildActive = pathname === grandChild.href || pathname?.startsWith(grandChild.href + '/');
+                                if (grandChild.roles) {
+                                  if (!user) return null;
+                                  if (!isSuperAdmin() && Array.isArray(grandChild.roles) && !grandChild.roles.includes(user.role.slug)) {
+                                    return null;
+                                  }
+                                }
+                                return (
+                                  <Link
+                                    key={grandChild.href}
+                                    href={grandChild.href}
+                                    className={cn(
+                                      'block rounded-lg px-3 py-2 text-sm transition-colors',
+                                      grandChildActive
+                                        ? 'bg-primary/10 text-primary font-medium'
+                                        : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'
+                                    )}
+                                  >
+                                    {grandChild.title}
+                                  </Link>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        ) : (
+                          <Link
+                            href={child.href}
+                            className={cn(
+                              'block rounded-lg px-3 py-2 text-sm transition-colors',
+                              childActive
+                                ? 'bg-primary/10 text-primary font-medium'
+                                : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'
+                            )}
+                          >
+                            {child.title}
+                          </Link>
                         )}
-                      >
-                        {child.title}
-                      </Link>
+                      </div>
                     );
                   })}
                 </div>
