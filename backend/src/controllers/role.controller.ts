@@ -43,7 +43,11 @@ export class RoleController {
         return sendError(res, 'Only company admins can create roles', 403);
       }
 
-      const role = await roleService.createRole(req.body, req.user.companyId);
+      // Remove companyId from body if present - use authenticated user's companyId instead
+      const { companyId, ...roleData } = req.body;
+      
+      // Role will be automatically associated with the authenticated user's company
+      const role = await roleService.createRole(roleData, req.user.companyId);
       sendSuccess(res, role, 'Role created successfully', 201);
     } catch (error) {
       next(error);
@@ -61,7 +65,10 @@ export class RoleController {
         return sendError(res, 'Only company admins can update roles', 403);
       }
 
-      const role = await roleService.updateRole(req.params.id, req.body, req.user.companyId);
+      // Remove companyId from body if present - role belongs to authenticated user's company
+      const { companyId, ...roleData } = req.body;
+      
+      const role = await roleService.updateRole(req.params.id, roleData, req.user.companyId);
       sendSuccess(res, role, 'Role updated successfully');
     } catch (error) {
       next(error);

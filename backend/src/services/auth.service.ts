@@ -482,7 +482,7 @@ export class AuthService {
     // Hash password
     const hashedPassword = await bcrypt.hash(data.password, 10);
 
-    // Create user
+    // Create user - automatically associated with the provided companyId
     const user = await prisma.user.create({
       data: {
         email: data.email,
@@ -490,7 +490,7 @@ export class AuthService {
         firstName: data.firstName,
         lastName: data.lastName,
         phone: data.phone,
-        companyId,
+        companyId, // Automatically set from authenticated user's company
         roleId: data.roleId,
         isSuperAdmin,
         isCompanyAdmin,

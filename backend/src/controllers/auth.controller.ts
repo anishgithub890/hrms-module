@@ -158,7 +158,11 @@ export class AuthController {
         return sendError(res, 'Only company admins can create users', 403);
       }
 
-      const user = await authService.createUser(req.body, req.user.companyId);
+      // Remove companyId from body if present - use authenticated user's companyId instead
+      const { companyId, ...userData } = req.body;
+      
+      // User will be automatically associated with the authenticated user's company
+      const user = await authService.createUser(userData, req.user.companyId);
       sendSuccess(res, user, 'User created successfully', 201);
     } catch (error) {
       next(error);

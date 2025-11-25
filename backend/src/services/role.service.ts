@@ -83,13 +83,13 @@ export class RoleService {
       }
     }
 
-    // Create role
+    // Create role - automatically associated with the provided companyId
     const role = await prisma.role.create({
       data: {
         name: data.name,
         slug: uniqueSlug,
         description: data.description,
-        companyId,
+        companyId, // Automatically set from authenticated user's company
         isSystem: false,
       },
       include: {
