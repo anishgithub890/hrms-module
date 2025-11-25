@@ -199,6 +199,7 @@ export default function KanbanBoardPage() {
   const [selectedColumn, setSelectedColumn] = useState<KanbanColumn | null>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [cardToDelete, setCardToDelete] = useState<KanbanCard | null>(null);
+  const [dueDate, setDueDate] = useState<Date | undefined>(undefined);
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -308,12 +309,14 @@ export default function KanbanBoardPage() {
   const handleAddCard = (column: KanbanColumn) => {
     setSelectedColumn(column);
     setSelectedCard(null);
+    setDueDate(undefined);
     setIsCardDialogOpen(true);
   };
 
   const handleEditCard = (card: KanbanCard) => {
     setSelectedCard(card);
     setSelectedColumn(board?.columns?.find(col => col.id === card.columnId) || null);
+    setDueDate(card.dueDate ? new Date(card.dueDate) : undefined);
     setIsCardDialogOpen(true);
   };
 
@@ -344,7 +347,7 @@ export default function KanbanBoardPage() {
     const data = {
       title: formData.get('title') as string,
       description: formData.get('description') as string,
-      dueDate: formData.get('dueDate') ? new Date(formData.get('dueDate') as string).toISOString() : undefined,
+      dueDate: dueDate ? dueDate.toISOString() : undefined,
       boardId: boardId,
       columnId: selectedColumn.id,
     };
@@ -360,6 +363,7 @@ export default function KanbanBoardPage() {
       setIsCardDialogOpen(false);
       setSelectedCard(null);
       setSelectedColumn(null);
+      setDueDate(undefined);
       fetchBoard();
     } catch (error: any) {
       toast.error(error.response?.data?.message || 'Failed to save card');
@@ -577,15 +581,11 @@ export default function KanbanBoardPage() {
                 <div className="space-y-2">
                   <Label htmlFor="dueDate" className="text-sm font-semibold">Due Date</Label>
                   <DatePicker
-                    value={selectedCard?.dueDate ? new Date(selectedCard.dueDate) : undefined}
+                    value={dueDate}
                     onChange={(date) => {
-                      const input = document.getElementById('dueDate') as HTMLInputElement;
-                      if (input) {
-                        input.value = date ? date.toISOString() : '';
-                      }
+                      setDueDate(date || undefined);
                     }}
                   />
-                  <input type="hidden" id="dueDate" name="dueDate" defaultValue={selectedCard?.dueDate} />
                 </div>
                 {selectedColumn && (
                   <div className="space-y-2">
@@ -604,6 +604,7 @@ export default function KanbanBoardPage() {
                     setIsCardDialogOpen(false);
                     setSelectedCard(null);
                     setSelectedColumn(null);
+                    setDueDate(undefined);
                   }}
                 >
                   Cancel
