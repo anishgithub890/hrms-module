@@ -385,8 +385,27 @@ export default function LeadsPage() {
                   onValueChange={setSelectedUserId}
                   disabled={loadingUsers}
                 >
-                  <SelectTrigger id="assign-user">
-                    <SelectValue placeholder="Select a team member" />
+                  <SelectTrigger id="assign-user" className="w-full !w-full">
+                    <SelectValue placeholder="Select a team member">
+                      {selectedUserId && selectedUserId !== 'unassigned' ? (
+                        (() => {
+                          const selectedUser = users.find(u => u.id === selectedUserId);
+                          if (!selectedUser) return null;
+                          return (
+                            <div className="flex items-center gap-2 min-w-0 flex-1">
+                              <Avatar className="h-5 w-5 shrink-0">
+                                <AvatarFallback className="text-xs">
+                                  {selectedUser.firstName[0]}{selectedUser.lastName[0]}
+                                </AvatarFallback>
+                              </Avatar>
+                              <span className="truncate font-medium text-sm min-w-0">
+                                {selectedUser.firstName} {selectedUser.lastName}
+                              </span>
+                            </div>
+                          );
+                        })()
+                      ) : null}
+                    </SelectValue>
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="unassigned">Unassigned</SelectItem>
@@ -403,20 +422,28 @@ export default function LeadsPage() {
                         <SelectItem 
                           key={user.id} 
                           value={user.id}
+                          className="max-w-full"
+                          textValue={`${user.firstName} ${user.lastName}`}
                         >
-                          <div className="flex items-center gap-2">
-                            <Avatar className="h-6 w-6">
+                          <div className="flex items-center gap-2 min-w-0 w-full">
+                            <Avatar className="h-6 w-6 shrink-0">
                               <AvatarFallback className="text-xs">
                                 {user.firstName[0]}{user.lastName[0]}
                               </AvatarFallback>
                             </Avatar>
-                            <div className="flex flex-col">
-                              <span>{user.firstName} {user.lastName}</span>
+                            <div className="flex flex-col min-w-0 flex-1 overflow-hidden">
+                              <span className="truncate font-medium text-sm">
+                                {user.firstName} {user.lastName}
+                              </span>
                               {user.email && (
-                                <span className="text-xs text-muted-foreground">{user.email}</span>
+                                <span className="text-xs text-muted-foreground truncate">
+                                  {user.email}
+                                </span>
                               )}
                               {user.role && (
-                                <span className="text-xs text-muted-foreground">{user.role.name}</span>
+                                <span className="text-xs text-muted-foreground truncate">
+                                  {user.role.name}
+                                </span>
                               )}
                             </div>
                           </div>
