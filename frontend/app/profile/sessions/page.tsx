@@ -21,9 +21,12 @@ export default function SessionsPage() {
 
   useEffect(() => {
     fetchSessions();
-    // Get current session ID from token or localStorage
+    // Get current session ID from token in cookies
     if (typeof window !== 'undefined') {
-      const token = localStorage.getItem('token');
+      const token = document.cookie
+        .split('; ')
+        .find(row => row.startsWith('auth_token='))
+        ?.split('=')[1] || '';
       if (token) {
         try {
           const payload = JSON.parse(atob(token.split('.')[1]));
@@ -33,7 +36,7 @@ export default function SessionsPage() {
         }
       }
     }
-  }, []);
+  }, [user]);
 
   const fetchSessions = async () => {
     setIsLoading(true);
@@ -143,7 +146,7 @@ export default function SessionsPage() {
             <AlertDialogHeader>
               <AlertDialogTitle>Revoke All Other Sessions</AlertDialogTitle>
               <AlertDialogDescription>
-                This will log you out from all devices except this one. Are you sure?
+                This will immediately log you out from all other devices. Users on those devices will lose access and need to log in again. You will remain logged in on this device only.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
@@ -166,13 +169,13 @@ export default function SessionsPage() {
             <AlertDialogHeader>
               <AlertDialogTitle>Revoke All Sessions</AlertDialogTitle>
               <AlertDialogDescription>
-                This will log you out from all devices including this one. Are you sure?
+                This will immediately log you out from all devices including this one. You will lose access and need to log in again to access the system.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
               <AlertDialogCancel>Cancel</AlertDialogCancel>
               <AlertDialogAction onClick={handleRevokeAll}>
-                Revoke All
+                Revoke All Sessions
               </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>
@@ -192,7 +195,7 @@ export default function SessionsPage() {
             const expired = isExpired(session.expiresAt);
 
             return (
-              <Card key={session.id} className={isCurrent ? 'border-primary' : ''}>
+              <Card key={session.id} className={isCurrent ? 'border-primary border-2' : ''}>
                 <CardHeader>
                   <div className="flex items-start justify-between">
                     <div className="flex items-start gap-4 flex-1">
@@ -200,12 +203,22 @@ export default function SessionsPage() {
                         {getDeviceIcon(session.deviceType)}
                       </div>
                       <div className="flex-1 space-y-1">
+                        {isCurrent && user && (
+                          <div className="mb-2 p-2 bg-primary/10 rounded-md">
+                            <p className="text-sm font-medium text-primary">
+                              You are currently logged in on this device
+                            </p>
+                            <p className="text-xs text-muted-foreground mt-1">
+                              {user.firstName} {user.lastName} ({user.email})
+                            </p>
+                          </div>
+                        )}
                         <div className="flex items-center gap-2">
                           <CardTitle className="text-lg">
                             {session.deviceType || 'Unknown Device'} - {session.browser || 'Unknown Browser'}
                           </CardTitle>
                           {isCurrent && (
-                            <Badge variant="default">Current Session</Badge>
+                            <Badge variant="default" className="bg-primary">Current Session</Badge>
                           )}
                           {expired && (
                             <Badge variant="secondary">Expired</Badge>
@@ -249,13 +262,13 @@ export default function SessionsPage() {
                           <AlertDialogHeader>
                             <AlertDialogTitle>Revoke Session</AlertDialogTitle>
                             <AlertDialogDescription>
-                              Are you sure you want to revoke this session? The user will be logged out from this device.
+                              Are you sure you want to revoke this session? The user will be immediately logged out from this device and will lose access. They will need to log in again to access the system.
                             </AlertDialogDescription>
                           </AlertDialogHeader>
                           <AlertDialogFooter>
                             <AlertDialogCancel>Cancel</AlertDialogCancel>
                             <AlertDialogAction onClick={() => handleRevokeSession(session.id)}>
-                              Revoke
+                              Revoke Session
                             </AlertDialogAction>
                           </AlertDialogFooter>
                         </AlertDialogContent>

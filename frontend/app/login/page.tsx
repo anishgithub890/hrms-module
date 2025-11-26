@@ -15,7 +15,8 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { PasswordInput } from '@/components/ui/password-input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Building2 } from 'lucide-react';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Building2, Shield } from 'lucide-react';
 import Link from 'next/link';
 import toast from 'react-hot-toast';
 
@@ -94,8 +95,8 @@ function LoginForm() {
 
   const handleTwoFactorSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!twoFactorCode || twoFactorCode.length !== 6) {
-      setError('Please enter a valid 6-digit code');
+    if (!twoFactorCode || (twoFactorCode.length !== 6 && twoFactorCode.length !== 8)) {
+      setError('Please enter a valid 6-digit code or 8-character backup code');
       return;
     }
 
@@ -217,6 +218,89 @@ function LoginForm() {
               </Link>
             </div>
           </form>
+
+          {/* 2FA Verification Dialog */}
+          <Dialog 
+            open={requiresTwoFactor} 
+            onOpenChange={(open) => {
+              if (!open && !isLoading) {
+                // Allow closing only if not loading
+                setRequiresTwoFactor(false);
+                setTwoFactorCode('');
+                setTwoFactorUserId(null);
+                setError(null);
+              }
+            }}
+          >
+            <DialogContent className="sm:max-w-md">
+              <DialogHeader>
+                <div className="flex items-center gap-2 mb-2">
+                  <Shield className="h-5 w-5 text-primary" />
+                  <DialogTitle>Two-Factor Authentication</DialogTitle>
+                </div>
+                <DialogDescription>
+                  Please enter the 6-digit code from your authenticator app to complete login.
+                </DialogDescription>
+              </DialogHeader>
+              <form onSubmit={handleTwoFactorSubmit} className="space-y-4 mt-4">
+                {error && (
+                  <Alert variant="destructive">
+                    <AlertDescription>{error}</AlertDescription>
+                  </Alert>
+                )}
+                <div className="space-y-2">
+                  <Label htmlFor="twoFactorCode">Verification Code</Label>
+                  <Input
+                    id="twoFactorCode"
+                    type="text"
+                    inputMode="text"
+                    maxLength={8}
+                    value={twoFactorCode}
+                    onChange={(e) => {
+                      // Allow alphanumeric (for backup codes) or just digits (for TOTP)
+                      const value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+                      setTwoFactorCode(value);
+                      setError(null);
+                    }}
+                    placeholder="000000 or BACKUP"
+                    className="text-center text-2xl tracking-widest font-mono"
+                    autoFocus
+                    disabled={isLoading}
+                  />
+                  <p className="text-xs text-muted-foreground text-center">
+                    Enter the 6-digit code from your authenticator app or an 8-character backup code
+                  </p>
+                </div>
+                <div className="flex gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="flex-1"
+                    onClick={() => {
+                      setRequiresTwoFactor(false);
+                      setTwoFactorCode('');
+                      setTwoFactorUserId(null);
+                      setError(null);
+                    }}
+                    disabled={isLoading}
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    type="submit"
+                    className="flex-1"
+                    disabled={isLoading || (twoFactorCode.length !== 6 && twoFactorCode.length !== 8)}
+                  >
+                    {isLoading ? 'Verifying...' : 'Verify & Login'}
+                  </Button>
+                </div>
+                <div className="text-center text-xs text-muted-foreground">
+                  <p>Lost access to your authenticator?</p>
+                  <p className="mt-1">Use a backup code if you have one saved.</p>
+                </div>
+              </form>
+            </DialogContent>
+          </Dialog>
         </CardContent>
       </Card>
     </div>

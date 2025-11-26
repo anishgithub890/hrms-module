@@ -25,17 +25,35 @@ export const authenticate = async (
 
     // Check if session is valid (if sessionId is in token)
     if (decoded.sessionId) {
+      // First, find the session by ID only (don't check token yet, as it may have been revoked)
       const session = await prisma.session.findFirst({
         where: {
           id: decoded.sessionId,
-          token,
-          isActive: true,
-          expiresAt: { gt: new Date() },
         },
       });
 
       if (!session) {
-        throw new AppError('Session expired or revoked', 401);
+        throw new AppError('Session not found', 401);
+      }
+
+      // Check if session is active
+      if (!session.isActive) {
+        throw new AppError('Session has been revoked', 401);
+      }
+
+      // Check if session has expired
+      if (session.expiresAt <= new Date()) {
+        throw new AppError('Session has expired', 401);
+      }
+
+      // Check if token has been revoked (starts with REVOKED_)
+      if (session.token.startsWith('REVOKED_')) {
+        throw new AppError('Session has been revoked', 401);
+      }
+
+      // Verify token matches (critical security check)
+      if (session.token !== token) {
+        throw new AppError('Invalid session token', 401);
       }
 
       // Update last activity

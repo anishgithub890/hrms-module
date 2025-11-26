@@ -2,6 +2,7 @@ import { AppError } from '../utils/errorHandler';
 import prisma from '../config/database';
 import { Request } from 'express';
 import { UAParser } from 'ua-parser-js';
+import crypto from 'crypto';
 
 export interface DeviceInfo {
   deviceType?: string;
@@ -104,10 +105,18 @@ export class SessionService {
       throw new AppError('Session not found', 404);
     }
 
+    // Revoke session by setting isActive to false and expiring it immediately
+    // Generate invalid tokens to prevent reuse (token field is unique, so we can't use empty string)
+    const invalidToken = `REVOKED_${crypto.randomBytes(32).toString('hex')}`;
+    const invalidRefreshToken = `REVOKED_${crypto.randomBytes(32).toString('hex')}`;
+    
     await prisma.session.update({
       where: { id: sessionId },
       data: {
         isActive: false,
+        expiresAt: new Date(), // Set to current time to immediately expire
+        token: invalidToken, // Invalidate token to prevent reuse
+        refreshToken: invalidRefreshToken, // Invalidate refresh token as well
       },
     });
 
@@ -130,16 +139,32 @@ export class SessionService {
       throw new AppError('User not found', 404);
     }
 
-    await prisma.session.updateMany({
+    // Revoke all other sessions by setting isActive to false and expiring them immediately
+    // Note: updateMany doesn't support generating unique tokens per row, so we'll update individually
+    // First, get all sessions to revoke
+    const sessionsToRevoke = await prisma.session.findMany({
       where: {
         userId,
         id: { not: currentSessionId },
         isActive: true,
       },
-      data: {
-        isActive: false,
-      },
     });
+
+    // Revoke each session individually with unique invalid tokens
+    for (const session of sessionsToRevoke) {
+      const invalidToken = `REVOKED_${crypto.randomBytes(32).toString('hex')}`;
+      const invalidRefreshToken = `REVOKED_${crypto.randomBytes(32).toString('hex')}`;
+      
+      await prisma.session.update({
+        where: { id: session.id },
+        data: {
+          isActive: false,
+          expiresAt: new Date(),
+          token: invalidToken,
+          refreshToken: invalidRefreshToken,
+        },
+      });
+    }
 
     return { success: true, revokedCount: await this.countActiveSessions(userId) - 1 };
   }
@@ -160,15 +185,33 @@ export class SessionService {
       throw new AppError('User not found', 404);
     }
 
-    const result = await prisma.session.updateMany({
+    // Revoke all sessions by setting isActive to false and expiring them immediately
+    // Note: updateMany doesn't support generating unique tokens per row, so we'll update individually
+    // First, get all sessions to revoke
+    const sessionsToRevoke = await prisma.session.findMany({
       where: {
         userId,
         isActive: true,
       },
-      data: {
-        isActive: false,
-      },
     });
+
+    // Revoke each session individually with unique invalid tokens
+    for (const session of sessionsToRevoke) {
+      const invalidToken = `REVOKED_${crypto.randomBytes(32).toString('hex')}`;
+      const invalidRefreshToken = `REVOKED_${crypto.randomBytes(32).toString('hex')}`;
+      
+      await prisma.session.update({
+        where: { id: session.id },
+        data: {
+          isActive: false,
+          expiresAt: new Date(),
+          token: invalidToken,
+          refreshToken: invalidRefreshToken,
+        },
+      });
+    }
+
+    const result = { count: sessionsToRevoke.length };
 
     return { success: true, revokedCount: result.count };
   }
