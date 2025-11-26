@@ -1,13 +1,15 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import Link from 'next/link';
 import { useAuth } from '@/hooks/use-auth';
 import { sessionApi, Session } from '@/lib/api/session';
+import { MainLayout } from '@/components/layout/main-layout';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
-import { Monitor, Smartphone, Tablet, Globe, MapPin, Calendar, Trash2, LogOut, AlertCircle } from 'lucide-react';
+import { Monitor, Smartphone, Tablet, Globe, MapPin, Calendar, Trash2, LogOut, AlertCircle, ArrowLeft } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { format } from 'date-fns';
 
@@ -111,16 +113,23 @@ export default function SessionsPage() {
   }
 
   return (
-    <div className="container mx-auto py-8 max-w-4xl">
-      <div className="mb-6">
-        <h1 className="text-3xl font-bold flex items-center gap-2">
-          <Globe className="h-8 w-8" />
-          Active Sessions
-        </h1>
-        <p className="text-muted-foreground mt-2">
-          Manage your active sessions across different devices
-        </p>
-      </div>
+    <MainLayout>
+      <div className="container mx-auto py-8 max-w-4xl">
+        <div className="mb-6">
+          <Link href="/profile">
+            <Button variant="ghost" size="sm" className="mb-4">
+              <ArrowLeft className="h-4 w-4 mr-2" />
+              Back to Profile
+            </Button>
+          </Link>
+          <h1 className="text-3xl font-bold flex items-center gap-2">
+            <Globe className="h-8 w-8" />
+            Active Sessions
+          </h1>
+          <p className="text-muted-foreground mt-2">
+            Manage your active sessions across different devices
+          </p>
+        </div>
 
       <div className="mb-4 flex gap-2">
         <AlertDialog>
@@ -277,7 +286,8 @@ export default function SessionsPage() {
           })
         )}
       </div>
-    </div>
+      </div>
+    </MainLayout>
   );
 }
 
