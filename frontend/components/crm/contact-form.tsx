@@ -21,28 +21,28 @@ const contactSchema = z.object({
   firstName: z.string().min(2, 'First name is required'),
   lastName: z.string().min(2, 'Last name is required'),
   email: z.string().email('Invalid email address'),
-  phone: z.string().optional(),
-  mobile: z.string().optional(),
-  companyName: z.string().optional(),
-  jobTitle: z.string().optional(),
-  address: z.string().optional(),
-  city: z.string().optional(),
-  state: z.string().optional(),
-  country: z.string().optional(),
-  zipCode: z.string().optional(),
+  phone: z.string().optional().or(z.literal('')),
+  mobile: z.string().optional().or(z.literal('')),
+  companyName: z.string().optional().or(z.literal('')),
+  jobTitle: z.string().optional().or(z.literal('')),
+  address: z.string().optional().or(z.literal('')),
+  city: z.string().optional().or(z.literal('')),
+  state: z.string().optional().or(z.literal('')),
+  country: z.string().optional().or(z.literal('')),
+  zipCode: z.string().optional().or(z.literal('')),
   website: z.string().url('Invalid URL').optional().or(z.literal('')),
-  notes: z.string().optional(),
-  accountId: z.string().optional(),
+  notes: z.string().optional().or(z.literal('')),
+  accountId: z.string().optional().or(z.literal('')),
   // Enterprise CRM fields
   linkedinUrl: z.string().url('Invalid URL').optional().or(z.literal('')),
   twitterUrl: z.string().url('Invalid URL').optional().or(z.literal('')),
   facebookUrl: z.string().url('Invalid URL').optional().or(z.literal('')),
-  birthday: z.string().optional(),
-  assistantName: z.string().optional(),
-  assistantPhone: z.string().optional(),
-  department: z.string().optional(),
-  lastContactedAt: z.string().optional(),
-  nextFollowUpDate: z.string().optional(),
+  birthday: z.string().optional().or(z.literal('')),
+  assistantName: z.string().optional().or(z.literal('')),
+  assistantPhone: z.string().optional().or(z.literal('')),
+  department: z.string().optional().or(z.literal('')),
+  lastContactedAt: z.string().optional().or(z.literal('')),
+  nextFollowUpDate: z.string().optional().or(z.literal('')),
 });
 
 type ContactFormData = z.infer<typeof contactSchema>;
@@ -106,11 +106,19 @@ export function ContactForm({ contact, onSuccess }: ContactFormProps) {
   const onSubmit = async (data: ContactFormData) => {
     setIsLoading(true);
     try {
+      // Clean up empty strings to undefined for optional fields
+      const cleanData = Object.fromEntries(
+        Object.entries(data).map(([key, value]) => [
+          key,
+          value === '' || value === null ? undefined : value,
+        ])
+      ) as ContactFormData;
+
       if (contact) {
-        await crmApi.updateContact(contact.id, data);
+        await crmApi.updateContact(contact.id, cleanData);
         toast.success('Contact updated successfully');
       } else {
-        await crmApi.createContact(data);
+        await crmApi.createContact(cleanData);
         toast.success('Contact created successfully');
       }
       onSuccess();

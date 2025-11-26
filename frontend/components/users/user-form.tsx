@@ -21,10 +21,10 @@ import toast from 'react-hot-toast';
 
 const userSchema = z.object({
   email: z.string().email('Invalid email address'),
-  password: z.string().min(6, 'Password must be at least 6 characters').optional(),
+  password: z.string().min(6, 'Password must be at least 6 characters').optional().or(z.literal('')),
   firstName: z.string().min(2, 'First name is required'),
   lastName: z.string().min(2, 'Last name is required'),
-  phone: z.string().optional(),
+  phone: z.string().optional().or(z.literal('')),
   roleId: z.string().min(1, 'Role is required'),
 });
 
@@ -85,22 +85,29 @@ export function UserForm({ user, onSuccess }: UserFormProps) {
   const onSubmit = async (data: UserFormData) => {
     setLoading(true);
     try {
+      // Clean up empty strings to undefined for optional fields
+      const cleanData = {
+        ...data,
+        phone: data.phone === '' ? undefined : data.phone,
+        password: data.password === '' ? undefined : data.password,
+      };
+
       if (user) {
         // TODO: Implement update user API
         toast.error('Update user functionality not yet implemented');
       } else {
-        if (!data.password) {
+        if (!cleanData.password) {
           toast.error('Password is required for new users');
           setLoading(false);
           return;
         }
         await authApi.createUser({
-          email: data.email,
-          password: data.password,
-          firstName: data.firstName,
-          lastName: data.lastName,
-          phone: data.phone,
-          roleId: data.roleId,
+          email: cleanData.email,
+          password: cleanData.password,
+          firstName: cleanData.firstName,
+          lastName: cleanData.lastName,
+          phone: cleanData.phone,
+          roleId: cleanData.roleId,
         });
         toast.success('User created successfully');
         onSuccess();

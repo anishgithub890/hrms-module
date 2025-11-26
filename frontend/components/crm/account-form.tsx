@@ -19,37 +19,37 @@ import { useEffect } from 'react';
 const accountSchema = z.object({
   name: z.string().min(2, 'Account name is required'),
   email: z.string().email('Invalid email address').optional().or(z.literal('')),
-  phone: z.string().optional(),
+  phone: z.string().optional().or(z.literal('')),
   website: z.string().url('Invalid URL').optional().or(z.literal('')),
-  industry: z.string().optional(),
-  type: z.string().optional(),
+  industry: z.string().optional().or(z.literal('')),
+  type: z.string().optional().or(z.literal('')),
   annualRevenue: z.number().optional(),
   employees: z.number().optional(),
-  address: z.string().optional(),
-  city: z.string().optional(),
-  state: z.string().optional(),
-  country: z.string().optional(),
-  zipCode: z.string().optional(),
-  notes: z.string().optional(),
+  address: z.string().optional().or(z.literal('')),
+  city: z.string().optional().or(z.literal('')),
+  state: z.string().optional().or(z.literal('')),
+  country: z.string().optional().or(z.literal('')),
+  zipCode: z.string().optional().or(z.literal('')),
+  notes: z.string().optional().or(z.literal('')),
   // Enterprise CRM fields
-  parentAccountId: z.string().optional(),
-  ownership: z.string().optional(),
-  tickerSymbol: z.string().optional(),
-  description: z.string().optional(),
-  sicCode: z.string().optional(),
-  naicsCode: z.string().optional(),
-  billingAddress: z.string().optional(),
-  billingCity: z.string().optional(),
-  billingState: z.string().optional(),
-  billingCountry: z.string().optional(),
-  billingZipCode: z.string().optional(),
-  shippingAddress: z.string().optional(),
-  shippingCity: z.string().optional(),
-  shippingState: z.string().optional(),
-  shippingCountry: z.string().optional(),
-  shippingZipCode: z.string().optional(),
-  lastContactedAt: z.string().optional(),
-  nextFollowUpDate: z.string().optional(),
+  parentAccountId: z.string().optional().or(z.literal('')),
+  ownership: z.string().optional().or(z.literal('')),
+  tickerSymbol: z.string().optional().or(z.literal('')),
+  description: z.string().optional().or(z.literal('')),
+  sicCode: z.string().optional().or(z.literal('')),
+  naicsCode: z.string().optional().or(z.literal('')),
+  billingAddress: z.string().optional().or(z.literal('')),
+  billingCity: z.string().optional().or(z.literal('')),
+  billingState: z.string().optional().or(z.literal('')),
+  billingCountry: z.string().optional().or(z.literal('')),
+  billingZipCode: z.string().optional().or(z.literal('')),
+  shippingAddress: z.string().optional().or(z.literal('')),
+  shippingCity: z.string().optional().or(z.literal('')),
+  shippingState: z.string().optional().or(z.literal('')),
+  shippingCountry: z.string().optional().or(z.literal('')),
+  shippingZipCode: z.string().optional().or(z.literal('')),
+  lastContactedAt: z.string().optional().or(z.literal('')),
+  nextFollowUpDate: z.string().optional().or(z.literal('')),
 });
 
 type AccountFormData = z.infer<typeof accountSchema>;
@@ -121,10 +121,18 @@ export function AccountForm({ account, onSuccess }: AccountFormProps) {
   const onSubmit = async (data: AccountFormData) => {
     setIsLoading(true);
     try {
+      // Clean up empty strings to undefined for optional fields
+      const cleanData = Object.fromEntries(
+        Object.entries(data).map(([key, value]) => [
+          key,
+          value === '' || value === null ? undefined : value,
+        ])
+      ) as AccountFormData;
+
       const payload = {
-        ...data,
-        employeeCount: data.employees,
-        description: data.notes,
+        ...cleanData,
+        employeeCount: cleanData.employees,
+        description: cleanData.notes,
       };
       if (account) {
         await crmApi.updateAccount(account.id, payload);

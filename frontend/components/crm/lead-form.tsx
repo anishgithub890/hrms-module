@@ -16,31 +16,79 @@ import toast from 'react-hot-toast';
 import { useState } from 'react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
+// Helper to validate URL only if not empty
+const optionalUrl = z
+  .string()
+  .optional()
+  .or(z.literal(''))
+  .refine(
+    (val) => {
+      // Allow empty strings and undefined
+      if (!val || val === '') return true;
+      // Only validate URL format if value is provided
+      try {
+        new URL(val);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    { message: 'Invalid URL format' }
+  );
+
 const leadSchema = z.object({
+  // Required fields only
   firstName: z.string().min(2, 'First name is required'),
   lastName: z.string().min(2, 'Last name is required'),
   email: z.string().email('Invalid email address'),
-  phone: z.string().optional(),
-  companyName: z.string().optional(),
-  jobTitle: z.string().optional(),
-  source: z.string().optional(),
-  status: z.string().optional(),
-  value: z.number().optional(),
-  notes: z.string().optional(),
+  
+  // All other fields are optional
+  phone: z.string().optional().or(z.literal('')),
+  companyName: z.string().optional().or(z.literal('')),
+  jobTitle: z.string().optional().or(z.literal('')),
+  source: z.string().optional().or(z.literal('')),
+  status: z.string().optional().or(z.literal('')),
+  value: z.any().optional(), // Accept any type, will be cleaned in onSubmit
+  notes: z.string().optional().or(z.literal('')),
   // Enterprise CRM fields
-  score: z.number().min(0).max(100).optional(),
-  budget: z.number().optional(),
+  score: z.any().optional(), // Accept any type, will be cleaned in onSubmit
+  budget: z.any().optional(), // Accept any type, will be cleaned in onSubmit
   authority: z.boolean().optional(),
-  need: z.string().optional(),
-  timeline: z.string().optional(),
-  linkedinUrl: z.string().url('Invalid URL').optional().or(z.literal('')),
-  twitterUrl: z.string().url('Invalid URL').optional().or(z.literal('')),
-  facebookUrl: z.string().url('Invalid URL').optional().or(z.literal('')),
-  website: z.string().url('Invalid URL').optional().or(z.literal('')),
-  leadSource: z.string().optional(),
-  campaignId: z.string().optional(),
-  lastContactedAt: z.string().optional(),
-  nextFollowUpDate: z.string().optional(),
+  need: z.string().optional().or(z.literal('')),
+  timeline: z.string().optional().or(z.literal('')),
+  linkedinUrl: optionalUrl,
+  twitterUrl: optionalUrl,
+  facebookUrl: optionalUrl,
+  website: optionalUrl,
+  leadSource: z.string().optional().or(z.literal('')),
+  campaignId: z.string().optional().or(z.literal('')),
+  lastContactedAt: z.string().optional().or(z.literal('')),
+  nextFollowUpDate: z.string().optional().or(z.literal('')),
+}).superRefine((data, ctx) => {
+  // Validate score only if provided (not empty, not NaN, not null)
+  const score = data.score;
+  
+  // Skip validation if score is empty/undefined/null
+  if (score === undefined || score === '' || score === null) {
+    return; // Allow empty score
+  }
+  
+  // Convert to number if it's a string
+  const scoreNum = typeof score === 'number' ? score : parseFloat(String(score));
+  
+  // Skip validation if it's NaN (empty number input)
+  if (isNaN(scoreNum)) {
+    return; // Treat NaN as empty, allow it
+  }
+  
+  // Only validate range if we have a valid number
+  if (scoreNum < 0 || scoreNum > 100) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: 'Score must be between 0 and 100',
+      path: ['score'],
+    });
+  }
 });
 
 type LeadFormData = z.infer<typeof leadSchema>;
@@ -92,11 +140,48 @@ export function LeadForm({ lead, onSuccess }: LeadFormProps) {
   const onSubmit = async (data: LeadFormData) => {
     setIsLoading(true);
     try {
+      // Clean up empty strings to undefined for optional fields
+      // Also handle NaN values for number fields (value, score, budget)
+      const cleanData = Object.fromEntries(
+        Object.entries(data).map(([key, value]) => {
+          // Required fields: firstName, lastName, email - keep as is
+          if (['firstName', 'lastName', 'email'].includes(key)) {
+            return [key, value];
+          }
+          
+          // Handle empty strings and null for optional fields
+          if (value === '' || value === null) {
+            return [key, undefined];
+          }
+          
+          // Handle NaN for number fields
+          if (typeof value === 'number' && isNaN(value)) {
+            return [key, undefined];
+          }
+          
+          // Handle number fields that might be strings
+          if (['value', 'score', 'budget'].includes(key)) {
+            if (value === undefined || value === '' || value === null) {
+              return [key, undefined];
+            }
+            const num = typeof value === 'number' ? value : parseFloat(String(value));
+            return [key, isNaN(num) ? undefined : num];
+          }
+          
+          // Handle boolean fields
+          if (key === 'authority' && value === undefined) {
+            return [key, undefined];
+          }
+          
+          return [key, value];
+        })
+      ) as LeadFormData;
+
       if (lead) {
-        await crmApi.updateLead(lead.id, data);
+        await crmApi.updateLead(lead.id, cleanData);
         toast.success('Lead updated successfully');
       } else {
-        await crmApi.createLead(data);
+        await crmApi.createLead(cleanData);
         toast.success('Lead created successfully');
       }
       onSuccess();
@@ -206,7 +291,14 @@ export function LeadForm({ lead, onSuccess }: LeadFormProps) {
                 id="value"
                 type="number"
                 step="0.01"
-                {...register('value', { valueAsNumber: true })}
+                {...register('value', { 
+                  valueAsNumber: true,
+                  setValueAs: (v) => {
+                    if (v === '' || v === null || v === undefined) return undefined;
+                    const num = typeof v === 'number' ? v : parseFloat(String(v));
+                    return isNaN(num) ? undefined : num;
+                  }
+                })}
               />
             </div>
             <div className="space-y-2">
@@ -216,8 +308,22 @@ export function LeadForm({ lead, onSuccess }: LeadFormProps) {
                 type="number"
                 min="0"
                 max="100"
-                {...register('score', { valueAsNumber: true })}
+                {...register('score', { 
+                  valueAsNumber: true,
+                  setValueAs: (v) => {
+                    if (v === '' || v === null || v === undefined) return undefined;
+                    const num = typeof v === 'number' ? v : parseFloat(String(v));
+                    return isNaN(num) ? undefined : num;
+                  }
+                })}
               />
+              {errors.score && (
+                <p className="text-sm text-destructive">
+                  {typeof errors.score === 'object' && 'message' in errors.score 
+                    ? String(errors.score.message) 
+                    : 'Invalid score'}
+                </p>
+              )}
             </div>
           </div>
 
@@ -235,7 +341,14 @@ export function LeadForm({ lead, onSuccess }: LeadFormProps) {
               type="number"
               step="0.01"
               placeholder="Expected budget"
-              {...register('budget', { valueAsNumber: true })}
+              {...register('budget', { 
+                valueAsNumber: true,
+                setValueAs: (v) => {
+                  if (v === '' || v === null || v === undefined) return undefined;
+                  const num = typeof v === 'number' ? v : parseFloat(String(v));
+                  return isNaN(num) ? undefined : num;
+                }
+              })}
             />
           </div>
 

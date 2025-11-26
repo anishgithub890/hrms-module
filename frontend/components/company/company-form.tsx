@@ -20,32 +20,33 @@ const fullCompanySchema = z.object({
   name: z.string().min(2, 'Company name is required'),
   slug: z.string().min(2, 'Slug is required'),
   email: z.string().email('Invalid email address'),
-  phone: z.string().optional(),
-  address: z.string().optional(),
-  city: z.string().optional(),
-  state: z.string().optional(),
-  country: z.string().optional(),
-  zipCode: z.string().optional(),
-  website: z.string().optional(),
-  logo: z.string().optional(),
+  phone: z.string().optional().or(z.literal('')),
+  address: z.string().optional().or(z.literal('')),
+  city: z.string().optional().or(z.literal('')),
+  state: z.string().optional().or(z.literal('')),
+  country: z.string().optional().or(z.literal('')),
+  zipCode: z.string().optional().or(z.literal('')),
+  website: z.string().optional().or(z.literal('')),
+  logo: z.string().optional().or(z.literal('')),
+  taxId: z.string().optional().or(z.literal('')),
   maxUsers: z.number().min(1, 'User limit must be at least 1'),
   subscriptionPlan: z.enum(['basic', 'premium', 'enterprise']),
-  licenseExpiryDate: z.string().optional(),
+  licenseExpiryDate: z.string().optional().or(z.literal('')),
   isActive: z.boolean().optional(),
 });
 
 // Schema for company admin (limited fields)
 const companyAdminSchema = z.object({
-  phone: z.string().optional(),
-  address: z.string().optional(),
-  city: z.string().optional(),
-  state: z.string().optional(),
-  country: z.string().optional(),
-  zipCode: z.string().optional(),
-  website: z.string().optional(),
-  logo: z.string().optional(),
-  taxId: z.string().optional(),
-  currency: z.string().optional(),
+  phone: z.string().optional().or(z.literal('')),
+  address: z.string().optional().or(z.literal('')),
+  city: z.string().optional().or(z.literal('')),
+  state: z.string().optional().or(z.literal('')),
+  country: z.string().optional().or(z.literal('')),
+  zipCode: z.string().optional().or(z.literal('')),
+  website: z.string().optional().or(z.literal('')),
+  logo: z.string().optional().or(z.literal('')),
+  taxId: z.string().optional().or(z.literal('')),
+  currency: z.string().optional().or(z.literal('')),
 });
 
 type FullCompanyFormData = z.infer<typeof fullCompanySchema>;
@@ -112,17 +113,25 @@ export function CompanyForm({ company, onSuccess, isCompanyAdmin = false }: Comp
   const onSubmit = async (data: CompanyFormData) => {
     setIsLoading(true);
     try {
+      // Clean up empty strings to undefined for optional fields
+      const cleanData = Object.fromEntries(
+        Object.entries(data).map(([key, value]) => [
+          key,
+          value === '' || value === null ? undefined : value,
+        ])
+      ) as CompanyFormData;
+
       if (isCompanyAdmin && company) {
         // Company admin can only update limited fields
-        await companyApi.updateMyCompany(data as CompanyAdminFormData);
+        await companyApi.updateMyCompany(cleanData as CompanyAdminFormData);
         toast.success('Company updated successfully');
       } else if (company) {
         // Super admin updating company
-        await companyApi.updateCompany(company.id, data as FullCompanyFormData);
+        await companyApi.updateCompany(company.id, cleanData as FullCompanyFormData);
         toast.success('Company updated successfully');
       } else {
         // Super admin creating new company
-        await companyApi.createCompany(data as FullCompanyFormData);
+        await companyApi.createCompany(cleanData as FullCompanyFormData);
         toast.success('Company created successfully');
       }
       onSuccess();
@@ -217,7 +226,7 @@ export function CompanyForm({ company, onSuccess, isCompanyAdmin = false }: Comp
       {!isCompanyAdmin && (
         <div className="space-y-2">
           <Label htmlFor="taxId">Tax ID</Label>
-          <Input id="taxId" {...register('taxId' as any)} placeholder="Enter tax identification number" />
+          <Input id="taxId" {...register('taxId' as keyof CompanyFormData)} placeholder="Enter tax identification number" />
         </div>
       )}
 

@@ -58,6 +58,8 @@ export function AttendanceForm({ attendance, employees, onSuccess }: AttendanceF
           notes: attendance.notes || '',
         }
       : {
+          // Default to current date
+          date: new Date().toISOString().split('T')[0],
           status: 'present',
           breakDuration: 0,
         },
@@ -107,29 +109,40 @@ export function AttendanceForm({ attendance, employees, onSuccess }: AttendanceF
     }
   };
 
-  // Helper function to parse datetime string
+  // Helper function to parse datetime string (fixes timezone bug)
   const parseDateTime = (dateTimeStr: string | undefined) => {
     if (!dateTimeStr) return { date: undefined, time: undefined };
     try {
+      // Parse as UTC to avoid timezone issues
       const date = new Date(dateTimeStr);
       if (isNaN(date.getTime())) return { date: undefined, time: undefined };
+      
+      // Get local date components to avoid timezone shift
+      const year = date.getFullYear();
+      const month = String(date.getMonth() + 1).padStart(2, '0');
+      const day = String(date.getDate()).padStart(2, '0');
+      const hours = String(date.getHours()).padStart(2, '0');
+      const minutes = String(date.getMinutes()).padStart(2, '0');
+      
       return {
-        date: date.toISOString().split('T')[0],
-        time: date.toTimeString().slice(0, 5), // HH:mm format
+        date: `${year}-${month}-${day}`, // Use local date to avoid timezone bug
+        time: `${hours}:${minutes}`, // HH:mm format
       };
     } catch {
       return { date: undefined, time: undefined };
     }
   };
 
-  // Helper function to combine date and time
+  // Helper function to combine date and time (fixes timezone bug)
   const combineDateTime = (date: string | undefined, time: string | undefined) => {
     if (!date || !time) return undefined;
     try {
-      // Create a date object in local timezone
+      // Create a date object in local timezone to avoid timezone shift
       const [hours, minutes] = time.split(':');
-      const dateObj = new Date(date);
-      dateObj.setHours(parseInt(hours || '0', 10), parseInt(minutes || '0', 10), 0, 0);
+      const [year, month, day] = date.split('-').map(Number);
+      
+      // Create date in local timezone
+      const dateObj = new Date(year, month - 1, day, parseInt(hours || '0', 10), parseInt(minutes || '0', 10), 0, 0);
       return dateObj.toISOString();
     } catch {
       return undefined;
@@ -167,11 +180,17 @@ export function AttendanceForm({ attendance, employees, onSuccess }: AttendanceF
         <div className="space-y-2">
           <Label>Date *</Label>
           <DatePicker
-            value={watch('date') ? new Date(watch('date') as string) : undefined}
+            value={watch('date') ? new Date(watch('date') + 'T12:00:00') : new Date()}
             onChange={(date) => {
-              setValue('date', date ? date.toISOString().split('T')[0] : '', {
-                shouldValidate: true,
-              });
+              if (date) {
+                // Use local date to avoid timezone bug
+                const year = date.getFullYear();
+                const month = String(date.getMonth() + 1).padStart(2, '0');
+                const day = String(date.getDate()).padStart(2, '0');
+                setValue('date', `${year}-${month}-${day}`, {
+                  shouldValidate: true,
+                });
+              }
             }}
             placeholder="Select date"
             disabled={!!attendance}
@@ -192,11 +211,19 @@ export function AttendanceForm({ attendance, employees, onSuccess }: AttendanceF
           <div className="space-y-2">
             <Label htmlFor="checkInDate" className="text-sm font-normal">Date</Label>
             <DatePicker
-              value={checkInDateTime.date ? new Date(checkInDateTime.date) : undefined}
+              value={checkInDateTime.date ? new Date(checkInDateTime.date + 'T12:00:00') : new Date()}
               onChange={(date) => {
-                const newDate = date ? date.toISOString().split('T')[0] : undefined;
-                const combined = combineDateTime(newDate, checkInDateTime.time);
-                setValue('checkIn', combined || '');
+                if (date) {
+                  // Use local date to avoid timezone bug
+                  const year = date.getFullYear();
+                  const month = String(date.getMonth() + 1).padStart(2, '0');
+                  const day = String(date.getDate()).padStart(2, '0');
+                  const newDate = `${year}-${month}-${day}`;
+                  const combined = combineDateTime(newDate, checkInDateTime.time || '09:00');
+                  setValue('checkIn', combined || '');
+                } else {
+                  setValue('checkIn', '');
+                }
               }}
               placeholder="Select check-in date"
             />
@@ -210,7 +237,14 @@ export function AttendanceForm({ attendance, employees, onSuccess }: AttendanceF
                 value={checkInDateTime.time || ''}
                 onChange={(e) => {
                   const newTime = e.target.value;
-                  const date = checkInDateTime.date || watch('date') || new Date().toISOString().split('T')[0];
+                  // Use current date if no date is set
+                  const date = checkInDateTime.date || watch('date') || (() => {
+                    const now = new Date();
+                    const year = now.getFullYear();
+                    const month = String(now.getMonth() + 1).padStart(2, '0');
+                    const day = String(now.getDate()).padStart(2, '0');
+                    return `${year}-${month}-${day}`;
+                  })();
                   const combined = combineDateTime(date, newTime);
                   setValue('checkIn', combined || '');
                 }}
@@ -221,44 +255,61 @@ export function AttendanceForm({ attendance, employees, onSuccess }: AttendanceF
         </div>
       </div>
 
-      {/* Check Out Section */}
-      <div className="space-y-4 p-4 border rounded-lg bg-muted/30">
-        <div className="flex items-center gap-2">
-          <Clock className="h-4 w-4 text-primary" />
-          <Label className="text-base font-semibold">Check Out</Label>
-        </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="space-y-2">
-            <Label htmlFor="checkOutDate" className="text-sm font-normal">Date</Label>
-            <DatePicker
-              value={checkOutDateTime.date ? new Date(checkOutDateTime.date) : undefined}
-              onChange={(date) => {
-                const newDate = date ? date.toISOString().split('T')[0] : undefined;
-                const combined = combineDateTime(newDate, checkOutDateTime.time);
-                setValue('checkOut', combined || '');
-              }}
-              placeholder="Select check-out date"
-            />
+      {/* Check Out Section - Only show in edit mode */}
+      {attendance && (
+        <div className="space-y-4 p-4 border rounded-lg bg-muted/30">
+          <div className="flex items-center gap-2">
+            <Clock className="h-4 w-4 text-primary" />
+            <Label className="text-base font-semibold">Check Out</Label>
           </div>
-          <div className="space-y-2">
-            <Label htmlFor="checkOutTime" className="text-sm font-normal">Time</Label>
-            <div className="relative">
-              <Input
-                id="checkOutTime"
-                type="time"
-                value={checkOutDateTime.time || ''}
-                onChange={(e) => {
-                  const newTime = e.target.value;
-                  const date = checkOutDateTime.date || watch('date') || new Date().toISOString().split('T')[0];
-                  const combined = combineDateTime(date, newTime);
-                  setValue('checkOut', combined || '');
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="checkOutDate" className="text-sm font-normal">Date</Label>
+              <DatePicker
+                value={checkOutDateTime.date ? new Date(checkOutDateTime.date + 'T12:00:00') : new Date()}
+                onChange={(date) => {
+                  if (date) {
+                    // Use local date to avoid timezone bug
+                    const year = date.getFullYear();
+                    const month = String(date.getMonth() + 1).padStart(2, '0');
+                    const day = String(date.getDate()).padStart(2, '0');
+                    const newDate = `${year}-${month}-${day}`;
+                    const combined = combineDateTime(newDate, checkOutDateTime.time || '17:00');
+                    setValue('checkOut', combined || '');
+                  } else {
+                    setValue('checkOut', '');
+                  }
                 }}
-                className="w-full"
+                placeholder="Select check-out date"
               />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="checkOutTime" className="text-sm font-normal">Time</Label>
+              <div className="relative">
+                <Input
+                  id="checkOutTime"
+                  type="time"
+                  value={checkOutDateTime.time || ''}
+                  onChange={(e) => {
+                    const newTime = e.target.value;
+                    // Use current date if no date is set
+                    const date = checkOutDateTime.date || watch('date') || (() => {
+                      const now = new Date();
+                      const year = now.getFullYear();
+                      const month = String(now.getMonth() + 1).padStart(2, '0');
+                      const day = String(now.getDate()).padStart(2, '0');
+                      return `${year}-${month}-${day}`;
+                    })();
+                    const combined = combineDateTime(date, newTime);
+                    setValue('checkOut', combined || '');
+                  }}
+                  className="w-full"
+                />
+              </div>
             </div>
           </div>
         </div>
-      </div>
+      )}
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div className="space-y-2">

@@ -18,15 +18,15 @@ import { DatePicker } from '@/components/ui/date-picker';
 const activitySchema = z.object({
   type: z.enum(['call', 'email', 'meeting', 'task', 'note']),
   subject: z.string().min(2, 'Subject is required'),
-  description: z.string().optional(),
-  dueDate: z.string().optional(),
+  description: z.string().optional().or(z.literal('')),
+  dueDate: z.string().optional().or(z.literal('')),
   status: z.enum(['pending', 'completed', 'cancelled']),
   priority: z.enum(['low', 'medium', 'high']).optional(),
-  source: z.string().optional(),
-  leadId: z.string().optional(),
-  contactId: z.string().optional(),
-  accountId: z.string().optional(),
-  dealId: z.string().optional(),
+  source: z.string().optional().or(z.literal('')),
+  leadId: z.string().optional().or(z.literal('')),
+  contactId: z.string().optional().or(z.literal('')),
+  accountId: z.string().optional().or(z.literal('')),
+  dealId: z.string().optional().or(z.literal('')),
 });
 
 type ActivityFormData = z.infer<typeof activitySchema>;
@@ -91,11 +91,19 @@ export function ActivityForm({ activity, onSuccess, relatedToType, relatedToId }
   const onSubmit = async (data: ActivityFormData) => {
     setIsLoading(true);
     try {
+      // Clean up empty strings to undefined for optional fields
+      const cleanData = Object.fromEntries(
+        Object.entries(data).map(([key, value]) => [
+          key,
+          value === '' || value === null ? undefined : value,
+        ])
+      ) as ActivityFormData;
+
       if (activity) {
-        await crmApi.updateActivity(activity.id, data);
+        await crmApi.updateActivity(activity.id, cleanData);
         toast.success('Activity updated successfully');
       } else {
-        await crmApi.createActivity(data);
+        await crmApi.createActivity(cleanData);
         toast.success('Activity created successfully');
       }
       onSuccess();

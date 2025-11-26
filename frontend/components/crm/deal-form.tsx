@@ -19,14 +19,14 @@ import { useCurrency } from '@/lib/contexts/currency-context';
 const dealSchema = z.object({
   title: z.string().min(2, 'Deal title is required'),
   value: z.number().min(0, 'Value must be positive'),
-  currency: z.string().optional(),
+  currency: z.string().optional().or(z.literal('')),
   stage: z.string().min(1, 'Stage is required'),
   probability: z.number().min(0).max(100).optional(),
-  expectedCloseDate: z.string().optional(),
-  source: z.string().optional(),
-  notes: z.string().optional(),
-  accountId: z.string().optional(),
-  contactId: z.string().optional(),
+  expectedCloseDate: z.string().optional().or(z.literal('')),
+  source: z.string().optional().or(z.literal('')),
+  notes: z.string().optional().or(z.literal('')),
+  accountId: z.string().optional().or(z.literal('')),
+  contactId: z.string().optional().or(z.literal('')),
 });
 
 type DealFormData = z.infer<typeof dealSchema>;
@@ -81,11 +81,19 @@ export function DealForm({ deal, onSuccess }: DealFormProps) {
   const onSubmit = async (data: DealFormData) => {
     setIsLoading(true);
     try {
+      // Clean up empty strings to undefined for optional fields
+      const cleanData = Object.fromEntries(
+        Object.entries(data).map(([key, value]) => [
+          key,
+          value === '' || value === null ? undefined : value,
+        ])
+      ) as DealFormData;
+
       if (deal) {
-        await crmApi.updateDeal(deal.id, data);
+        await crmApi.updateDeal(deal.id, cleanData);
         toast.success('Deal updated successfully');
       } else {
-        await crmApi.createDeal(data);
+        await crmApi.createDeal(cleanData);
         toast.success('Deal created successfully');
       }
       onSuccess();

@@ -14,7 +14,7 @@ import toast from 'react-hot-toast';
 
 const roleSchema = z.object({
   name: z.string().min(2, 'Role name is required'),
-  description: z.string().optional(),
+  description: z.string().optional().or(z.literal('')),
   permissionIds: z.array(z.string()).optional(),
 });
 
@@ -84,12 +84,19 @@ export function RoleForm({ role, onSuccess }: RoleFormProps) {
   const onSubmit = async (data: RoleFormData) => {
     setLoading(true);
     try {
+      // Clean up empty strings to undefined for optional fields
+      const cleanData = {
+        ...data,
+        description: data.description === '' ? undefined : data.description,
+        permissionIds: data.permissionIds && data.permissionIds.length > 0 ? data.permissionIds : undefined,
+      };
+
       // Backend will auto-generate slug from name
       if (role) {
-        await roleApi.updateRole(role.id, data);
+        await roleApi.updateRole(role.id, cleanData);
         toast.success('Role updated successfully');
       } else {
-        await roleApi.createRole(data);
+        await roleApi.createRole(cleanData);
         toast.success('Role created successfully');
       }
       onSuccess();
