@@ -1,14 +1,12 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { useSearchParams } from 'next/navigation';
 import { MainLayout } from '@/components/layout/main-layout';
 import { DataTable } from '@/components/ui/data-table';
 import { Button } from '@/components/ui/button';
-import { Plus, User as UserIcon, Shield, ShieldCheck, UserCog } from 'lucide-react';
+import { Plus, User as UserIcon, Shield, ShieldCheck } from 'lucide-react';
 import { authApi } from '@/lib/api/auth';
-import { roleApi, RoleWithDetails } from '@/lib/api/role';
-import { User, Role } from '@/lib/types';
+import { User } from '@/lib/types';
 import { Badge } from '@/components/ui/badge';
 import { format } from 'date-fns';
 import toast from 'react-hot-toast';
@@ -32,12 +30,9 @@ import {
 } from '@/components/ui/alert-dialog';
 import { useAuth } from '@/hooks/use-auth';
 import { UserForm } from '@/components/users/user-form';
-import { RoleForm } from '@/components/users/role-form';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 export default function UsersPage() {
-  const searchParams = useSearchParams();
   const { user: currentUser, isCompanyAdmin, isSuperAdmin } = useAuth();
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
@@ -48,15 +43,6 @@ export default function UsersPage() {
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [userToDelete, setUserToDelete] = useState<User | null>(null);
-  const [activeTab, setActiveTab] = useState(searchParams.get('tab') || 'users');
-  
-  // Roles state
-  const [roles, setRoles] = useState<RoleWithDetails[]>([]);
-  const [loadingRoles, setLoadingRoles] = useState(false);
-  const [isRoleDialogOpen, setIsRoleDialogOpen] = useState(false);
-  const [selectedRole, setSelectedRole] = useState<RoleWithDetails | null>(null);
-  const [deleteRoleDialogOpen, setDeleteRoleDialogOpen] = useState(false);
-  const [roleToDelete, setRoleToDelete] = useState<RoleWithDetails | null>(null);
 
   // Check if user can manage users (Company Admin or Super Admin)
   const canManageUsers = isCompanyAdmin() || isSuperAdmin();
@@ -185,68 +171,6 @@ export default function UsersPage() {
     },
   ];
 
-  // Roles management functions
-  const fetchRoles = async () => {
-    setLoadingRoles(true);
-    try {
-      const response = await roleApi.getRoles();
-      setRoles(response.data || []);
-    } catch (error: any) {
-      toast.error(error.response?.data?.message || 'Failed to fetch roles');
-    } finally {
-      setLoadingRoles(false);
-    }
-  };
-
-  useEffect(() => {
-    if (activeTab === 'roles') {
-      fetchRoles();
-    }
-  }, [activeTab]);
-
-  const handleRoleEdit = (role: RoleWithDetails) => {
-    setSelectedRole(role);
-    setIsRoleDialogOpen(true);
-  };
-
-  const handleRoleCreate = () => {
-    setSelectedRole(null);
-    setIsRoleDialogOpen(true);
-  };
-
-  const handleRoleDialogClose = () => {
-    setIsRoleDialogOpen(false);
-    setSelectedRole(null);
-    fetchRoles();
-  };
-
-  const handleRoleDeleteClick = (role: RoleWithDetails) => {
-    if (role.isSystem) {
-      toast.error('System roles cannot be deleted');
-      return;
-    }
-    if (role._count?.users && role._count.users > 0) {
-      toast.error('Cannot delete role with assigned users');
-      return;
-    }
-    setRoleToDelete(role);
-    setDeleteRoleDialogOpen(true);
-  };
-
-  const handleRoleDeleteConfirm = async () => {
-    if (!roleToDelete) return;
-
-    try {
-      await roleApi.deleteRole(roleToDelete.id);
-      toast.success('Role deleted successfully');
-      setDeleteRoleDialogOpen(false);
-      setRoleToDelete(null);
-      fetchRoles();
-    } catch (error: any) {
-      toast.error(error.response?.data?.message || 'Failed to delete role');
-    }
-  };
-
   // Filter users based on search
   const filteredUsers = users.filter((user) => {
     if (!search) return true;
@@ -257,48 +181,6 @@ export default function UsersPage() {
       user.email.toLowerCase().includes(searchLower)
     );
   });
-
-  // Roles columns
-  const roleColumns = [
-    {
-      key: 'name',
-      header: 'Role Name',
-      render: (row: RoleWithDetails) => (
-        <div>
-          <div className="font-medium">{row.name}</div>
-          {row.description && (
-            <div className="text-sm text-muted-foreground">{row.description}</div>
-          )}
-        </div>
-      ),
-    },
-    {
-      key: 'slug',
-      header: 'Slug',
-      render: (row: RoleWithDetails) => (
-        <code className="text-xs bg-muted px-2 py-1 rounded">{row.slug}</code>
-      ),
-    },
-    {
-      key: 'type',
-      header: 'Type',
-      render: (row: RoleWithDetails) => (
-        <Badge variant={row.isSystem ? 'default' : 'secondary'}>
-          {row.isSystem ? 'System' : 'Custom'}
-        </Badge>
-      ),
-    },
-    {
-      key: 'users',
-      header: 'Users',
-      render: (row: RoleWithDetails) => row._count?.users || 0,
-    },
-    {
-      key: 'permissions',
-      header: 'Permissions',
-      render: (row: RoleWithDetails) => row._count?.permissions || 0,
-    },
-  ];
 
   return (
     <MainLayout>
@@ -311,37 +193,18 @@ export default function UsersPage() {
               </div>
               Users
             </h1>
-            <p className="text-muted-foreground mt-1">Manage company users and roles</p>
+            <p className="text-muted-foreground mt-1">Manage company users</p>
           </div>
-          {canManageUsers && activeTab === 'users' && (
+          {canManageUsers && (
             <Button onClick={handleCreate}>
               <Plus className="h-4 w-4 mr-2" />
               Create User
             </Button>
           )}
-          {canManageUsers && activeTab === 'roles' && (
-            <Button onClick={handleRoleCreate}>
-              <Plus className="h-4 w-4 mr-2" />
-              Create Role
-            </Button>
-          )}
         </div>
 
-        <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
-          <TabsList>
-            <TabsTrigger value="users" className="flex items-center gap-2">
-              <UserIcon className="h-4 w-4" />
-              Users
-            </TabsTrigger>
-            <TabsTrigger value="roles" className="flex items-center gap-2">
-              <UserCog className="h-4 w-4" />
-              Roles
-            </TabsTrigger>
-          </TabsList>
-
-          <TabsContent value="users" className="space-y-4">
-            {/* Stats Cards */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        {/* Stats Cards */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium">Total Users</CardTitle>
@@ -375,40 +238,22 @@ export default function UsersPage() {
           </Card>
         </div>
 
-            <DataTable
-              data={filteredUsers}
-              columns={columns}
-              loading={loading}
-              onSearch={setSearch}
-              searchPlaceholder="Search users..."
-              onEdit={canManageUsers ? handleEdit : undefined}
-              onDelete={canManageUsers ? handleDeleteClick : undefined}
-              pagination={{
-                page,
-                total,
-                limit: 10,
-                totalPages: Math.ceil(total / 10),
-                onPageChange: setPage,
-              }}
-            />
-          </TabsContent>
-
-          <TabsContent value="roles" className="space-y-4">
-            <DataTable
-              data={roles}
-              columns={roleColumns}
-              loading={loadingRoles}
-              onSearch={setSearch}
-              searchPlaceholder="Search roles..."
-              onEdit={canManageUsers ? handleRoleEdit : undefined}
-              onDelete={canManageUsers ? (row: RoleWithDetails) => {
-                if (!row.isSystem && (!row._count?.users || row._count.users === 0)) {
-                  handleRoleDeleteClick(row);
-                }
-              } : undefined}
-            />
-          </TabsContent>
-        </Tabs>
+        <DataTable
+          data={filteredUsers}
+          columns={columns}
+          loading={loading}
+          onSearch={setSearch}
+          searchPlaceholder="Search users..."
+          onEdit={canManageUsers ? handleEdit : undefined}
+          onDelete={canManageUsers ? handleDeleteClick : undefined}
+          pagination={{
+            page,
+            total,
+            limit: 10,
+            totalPages: Math.ceil(total / 10),
+            onPageChange: setPage,
+          }}
+        />
 
         <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
           <AlertDialogContent>
@@ -445,44 +290,7 @@ export default function UsersPage() {
             </DialogContent>
           </Dialog>
         )}
-
-        {canManageUsers && (
-          <Dialog open={isRoleDialogOpen} onOpenChange={setIsRoleDialogOpen}>
-            <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
-              <DialogHeader>
-                <DialogTitle>
-                  {selectedRole ? 'Edit Role' : 'Create New Role'}
-                </DialogTitle>
-                <DialogDescription>
-                  {selectedRole
-                    ? 'Update role information and permissions'
-                    : 'Create a new role with specific permissions'}
-                </DialogDescription>
-              </DialogHeader>
-              <RoleForm role={selectedRole} onSuccess={handleRoleDialogClose} />
-            </DialogContent>
-          </Dialog>
-        )}
-
-        <AlertDialog open={deleteRoleDialogOpen} onOpenChange={setDeleteRoleDialogOpen}>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>Delete Role</AlertDialogTitle>
-              <AlertDialogDescription>
-                Are you sure you want to delete the role "{roleToDelete?.name}"?
-                This action cannot be undone.
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>Cancel</AlertDialogCancel>
-              <AlertDialogAction onClick={handleRoleDeleteConfirm} className="bg-destructive text-destructive-foreground">
-                Delete
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
       </div>
     </MainLayout>
   );
 }
-

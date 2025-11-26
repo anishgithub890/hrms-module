@@ -77,7 +77,7 @@ const menuItems = [
       { title: 'Payroll', href: '/hrms/payroll', roles: undefined },
       { title: 'User Management', href: '/user-management', roles: ['super_admin', 'company_admin'], children: [
         { title: 'Users', href: '/users', roles: undefined },
-        { title: 'Roles', href: '/users?tab=roles', roles: undefined },
+        { title: 'Roles', href: '/roles', roles: undefined },
         { title: 'Permissions', href: '/users/permissions', roles: undefined },
       ]},
     ],
