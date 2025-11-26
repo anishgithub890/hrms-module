@@ -22,6 +22,9 @@ CREATE TABLE IF NOT EXISTS `users` (
   `isSuperAdmin` BOOLEAN NOT NULL DEFAULT FALSE,
   `lastLoginAt` DATETIME(3) NULL,
   `googleId` VARCHAR(191) NULL,
+  `twoFactorEnabled` BOOLEAN NOT NULL DEFAULT FALSE,
+  `twoFactorSecret` VARCHAR(191) NULL,
+  `twoFactorBackupCodes` TEXT NULL,
   `companyId` VARCHAR(191) NOT NULL,
   `roleId` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
@@ -43,14 +46,22 @@ CREATE TABLE IF NOT EXISTS `sessions` (
   `token` VARCHAR(1000) NOT NULL,
   `refreshToken` VARCHAR(1000) NULL,
   `deviceInfo` VARCHAR(500) NULL,
+  `deviceType` VARCHAR(50) NULL,
+  `browser` VARCHAR(100) NULL,
+  `os` VARCHAR(100) NULL,
+  `location` VARCHAR(200) NULL,
   `ipAddress` VARCHAR(45) NULL,
+  `isActive` BOOLEAN NOT NULL DEFAULT TRUE,
+  `lastActivityAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   `expiresAt` DATETIME(3) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   PRIMARY KEY (`id`),
   UNIQUE KEY `sessions_token_key` (`token`(255)),
   UNIQUE KEY `sessions_refreshToken_key` (`refreshToken`(255)),
   KEY `sessions_userId_idx` (`userId`),
-  KEY `sessions_token_idx` (`token`(255))
+  KEY `sessions_token_idx` (`token`(255)),
+  KEY `sessions_isActive_idx` (`isActive`),
+  KEY `sessions_lastActivityAt_idx` (`lastActivityAt`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ==================== COMPANY & TENANT MANAGEMENT ====================
@@ -3455,6 +3466,156 @@ SET @preparedStatement = (SELECT IF(
    AND INDEX_NAME = @indexname) > 0,
   'SELECT 1;',
   CONCAT('ALTER TABLE `', @tablename, '` ADD INDEX `', @indexname, '` (`type`);')
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+-- ==================== 2FA AND SESSION MANAGEMENT MIGRATIONS ====================
+
+-- Add 2FA columns to users table if they don't exist
+SET @tablename = 'users';
+SET @columnname = 'twoFactorEnabled';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS 
+   WHERE TABLE_SCHEMA = @dbname 
+   AND TABLE_NAME = @tablename 
+   AND COLUMN_NAME = @columnname) > 0,
+  'SELECT 1;',
+  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` BOOLEAN NOT NULL DEFAULT FALSE AFTER `googleId`;')
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+SET @columnname = 'twoFactorSecret';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS 
+   WHERE TABLE_SCHEMA = @dbname 
+   AND TABLE_NAME = @tablename 
+   AND COLUMN_NAME = @columnname) > 0,
+  'SELECT 1;',
+  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(191) NULL AFTER `twoFactorEnabled`;')
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+SET @columnname = 'twoFactorBackupCodes';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS 
+   WHERE TABLE_SCHEMA = @dbname 
+   AND TABLE_NAME = @tablename 
+   AND COLUMN_NAME = @columnname) > 0,
+  'SELECT 1;',
+  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` TEXT NULL AFTER `twoFactorSecret`;')
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+-- Add session management columns to sessions table if they don't exist
+SET @tablename = 'sessions';
+SET @columnname = 'deviceType';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS 
+   WHERE TABLE_SCHEMA = @dbname 
+   AND TABLE_NAME = @tablename 
+   AND COLUMN_NAME = @columnname) > 0,
+  'SELECT 1;',
+  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(50) NULL AFTER `deviceInfo`;')
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+SET @columnname = 'browser';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS 
+   WHERE TABLE_SCHEMA = @dbname 
+   AND TABLE_NAME = @tablename 
+   AND COLUMN_NAME = @columnname) > 0,
+  'SELECT 1;',
+  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(100) NULL AFTER `deviceType`;')
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+SET @columnname = 'os';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS 
+   WHERE TABLE_SCHEMA = @dbname 
+   AND TABLE_NAME = @tablename 
+   AND COLUMN_NAME = @columnname) > 0,
+  'SELECT 1;',
+  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(100) NULL AFTER `browser`;')
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+SET @columnname = 'location';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS 
+   WHERE TABLE_SCHEMA = @dbname 
+   AND TABLE_NAME = @tablename 
+   AND COLUMN_NAME = @columnname) > 0,
+  'SELECT 1;',
+  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(200) NULL AFTER `os`;')
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+SET @columnname = 'isActive';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS 
+   WHERE TABLE_SCHEMA = @dbname 
+   AND TABLE_NAME = @tablename 
+   AND COLUMN_NAME = @columnname) > 0,
+  'SELECT 1;',
+  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` BOOLEAN NOT NULL DEFAULT TRUE AFTER `ipAddress`;')
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+SET @columnname = 'lastActivityAt';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS 
+   WHERE TABLE_SCHEMA = @dbname 
+   AND TABLE_NAME = @tablename 
+   AND COLUMN_NAME = @columnname) > 0,
+  'SELECT 1;',
+  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) AFTER `isActive`;')
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+-- Add indexes for sessions if they don't exist
+SET @indexname = 'sessions_isActive_idx';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.STATISTICS 
+   WHERE TABLE_SCHEMA = @dbname 
+   AND TABLE_NAME = @tablename 
+   AND INDEX_NAME = @indexname) > 0,
+  'SELECT 1;',
+  CONCAT('ALTER TABLE `', @tablename, '` ADD INDEX `', @indexname, '` (`isActive`);')
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+SET @indexname = 'sessions_lastActivityAt_idx';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.STATISTICS 
+   WHERE TABLE_SCHEMA = @dbname 
+   AND TABLE_NAME = @tablename 
+   AND INDEX_NAME = @indexname) > 0,
+  'SELECT 1;',
+  CONCAT('ALTER TABLE `', @tablename, '` ADD INDEX `', @indexname, '` (`lastActivityAt`);')
 ));
 PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;

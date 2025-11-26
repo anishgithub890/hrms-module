@@ -39,6 +39,7 @@ export interface JwtPayload {
   email: string;
   companyId: string;
   roleId: string;
+  sessionId?: string;
 }
 
 export interface PaginationParams {

@@ -28,6 +28,10 @@ model User {
   isSuperAdmin    Boolean   @default(false) // True if user is super admin
   lastLoginAt     DateTime?
   googleId        String?   @unique
+  // 2FA fields
+  twoFactorEnabled Boolean  @default(false)
+  twoFactorSecret  String?  // TOTP secret key
+  twoFactorBackupCodes String? @db.Text // JSON array of backup codes
   companyId       String
   roleId          String
   createdAt       DateTime  @default(now())
@@ -72,7 +76,13 @@ model Session {
   token        String   @unique @db.VarChar(1000)
   refreshToken String?  @unique @db.VarChar(1000)
   deviceInfo   String?  @db.VarChar(500)
+  deviceType   String?  @db.VarChar(50) // desktop, mobile, tablet
+  browser      String?  @db.VarChar(100)
+  os           String?  @db.VarChar(100)
+  location     String?  @db.VarChar(200) // City, Country
   ipAddress    String?  @db.VarChar(45)
+  isActive     Boolean  @default(true) // Can be revoked
+  lastActivityAt DateTime @default(now()) // Last time session was used
   expiresAt    DateTime
   createdAt    DateTime @default(now())
 
@@ -80,6 +90,8 @@ model Session {
 
   @@index([userId])
   @@index([token(length: 255)])
+  @@index([isActive])
+  @@index([lastActivityAt])
   @@map("sessions")
 }
 

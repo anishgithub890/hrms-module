@@ -33,6 +33,9 @@ function LoginForm() {
   const { setAuth } = useAuthStore();
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [requiresTwoFactor, setRequiresTwoFactor] = useState(false);
+  const [twoFactorUserId, setTwoFactorUserId] = useState<string | null>(null);
+  const [twoFactorCode, setTwoFactorCode] = useState('');
 
   // Note: Middleware handles redirecting authenticated users to /dashboard
   // We don't need client-side redirect here to avoid loops
@@ -56,20 +59,66 @@ function LoginForm() {
     setError(null);
 
     try {
-      const response = await authApi.login(data);
-      // Store tokens in cookies and user in localStorage with remember me option
-      setAuth(response.user, response.token, response.refreshToken, data.rememberMe);
-      toast.success('Login successful!');
-      
-      // Get redirect URL from query params or default to dashboard
-      const redirectUrl = typeof window !== 'undefined' 
-        ? new URLSearchParams(window.location.search).get('redirect') || '/dashboard'
-        : '/dashboard';
-      router.push(redirectUrl);
+      const response = await authApi.login({
+        ...data,
+        ...(twoFactorCode ? { twoFactorCode } : {}),
+      });
+
+      // Check if 2FA is required
+      if ('requiresTwoFactor' in response && response.requiresTwoFactor) {
+        setRequiresTwoFactor(true);
+        setTwoFactorUserId(response.userId);
+        toast('Please enter your 2FA code', { icon: '🔐' });
+        return;
+      }
+
+      // Normal login response
+      if ('user' in response && 'token' in response) {
+        setAuth(response.user, response.token, response.refreshToken, data.rememberMe);
+        toast.success('Login successful!');
+        
+        // Get redirect URL from query params or default to dashboard
+        const redirectUrl = typeof window !== 'undefined' 
+          ? new URLSearchParams(window.location.search).get('redirect') || '/dashboard'
+          : '/dashboard';
+        router.push(redirectUrl);
+      }
     } catch (err: any) {
       const errorMessage = err.response?.data?.message || 'Login failed. Please try again.';
       setError(errorMessage);
       toast.error(errorMessage);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleTwoFactorSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!twoFactorCode || twoFactorCode.length !== 6) {
+      setError('Please enter a valid 6-digit code');
+      return;
+    }
+
+    setIsLoading(true);
+    setError(null);
+
+    try {
+      const response = await authApi.login({
+        email: watch('email'),
+        password: watch('password'),
+        twoFactorCode,
+      });
+
+      if ('user' in response && 'token' in response) {
+        setAuth(response.user, response.token, response.refreshToken, watch('rememberMe'));
+        toast.success('Login successful!');
+        router.push('/dashboard');
+      }
+    } catch (err: any) {
+      const errorMessage = err.response?.data?.message || 'Invalid 2FA code. Please try again.';
+      setError(errorMessage);
+      toast.error(errorMessage);
+      setTwoFactorCode('');
     } finally {
       setIsLoading(false);
     }

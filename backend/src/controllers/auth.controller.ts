@@ -4,6 +4,7 @@ import { AuthService } from '../services/auth.service';
 import { sendSuccess, sendError, sendPaginated } from '../utils/response';
 import { AppError } from '../utils/errorHandler';
 import { validationResult } from 'express-validator';
+import prisma from '../config/database';
 
 const authService = new AuthService();
 
@@ -29,8 +30,31 @@ export class AuthController {
         return sendError(res, 'Validation failed', 400, errors.array());
       }
 
-      const { email, password } = req.body;
-      const result = await authService.login(email, password);
+      const { email, password, twoFactorCode } = req.body;
+      const result = await authService.login(email, password, twoFactorCode);
+
+      // If 2FA is required, return that info
+      if ((result as any).requiresTwoFactor) {
+        return sendSuccess(res, result, '2FA code required', 200);
+      }
+
+      // Add device info to session if login successful
+      if ((result as any).sessionId) {
+        const { SessionService } = await import('../services/session.service');
+        const sessionService = new SessionService();
+        const deviceInfo = sessionService.parseDeviceInfo(req);
+        const ipAddress = sessionService.getIpAddress(req);
+
+        await prisma.session.update({
+          where: { id: (result as any).sessionId },
+          data: {
+            ...deviceInfo,
+            ipAddress,
+            lastActivityAt: new Date(),
+          },
+        });
+      }
+
       sendSuccess(res, result, 'Login successful');
     } catch (error) {
       next(error);

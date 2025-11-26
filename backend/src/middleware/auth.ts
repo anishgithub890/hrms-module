@@ -23,6 +23,28 @@ export const authenticate = async (
     const token = authHeader.substring(7);
     const decoded = verifyToken(token);
 
+    // Check if session is valid (if sessionId is in token)
+    if (decoded.sessionId) {
+      const session = await prisma.session.findFirst({
+        where: {
+          id: decoded.sessionId,
+          token,
+          isActive: true,
+          expiresAt: { gt: new Date() },
+        },
+      });
+
+      if (!session) {
+        throw new AppError('Session expired or revoked', 401);
+      }
+
+      // Update last activity
+      await prisma.session.update({
+        where: { id: session.id },
+        data: { lastActivityAt: new Date() },
+      });
+    }
+
     const user = await prisma.user.findUnique({
       where: { id: decoded.userId },
       include: {

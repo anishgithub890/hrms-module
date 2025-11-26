@@ -6,13 +6,13 @@ const JWT_REFRESH_SECRET = process.env.JWT_REFRESH_SECRET || 'your-refresh-secre
 const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '7d';
 const JWT_REFRESH_EXPIRES_IN = process.env.JWT_REFRESH_EXPIRES_IN || '30d';
 
-export const generateToken = (payload: JwtPayload): string => {
+export const generateToken = (payload: JwtPayload & { sessionId?: string }): string => {
   return jwt.sign(payload, JWT_SECRET, {
     expiresIn: JWT_EXPIRES_IN,
   } as SignOptions);
 };
 
-export const generateRefreshToken = (payload: JwtPayload): string => {
+export const generateRefreshToken = (payload: JwtPayload & { sessionId?: string }): string => {
   return jwt.sign(payload, JWT_REFRESH_SECRET, {
     expiresIn: JWT_REFRESH_EXPIRES_IN,
   } as SignOptions);

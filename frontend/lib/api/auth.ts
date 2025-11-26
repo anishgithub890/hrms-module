@@ -2,8 +2,8 @@ import { apiClient } from '../api-client';
 import { ApiResponse, LoginCredentials, RegisterData, AuthResponse, User, Role } from '../types';
 
 export const authApi = {
-  login: async (credentials: LoginCredentials): Promise<AuthResponse> => {
-    const response = await apiClient.post<ApiResponse<AuthResponse>>('/auth/login', credentials);
+  login: async (credentials: LoginCredentials & { twoFactorCode?: string }): Promise<AuthResponse | { requiresTwoFactor: boolean; userId: string }> => {
+    const response = await apiClient.post<ApiResponse<AuthResponse | { requiresTwoFactor: boolean; userId: string }>>('/auth/login', credentials);
     return response.data!;
   },
 
@@ -33,6 +33,7 @@ export const authApi = {
     lastName?: string;
     phone?: string;
     password?: string;
+    currentPassword?: string;
   }): Promise<AuthResponse['user']> => {
     const response = await apiClient.put<ApiResponse<AuthResponse['user']>>('/auth/profile', data);
     return response.data!;

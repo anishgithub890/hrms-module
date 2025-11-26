@@ -115,7 +115,7 @@ export class AuthService {
     };
   }
 
-  async login(email: string, password: string) {
+  async login(email: string, password: string, twoFactorCode?: string) {
     const user = await prisma.user.findUnique({
       where: { email },
       include: {
@@ -142,18 +142,50 @@ export class AuthService {
       throw new AppError('Invalid credentials', 401);
     }
 
+    // Check if 2FA is enabled
+    if (user.twoFactorEnabled) {
+      if (!twoFactorCode) {
+        // Return a flag indicating 2FA is required
+        return {
+          requiresTwoFactor: true,
+          userId: user.id,
+        };
+      }
+
+      // Verify 2FA code
+      const { TwoFactorService } = await import('./twoFactor.service');
+      const twoFactorService = new TwoFactorService();
+      const isValid = await twoFactorService.verifyCode(user.id, twoFactorCode);
+
+      if (!isValid) {
+        throw new AppError('Invalid 2FA code', 401);
+      }
+    }
+
     // Update last login
     await prisma.user.update({
       where: { id: user.id },
       data: { lastLoginAt: new Date() },
     });
 
-    // Generate tokens
+    // Create session first to get sessionId
+    const session = await prisma.session.create({
+      data: {
+        userId: user.id,
+        token: '', // Will be updated after token generation
+        refreshToken: '', // Will be updated after token generation
+        expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+        lastActivityAt: new Date(),
+      },
+    });
+
+    // Generate tokens with sessionId
     const token = generateToken({
       userId: user.id,
       email: user.email,
       companyId: user.companyId,
       roleId: user.roleId,
+      sessionId: session.id,
     });
 
     const refreshToken = generateRefreshToken({
@@ -161,15 +193,15 @@ export class AuthService {
       email: user.email,
       companyId: user.companyId,
       roleId: user.roleId,
+      sessionId: session.id,
     });
 
-    // Save session
-    await prisma.session.create({
+    // Update session with tokens
+    await prisma.session.update({
+      where: { id: session.id },
       data: {
-        userId: user.id,
         token,
         refreshToken,
-        expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
       },
     });
 
@@ -183,9 +215,11 @@ export class AuthService {
         isSuperAdmin: user.isSuperAdmin,
         company: user.company,
         role: user.role,
+        twoFactorEnabled: user.twoFactorEnabled,
       },
       token,
       refreshToken,
+      sessionId: session.id,
     };
   }
 
@@ -337,17 +371,37 @@ export class AuthService {
     lastName?: string;
     phone?: string;
     password?: string;
+    currentPassword?: string;
   }) {
-    const updateData: any = { ...data };
+    // If password is being changed, verify current password
+    if (data.password) {
+      if (!data.currentPassword) {
+        throw new AppError('Current password is required to change password', 400);
+      }
+
+      const user = await prisma.user.findUnique({
+        where: { id: userId },
+      });
+
+      if (!user || !user.password) {
+        throw new AppError('User not found or password not set', 404);
+      }
+
+      const isPasswordValid = await bcrypt.compare(data.currentPassword, user.password);
+      if (!isPasswordValid) {
+        throw new AppError('Current password is incorrect', 401);
+      }
+    }
+
+    const updateData: any = {
+      firstName: data.firstName,
+      lastName: data.lastName,
+      phone: data.phone,
+    };
     
     // If password is provided, hash it
     if (data.password) {
       updateData.password = await bcrypt.hash(data.password, 10);
-    }
-
-    // Remove password from updateData if it's undefined
-    if (!data.password) {
-      delete updateData.password;
     }
 
     const user = await prisma.user.update({
@@ -367,6 +421,7 @@ export class AuthService {
       phone: user.phone,
       isCompanyAdmin: user.isCompanyAdmin,
       isSuperAdmin: user.isSuperAdmin,
+      twoFactorEnabled: user.twoFactorEnabled,
       company: user.company,
       role: user.role,
     };

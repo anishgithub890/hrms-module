@@ -14,6 +14,7 @@ export interface ApiResponse<T = any> {
 
 // User Types
 export interface User {
+  twoFactorEnabled?: boolean;
   id: string;
   email: string;
   firstName: string;
