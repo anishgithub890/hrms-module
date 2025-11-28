@@ -704,6 +704,14 @@ CREATE TABLE IF NOT EXISTS `payrolls` (
   `otherAllowances` DECIMAL(10,2) NULL,
   `payrollTemplateId` VARCHAR(191) NULL,
   `countryCode` VARCHAR(191) NULL,
+  `isScheduled` BOOLEAN NOT NULL DEFAULT FALSE,
+  `scheduledAt` DATETIME(3) NULL,
+  `isAutoProcessed` BOOLEAN NOT NULL DEFAULT FALSE,
+  `autoProcessedAt` DATETIME(3) NULL,
+  `isPaymentScheduled` BOOLEAN NOT NULL DEFAULT FALSE,
+  `paymentScheduledAt` DATETIME(3) NULL,
+  `isAutoPaid` BOOLEAN NOT NULL DEFAULT FALSE,
+  `autoPaidAt` DATETIME(3) NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   `updatedAt` DATETIME(3) NOT NULL,
   PRIMARY KEY (`id`),
@@ -775,6 +783,33 @@ CREATE TABLE IF NOT EXISTS `payments` (
   KEY `payments_invoiceId_idx` (`invoiceId`),
   KEY `payments_companyId_idx` (`companyId`),
   KEY `payments_status_idx` (`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ==================== NOTIFICATIONS ====================
+
+CREATE TABLE IF NOT EXISTS `notifications` (
+  `id` VARCHAR(191) NOT NULL,
+  `title` VARCHAR(191) NOT NULL,
+  `message` TEXT NOT NULL,
+  `type` VARCHAR(191) NOT NULL DEFAULT 'info',
+  `category` VARCHAR(191) NOT NULL DEFAULT 'general',
+  `priority` VARCHAR(191) NOT NULL DEFAULT 'normal',
+  `isActive` BOOLEAN NOT NULL DEFAULT TRUE,
+  `isGlobal` BOOLEAN NOT NULL DEFAULT FALSE,
+  `startDate` DATETIME(3) NULL,
+  `endDate` DATETIME(3) NULL,
+  `targetCompanyId` VARCHAR(191) NULL,
+  `createdById` VARCHAR(191) NOT NULL,
+  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `updatedAt` DATETIME(3) NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `notifications_isActive_idx` (`isActive`),
+  KEY `notifications_isGlobal_idx` (`isGlobal`),
+  KEY `notifications_targetCompanyId_idx` (`targetCompanyId`),
+  KEY `notifications_category_idx` (`category`),
+  KEY `notifications_startDate_idx` (`startDate`),
+  KEY `notifications_endDate_idx` (`endDate`),
+  KEY `notifications_createdById_idx` (`createdById`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ==================== CURRENCY MANAGEMENT ====================
@@ -1347,6 +1382,37 @@ DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `payroll_templates` ADD CONSTRAINT `payroll_templates_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
+-- Notifications
+SET @tablename = 'notifications';
+SET @constraintname = 'notifications_createdById_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
+   WHERE TABLE_SCHEMA = @dbname 
+   AND TABLE_NAME = @tablename 
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+SET @constraintname = 'notifications_targetCompanyId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
+   WHERE TABLE_SCHEMA = @dbname 
+   AND TABLE_NAME = @tablename 
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `notifications` ADD CONSTRAINT `notifications_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE `notifications` ADD CONSTRAINT `notifications_targetCompanyId_fkey` FOREIGN KEY (`targetCompanyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
 -- Payrolls - Add missing columns if table already exists (migration support)
 SET @tablename = 'payrolls';
 
@@ -1569,6 +1635,118 @@ SET @preparedStatement = (SELECT IF(
    AND COLUMN_NAME = @columnname) > 0,
   'SELECT 1;',
   CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(191) NULL AFTER `payrollTemplateId`;')
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+-- Add isScheduled
+SET @columnname = 'isScheduled';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND COLUMN_NAME = @columnname) > 0,
+  'SELECT 1;',
+  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` BOOLEAN NOT NULL DEFAULT FALSE AFTER `countryCode`;')
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+-- Add scheduledAt
+SET @columnname = 'scheduledAt';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND COLUMN_NAME = @columnname) > 0,
+  'SELECT 1;',
+  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` DATETIME(3) NULL AFTER `isScheduled`;')
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+-- Add isAutoProcessed
+SET @columnname = 'isAutoProcessed';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND COLUMN_NAME = @columnname) > 0,
+  'SELECT 1;',
+  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` BOOLEAN NOT NULL DEFAULT FALSE AFTER `scheduledAt`;')
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+-- Add autoProcessedAt
+SET @columnname = 'autoProcessedAt';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND COLUMN_NAME = @columnname) > 0,
+  'SELECT 1;',
+  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` DATETIME(3) NULL AFTER `isAutoProcessed`;')
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+-- Add isPaymentScheduled
+SET @columnname = 'isPaymentScheduled';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND COLUMN_NAME = @columnname) > 0,
+  'SELECT 1;',
+  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` BOOLEAN NOT NULL DEFAULT FALSE AFTER `autoProcessedAt`;')
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+-- Add paymentScheduledAt
+SET @columnname = 'paymentScheduledAt';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND COLUMN_NAME = @columnname) > 0,
+  'SELECT 1;',
+  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` DATETIME(3) NULL AFTER `isPaymentScheduled`;')
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+-- Add isAutoPaid
+SET @columnname = 'isAutoPaid';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND COLUMN_NAME = @columnname) > 0,
+  'SELECT 1;',
+  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` BOOLEAN NOT NULL DEFAULT FALSE AFTER `paymentScheduledAt`;')
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+-- Add autoPaidAt
+SET @columnname = 'autoPaidAt';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND COLUMN_NAME = @columnname) > 0,
+  'SELECT 1;',
+  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` DATETIME(3) NULL AFTER `isAutoPaid`;')
 ));
 PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;

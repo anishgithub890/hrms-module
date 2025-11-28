@@ -42,7 +42,7 @@ const STAGE_COLORS: Record<string, string> = {
 };
 
 export default function DealsPage() {
-  const { formatCurrency } = useCurrency();
+  const { formatCurrency, currency: defaultCurrency } = useCurrency();
   const [deals, setDeals] = useState<Deal[]>([]);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
@@ -232,7 +232,7 @@ export default function DealsPage() {
             </CardHeader>
             <CardContent className="overflow-hidden">
               <div className="text-xl sm:text-2xl font-bold wrap-break-word min-w-0 leading-tight">
-                {formatCurrency(totalValue)}
+                {formatCurrency(totalValue, defaultCurrency)}
               </div>
               <p className="text-xs text-muted-foreground mt-1">Combined value</p>
             </CardContent>
@@ -244,7 +244,7 @@ export default function DealsPage() {
             </CardHeader>
             <CardContent className="overflow-hidden">
               <div className="text-xl sm:text-2xl font-bold wrap-break-word min-w-0 leading-tight">
-                {formatCurrency(wonValue)}
+                {formatCurrency(wonValue, defaultCurrency)}
               </div>
               <p className="text-xs text-muted-foreground mt-1">{wonDeals.length} won deals</p>
             </CardContent>

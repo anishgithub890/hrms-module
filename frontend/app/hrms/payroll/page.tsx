@@ -27,7 +27,7 @@ import { useCurrency } from '@/lib/contexts/currency-context';
 
 export default function PayrollPage() {
   const { isCompanyAdmin, isSuperAdmin } = useAuth();
-  const { formatCurrency } = useCurrency();
+  const { formatCurrency, currency: defaultCurrency } = useCurrency();
   const canManagePayroll = isCompanyAdmin() || isSuperAdmin();
 
   const [payrolls, setPayrolls] = useState<Payroll[]>([]);
@@ -243,24 +243,24 @@ export default function PayrollPage() {
     {
       key: 'basicSalary',
       header: 'Basic Salary',
-      render: (row: Payroll) => formatCurrency(Number(row.basicSalary)),
+      render: (row: Payroll) => formatCurrency(Number(row.basicSalary), row.currency),
     },
     {
       key: 'allowances',
       header: 'Allowances',
-      render: (row: Payroll) => formatCurrency(Number(row.allowances)),
+      render: (row: Payroll) => formatCurrency(Number(row.allowances), row.currency),
     },
     {
       key: 'deductions',
       header: 'Deductions',
-      render: (row: Payroll) => formatCurrency(Number(row.deductions)),
+      render: (row: Payroll) => formatCurrency(Number(row.deductions), row.currency),
     },
     {
       key: 'netSalary',
       header: 'Net Salary',
       render: (row: Payroll) => (
         <div className="font-semibold text-green-600">
-          {formatCurrency(Number(row.netSalary))}
+          {formatCurrency(Number(row.netSalary), row.currency)}
         </div>
       ),
     },
@@ -498,7 +498,7 @@ export default function PayrollPage() {
                           {getMonthName(payrollToProcess.month)} {payrollToProcess.year}
                         </div>
                         <div className="text-sm font-semibold text-green-600 mt-1">
-                          Net Salary: {formatCurrency(Number(payrollToProcess.netSalary))}
+                          Net Salary: {formatCurrency(Number(payrollToProcess.netSalary), payrollToProcess.currency)}
                         </div>
                       </div>
                     )}
@@ -540,7 +540,7 @@ export default function PayrollPage() {
                           {getMonthName(payrollToMarkPaid.month)} {payrollToMarkPaid.year}
                         </div>
                         <div className="text-sm font-semibold text-green-600 mt-1">
-                          Net Salary: {formatCurrency(Number(payrollToMarkPaid.netSalary))}
+                          Net Salary: {formatCurrency(Number(payrollToMarkPaid.netSalary), payrollToMarkPaid.currency)}
                         </div>
                       </div>
                     )}

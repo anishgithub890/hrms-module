@@ -17,6 +17,7 @@ import roleRoutes from './role.routes';
 import permissionRoutes from './permission.routes';
 import twoFactorRoutes from './twoFactor.routes';
 import sessionRoutes from './session.routes';
+import notificationRoutes from './notification.routes';
 
 const router = Router();
 
@@ -39,6 +40,7 @@ router.use('/roles', roleRoutes);
 router.use('/permissions', permissionRoutes);
 router.use('/two-factor', twoFactorRoutes);
 router.use('/sessions', sessionRoutes);
+router.use('/notifications', notificationRoutes);
 
 export default router;
 

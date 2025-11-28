@@ -107,6 +107,7 @@ LIMIT 999999;
 DELETE FROM `deal_products` WHERE `id` LIKE 'deal_prod_%';
 DELETE FROM `products` WHERE `id` LIKE 'prod_%';
 DELETE FROM `email_templates` WHERE `id` LIKE 'template_%';
+DELETE FROM `notifications` WHERE `id` LIKE 'notif_%';
 DELETE FROM `notes` WHERE `id` LIKE 'note_%';
 DELETE FROM `attachments` WHERE `id` LIKE 'attach_%';
 DELETE FROM `deal_tags` WHERE `id` LIKE 'deal_tag_%';
@@ -451,4 +452,14 @@ INSERT INTO `deal_products` (`id`, `dealId`, `productId`, `quantity`, `unitPrice
 ('deal_prod_002', 'deal_acme_001', 'prod_acme_002', 1, 15000.00, 10.00, 13500.00, 'Annual Support Package with 10% discount', NOW(), NOW()),
 ('deal_prod_003', 'deal_acme_002', 'prod_acme_002', 1, 15000.00, 0.00, 15000.00, 'Annual Support Package', NOW(), NOW())
 ON DUPLICATE KEY UPDATE `totalPrice` = VALUES(`totalPrice`), `updatedAt` = NOW();
+
+-- ==================== SAMPLE NOTIFICATIONS ====================
+-- Sample notifications created by super admin
+
+INSERT INTO `notifications` (`id`, `title`, `message`, `type`, `category`, `priority`, `isActive`, `isGlobal`, `startDate`, `endDate`, `targetCompanyId`, `createdById`, `createdAt`, `updatedAt`) VALUES
+('notif_001', 'System Maintenance Scheduled', 'We will be performing scheduled maintenance on the backend systems on Saturday, June 15th from 2:00 AM to 4:00 AM UTC. The system will be unavailable during this time. We apologize for any inconvenience.', 'maintenance', 'backend_maintenance', 'high', TRUE, TRUE, DATE_SUB(NOW(), INTERVAL 1 DAY), DATE_ADD(NOW(), INTERVAL 7 DAY), NULL, 'super_admin_user', NOW(), NOW()),
+('notif_002', 'Frontend Update Available', 'A new version of the frontend application is now available. Please refresh your browser to get the latest features and improvements.', 'info', 'frontend_maintenance', 'normal', TRUE, TRUE, NOW(), DATE_ADD(NOW(), INTERVAL 3 DAY), NULL, 'super_admin_user', NOW(), NOW()),
+('notif_003', 'New Feature: Auto Payroll Scheduling', 'You can now schedule payrolls to be processed automatically at a specific date and time. Check out the payroll form to schedule your next payroll!', 'success', 'system_update', 'normal', TRUE, TRUE, NOW(), DATE_ADD(NOW(), INTERVAL 14 DAY), NULL, 'super_admin_user', NOW(), NOW()),
+('notif_004', 'Company-Specific Announcement', 'This is a company-specific notification for Acme Corporation. Only users from this company will see this message.', 'info', 'general', 'normal', TRUE, FALSE, NOW(), DATE_ADD(NOW(), INTERVAL 5 DAY), 'comp_sample_1', 'super_admin_user', NOW(), NOW())
+ON DUPLICATE KEY UPDATE `title` = VALUES(`title`), `message` = VALUES(`message`), `updatedAt` = NOW();
 

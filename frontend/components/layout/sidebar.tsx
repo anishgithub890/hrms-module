@@ -26,6 +26,7 @@ import {
   Key,
   Shield,
   Globe,
+  Bell,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -93,6 +94,12 @@ const menuItems = [
     icon: Building2,
     href: '/companies',
     roles: ['super_admin', 'company_admin'],
+  },
+  {
+    title: 'Notifications',
+    icon: Bell,
+    href: '/notifications',
+    roles: ['super_admin'],
   },
   {
     title: 'Import/Export',

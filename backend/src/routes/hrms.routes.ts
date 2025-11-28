@@ -63,6 +63,13 @@ router.post('/payrolls/:id/unlink-transaction', checkPermission('hrms.payroll.up
 router.get('/payrolls/:id/transactions', checkPermission('hrms.payroll.read'), hrmsController.getPayrollTransactions.bind(hrmsController) as any);
 router.get('/payrolls/employee-user-linking-status', checkPermission('hrms.payroll.read'), hrmsController.checkEmployeeUserLinkingEnabled.bind(hrmsController) as any);
 
+// ==================== SCHEDULED PAYROLL ====================
+router.post('/payrolls/:id/schedule', checkPermission('hrms.payroll.update'), hrmsController.schedulePayroll.bind(hrmsController) as any);
+router.post('/payrolls/:id/cancel-schedule', checkPermission('hrms.payroll.update'), hrmsController.cancelScheduledPayroll.bind(hrmsController) as any);
+router.get('/payrolls/scheduled', checkPermission('hrms.payroll.read'), hrmsController.getScheduledPayrolls.bind(hrmsController) as any);
+router.post('/payrolls/:id/schedule-payment', checkPermission('hrms.payroll.update'), hrmsController.schedulePayment.bind(hrmsController) as any);
+router.post('/payrolls/:id/cancel-schedule-payment', checkPermission('hrms.payroll.update'), hrmsController.cancelScheduledPayment.bind(hrmsController) as any);
+
 // ==================== EMPLOYEE-USER LINKING ====================
 router.post('/employees/:id/link-user', checkPermission('hrms.employees.update'), hrmsController.linkEmployeeToUser.bind(hrmsController) as any);
 router.post('/employees/:id/unlink-user', checkPermission('hrms.employees.update'), hrmsController.unlinkEmployeeFromUser.bind(hrmsController) as any);

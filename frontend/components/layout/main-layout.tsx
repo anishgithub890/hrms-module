@@ -3,6 +3,7 @@
 import { Sidebar } from './sidebar';
 import { useAuthStore } from '@/lib/store/auth-store';
 import { useEffect, useState } from 'react';
+import { NotificationBanner } from '@/components/notifications/notification-banner';
 
 export function MainLayout({ children }: { children: React.ReactNode }) {
   const { checkAuth, isAuthenticated, isLoading } = useAuthStore();
@@ -47,7 +48,10 @@ export function MainLayout({ children }: { children: React.ReactNode }) {
     <div className="flex h-screen overflow-hidden">
       <Sidebar />
       <main className="flex-1 overflow-y-auto bg-muted/30">
-        <div className="container mx-auto p-6">{children}</div>
+        <div className="container mx-auto p-6">
+          <NotificationBanner />
+          {children}
+        </div>
       </main>
     </div>
   );

@@ -15,6 +15,7 @@ import { useState, useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { DatePicker } from '@/components/ui/date-picker';
 import { useCurrency } from '@/lib/contexts/currency-context';
+import { SUPPORTED_CURRENCIES, getCurrencySymbol } from '@/lib/utils/currency';
 
 const dealSchema = z.object({
   title: z.string().min(2, 'Deal title is required'),
@@ -128,36 +129,59 @@ export function DealForm({ deal, onSuccess }: DealFormProps) {
 
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label htmlFor="value">Deal Value <span className="text-destructive">*</span></Label>
-              <Input
-                id="value"
-                type="number"
-                step="0.01"
-                {...register('value', { valueAsNumber: true })}
-                min="0"
-              />
+              <Label htmlFor="value">
+                Deal Value <span className="text-destructive">*</span>
+                {watch('currency') && (
+                  <span className="text-muted-foreground ml-2">({getCurrencySymbol(watch('currency') || defaultCurrency)})</span>
+                )}
+              </Label>
+              <div className="relative">
+                {watch('currency') && (
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground font-medium">
+                    {getCurrencySymbol(watch('currency') || defaultCurrency)}
+                  </span>
+                )}
+                <Input
+                  id="value"
+                  type="number"
+                  step="0.01"
+                  {...register('value', { valueAsNumber: true })}
+                  min="0"
+                  className={watch('currency') ? 'pl-8' : ''}
+                />
+              </div>
               {errors.value && (
                 <p className="text-sm text-destructive">{errors.value.message}</p>
               )}
             </div>
             <div className="space-y-2">
               <Label htmlFor="currency">Currency</Label>
-              <Select
-                value={watch('currency') || defaultCurrency}
-                onValueChange={(value) => setValue('currency', value)}
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="AED">AED - UAE Dirham</SelectItem>
-                  <SelectItem value="USD">USD - US Dollar</SelectItem>
-                  <SelectItem value="EUR">EUR - Euro</SelectItem>
-                  <SelectItem value="GBP">GBP - British Pound</SelectItem>
-                  <SelectItem value="INR">INR - Indian Rupee</SelectItem>
-                  <SelectItem value="NPR">NPR - Nepalese Rupee</SelectItem>
-                </SelectContent>
-              </Select>
+              <div className="flex items-center gap-2">
+                <Select
+                  value={watch('currency') || defaultCurrency}
+                  onValueChange={(value) => setValue('currency', value)}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select currency" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {SUPPORTED_CURRENCIES.slice(0, 20).map((curr) => (
+                      <SelectItem key={curr.code} value={curr.code}>
+                        <span className="flex items-center gap-2">
+                          <span className="font-semibold">{curr.code}</span>
+                          <span className="text-muted-foreground">- {curr.name}</span>
+                          <span className="font-medium">({curr.symbol})</span>
+                        </span>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {watch('currency') && (
+                  <div className="px-3 py-2 bg-muted rounded-md border min-w-[80px] text-center">
+                    <span className="text-lg font-semibold">{getCurrencySymbol(watch('currency') || defaultCurrency)}</span>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
 

@@ -13,10 +13,12 @@ import { Payroll, Employee, PayrollTransaction, LeaveRequest } from '@/lib/types
 import toast from 'react-hot-toast';
 import { useState, useEffect, useRef } from 'react';
 import { useCurrency } from '@/lib/contexts/currency-context';
-import { SUPPORTED_CURRENCIES } from '@/lib/utils/currency';
+import { SUPPORTED_CURRENCIES, getCurrencySymbol } from '@/lib/utils/currency';
 import { Badge } from '@/components/ui/badge';
-import { X, Link2, Unlink } from 'lucide-react';
+import { X, Link2, Unlink, Calendar, Clock } from 'lucide-react';
 import { format } from 'date-fns';
+import { Switch } from '@/components/ui/switch';
+import { DatePicker } from '@/components/ui/date-picker';
 
 const payrollSchema = z.object({
   employeeId: z.string().min(1, 'Employee is required'),
@@ -66,6 +68,22 @@ export function PayrollForm({ payroll, employees, onSuccess }: PayrollFormProps)
   const [availableLeaveRequests, setAvailableLeaveRequests] = useState<LeaveRequest[]>([]);
   const [isLoadingTransactions, setIsLoadingTransactions] = useState(false);
   const [selectedEmployeeId, setSelectedEmployeeId] = useState<string>(payroll?.employeeId || '');
+  const [isScheduled, setIsScheduled] = useState<boolean>(payroll?.isScheduled || false);
+  const [scheduledDate, setScheduledDate] = useState<Date | undefined>(
+    payroll?.scheduledAt ? new Date(payroll.scheduledAt) : undefined
+  );
+  const [scheduledTime, setScheduledTime] = useState<string>(
+    payroll?.scheduledAt ? format(new Date(payroll.scheduledAt), 'HH:mm') : '09:00'
+  );
+  const [isScheduling, setIsScheduling] = useState(false);
+  const [isPaymentScheduled, setIsPaymentScheduled] = useState<boolean>(payroll?.isPaymentScheduled || false);
+  const [paymentScheduledDate, setPaymentScheduledDate] = useState<Date | undefined>(
+    payroll?.paymentScheduledAt ? new Date(payroll.paymentScheduledAt) : undefined
+  );
+  const [paymentScheduledTime, setPaymentScheduledTime] = useState<string>(
+    payroll?.paymentScheduledAt ? format(new Date(payroll.paymentScheduledAt), 'HH:mm') : '09:00'
+  );
+  const [isSchedulingPayment, setIsSchedulingPayment] = useState(false);
 
   const {
     register,
@@ -220,6 +238,102 @@ export function PayrollForm({ payroll, employees, onSuccess }: PayrollFormProps)
       fetchAvailableLeaveRequests();
     } catch (error: any) {
       toast.error(error.response?.data?.message || 'Failed to unlink transaction');
+    }
+  };
+
+  const handleSchedulePayroll = async (dateTime?: Date) => {
+    if (!payroll?.id) return;
+    
+    setIsScheduling(true);
+    try {
+      const scheduleDateTime = dateTime || (() => {
+        const dt = scheduledDate || new Date();
+        const [hours, minutes] = scheduledTime.split(':');
+        dt.setHours(parseInt(hours), parseInt(minutes));
+        return dt;
+      })();
+
+      if (scheduleDateTime <= new Date()) {
+        toast.error('Scheduled time must be in the future');
+        setIsScheduling(false);
+        return;
+      }
+
+      await hrmsApi.schedulePayroll(payroll.id, scheduleDateTime.toISOString());
+      setIsScheduled(true);
+      setScheduledDate(scheduleDateTime);
+      setScheduledTime(format(scheduleDateTime, 'HH:mm'));
+      toast.success('Payroll scheduled successfully');
+      onSuccess(); // Refresh to get updated payroll data
+    } catch (error: any) {
+      toast.error(error.response?.data?.message || 'Failed to schedule payroll');
+    } finally {
+      setIsScheduling(false);
+    }
+  };
+
+  const handleCancelSchedule = async () => {
+    if (!payroll?.id) return;
+    
+    setIsScheduling(true);
+    try {
+      await hrmsApi.cancelScheduledPayroll(payroll.id);
+      setIsScheduled(false);
+      setScheduledDate(undefined);
+      toast.success('Scheduled payroll cancelled successfully');
+      onSuccess(); // Refresh to get updated payroll data
+    } catch (error: any) {
+      toast.error(error.response?.data?.message || 'Failed to cancel scheduled payroll');
+    } finally {
+      setIsScheduling(false);
+    }
+  };
+
+  const handleSchedulePayment = async (dateTime?: Date) => {
+    if (!payroll?.id) return;
+    
+    setIsSchedulingPayment(true);
+    try {
+      const scheduleDateTime = dateTime || (() => {
+        const dt = paymentScheduledDate || new Date();
+        const [hours, minutes] = paymentScheduledTime.split(':');
+        dt.setHours(parseInt(hours), parseInt(minutes));
+        return dt;
+      })();
+
+      if (scheduleDateTime <= new Date()) {
+        toast.error('Scheduled time must be in the future');
+        setIsSchedulingPayment(false);
+        return;
+      }
+
+      await hrmsApi.schedulePayment(payroll.id, scheduleDateTime.toISOString());
+      setIsPaymentScheduled(true);
+      setPaymentScheduledDate(scheduleDateTime);
+      setPaymentScheduledTime(format(scheduleDateTime, 'HH:mm'));
+      toast.success('Payment scheduled successfully');
+      onSuccess(); // Refresh to get updated payroll data
+    } catch (error: any) {
+      toast.error(error.response?.data?.message || 'Failed to schedule payment');
+    } finally {
+      setIsSchedulingPayment(false);
+    }
+  };
+
+  const handleCancelSchedulePayment = async () => {
+    if (!payroll?.id) return;
+    
+    setIsSchedulingPayment(true);
+    try {
+      await hrmsApi.cancelScheduledPayment(payroll.id);
+      setIsPaymentScheduled(false);
+      setPaymentScheduledDate(undefined);
+      toast.success('Scheduled payment cancelled successfully');
+      onSuccess(); // Refresh to get updated payroll data
+    } catch (error: any) {
+      toast.error(error.response?.data?.message || 'Failed to cancel scheduled payment');
+    } finally {
+      setIsSchedulingPayment(false);
     }
   };
 
@@ -490,11 +604,20 @@ export function PayrollForm({ payroll, employees, onSuccess }: PayrollFormProps)
                 isEnabled: true,
               }))).map((curr) => (
                 <SelectItem key={curr.code} value={curr.code}>
-                  {curr.code} - {curr.name} ({curr.symbol}){curr.country ? ` - ${curr.country}` : ''}
+                  <span className="flex items-center gap-2">
+                    <span className="font-semibold">{curr.code}</span>
+                    <span className="text-muted-foreground">- {curr.name}</span>
+                    <span className="font-medium">({curr.symbol})</span>
+                  </span>
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
+          {selectedCurrency && (
+            <div className="px-3 py-2 bg-muted rounded-md border min-w-[80px] text-center">
+              <span className="text-lg font-semibold">{getCurrencySymbol(selectedCurrency)}</span>
+            </div>
+          )}
           {isConverting && (
             <span className="text-sm text-muted-foreground">Converting...</span>
           )}
@@ -508,42 +631,81 @@ export function PayrollForm({ payroll, employees, onSuccess }: PayrollFormProps)
 
       <div className="grid grid-cols-3 gap-4">
         <div className="space-y-2">
-          <Label htmlFor="basicSalary">Basic Salary <span className="text-destructive">*</span></Label>
-          <Input
-            id="basicSalary"
-            type="number"
-            step="0.01"
-            {...register('basicSalary', { valueAsNumber: true })}
-            min="0"
-          />
+          <Label htmlFor="basicSalary">
+            Basic Salary <span className="text-destructive">*</span>
+            {selectedCurrency && (
+              <span className="text-muted-foreground ml-2">({getCurrencySymbol(selectedCurrency)})</span>
+            )}
+          </Label>
+          <div className="relative">
+            {selectedCurrency && (
+              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground font-medium">
+                {getCurrencySymbol(selectedCurrency)}
+              </span>
+            )}
+            <Input
+              id="basicSalary"
+              type="number"
+              step="0.01"
+              {...register('basicSalary', { valueAsNumber: true })}
+              min="0"
+              className={selectedCurrency ? 'pl-8' : ''}
+            />
+          </div>
           {errors.basicSalary && (
             <p className="text-sm text-destructive">{errors.basicSalary.message}</p>
           )}
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="allowances">Allowances</Label>
-          <Input
-            id="allowances"
-            type="number"
-            step="0.01"
-            {...register('allowances', { valueAsNumber: true })}
-            min="0"
-          />
+          <Label htmlFor="allowances">
+            Allowances
+            {selectedCurrency && (
+              <span className="text-muted-foreground ml-2">({getCurrencySymbol(selectedCurrency)})</span>
+            )}
+          </Label>
+          <div className="relative">
+            {selectedCurrency && (
+              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground font-medium">
+                {getCurrencySymbol(selectedCurrency)}
+              </span>
+            )}
+            <Input
+              id="allowances"
+              type="number"
+              step="0.01"
+              {...register('allowances', { valueAsNumber: true })}
+              min="0"
+              className={selectedCurrency ? 'pl-8' : ''}
+            />
+          </div>
           {errors.allowances && (
             <p className="text-sm text-destructive">{String(errors.allowances.message || 'Invalid value')}</p>
           )}
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="deductions">Deductions</Label>
-          <Input
-            id="deductions"
-            type="number"
-            step="0.01"
-            {...register('deductions', { valueAsNumber: true })}
-            min="0"
-          />
+          <Label htmlFor="deductions">
+            Deductions
+            {selectedCurrency && (
+              <span className="text-muted-foreground ml-2">({getCurrencySymbol(selectedCurrency)})</span>
+            )}
+          </Label>
+          <div className="relative">
+            {selectedCurrency && (
+              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground font-medium">
+                {getCurrencySymbol(selectedCurrency)}
+              </span>
+            )}
+            <Input
+              id="deductions"
+              type="number"
+              step="0.01"
+              {...register('deductions', { valueAsNumber: true })}
+              min="0"
+              className={selectedCurrency ? 'pl-8' : ''}
+            />
+          </div>
           {errors.deductions && (
             <p className="text-sm text-destructive">{String(errors.deductions.message || 'Invalid value')}</p>
           )}
@@ -565,14 +727,27 @@ export function PayrollForm({ payroll, employees, onSuccess }: PayrollFormProps)
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="overtimePay">Overtime Pay</Label>
-            <Input
-              id="overtimePay"
-              type="number"
-              step="0.01"
-              {...register('overtimePay', { valueAsNumber: true })}
-              min="0"
-            />
+            <Label htmlFor="overtimePay">
+              Overtime Pay
+              {selectedCurrency && (
+                <span className="text-muted-foreground ml-2">({getCurrencySymbol(selectedCurrency)})</span>
+              )}
+            </Label>
+            <div className="relative">
+              {selectedCurrency && (
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground font-medium">
+                  {getCurrencySymbol(selectedCurrency)}
+                </span>
+              )}
+              <Input
+                id="overtimePay"
+                type="number"
+                step="0.01"
+                {...register('overtimePay', { valueAsNumber: true })}
+                min="0"
+                className={selectedCurrency ? 'pl-8' : ''}
+              />
+            </div>
           </div>
         </div>
       </div>
@@ -582,24 +757,50 @@ export function PayrollForm({ payroll, employees, onSuccess }: PayrollFormProps)
         <h3 className="text-lg font-semibold">Additional Earnings</h3>
         <div className="grid grid-cols-2 gap-4">
           <div className="space-y-2">
-            <Label htmlFor="bonus">Bonus</Label>
-            <Input
-              id="bonus"
-              type="number"
-              step="0.01"
-              {...register('bonus', { valueAsNumber: true })}
-              min="0"
-            />
+            <Label htmlFor="bonus">
+              Bonus
+              {selectedCurrency && (
+                <span className="text-muted-foreground ml-2">({getCurrencySymbol(selectedCurrency)})</span>
+              )}
+            </Label>
+            <div className="relative">
+              {selectedCurrency && (
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground font-medium">
+                  {getCurrencySymbol(selectedCurrency)}
+                </span>
+              )}
+              <Input
+                id="bonus"
+                type="number"
+                step="0.01"
+                {...register('bonus', { valueAsNumber: true })}
+                min="0"
+                className={selectedCurrency ? 'pl-8' : ''}
+              />
+            </div>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="commission">Commission</Label>
-            <Input
-              id="commission"
-              type="number"
-              step="0.01"
-              {...register('commission', { valueAsNumber: true })}
-              min="0"
-            />
+            <Label htmlFor="commission">
+              Commission
+              {selectedCurrency && (
+                <span className="text-muted-foreground ml-2">({getCurrencySymbol(selectedCurrency)})</span>
+              )}
+            </Label>
+            <div className="relative">
+              {selectedCurrency && (
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground font-medium">
+                  {getCurrencySymbol(selectedCurrency)}
+                </span>
+              )}
+              <Input
+                id="commission"
+                type="number"
+                step="0.01"
+                {...register('commission', { valueAsNumber: true })}
+                min="0"
+                className={selectedCurrency ? 'pl-8' : ''}
+              />
+            </div>
           </div>
         </div>
       </div>
@@ -609,44 +810,96 @@ export function PayrollForm({ payroll, employees, onSuccess }: PayrollFormProps)
         <h3 className="text-lg font-semibold">Allowance Breakdown</h3>
         <div className="grid grid-cols-2 gap-4">
           <div className="space-y-2">
-            <Label htmlFor="housingAllowance">Housing Allowance</Label>
-            <Input
-              id="housingAllowance"
-              type="number"
-              step="0.01"
-              {...register('housingAllowance', { valueAsNumber: true })}
-              min="0"
-            />
+            <Label htmlFor="housingAllowance">
+              Housing Allowance
+              {selectedCurrency && (
+                <span className="text-muted-foreground ml-2">({getCurrencySymbol(selectedCurrency)})</span>
+              )}
+            </Label>
+            <div className="relative">
+              {selectedCurrency && (
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground font-medium">
+                  {getCurrencySymbol(selectedCurrency)}
+                </span>
+              )}
+              <Input
+                id="housingAllowance"
+                type="number"
+                step="0.01"
+                {...register('housingAllowance', { valueAsNumber: true })}
+                min="0"
+                className={selectedCurrency ? 'pl-8' : ''}
+              />
+            </div>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="transportAllowance">Transport Allowance</Label>
-            <Input
-              id="transportAllowance"
-              type="number"
-              step="0.01"
-              {...register('transportAllowance', { valueAsNumber: true })}
-              min="0"
-            />
+            <Label htmlFor="transportAllowance">
+              Transport Allowance
+              {selectedCurrency && (
+                <span className="text-muted-foreground ml-2">({getCurrencySymbol(selectedCurrency)})</span>
+              )}
+            </Label>
+            <div className="relative">
+              {selectedCurrency && (
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground font-medium">
+                  {getCurrencySymbol(selectedCurrency)}
+                </span>
+              )}
+              <Input
+                id="transportAllowance"
+                type="number"
+                step="0.01"
+                {...register('transportAllowance', { valueAsNumber: true })}
+                min="0"
+                className={selectedCurrency ? 'pl-8' : ''}
+              />
+            </div>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="medicalAllowance">Medical Allowance</Label>
-            <Input
-              id="medicalAllowance"
-              type="number"
-              step="0.01"
-              {...register('medicalAllowance', { valueAsNumber: true })}
-              min="0"
-            />
+            <Label htmlFor="medicalAllowance">
+              Medical Allowance
+              {selectedCurrency && (
+                <span className="text-muted-foreground ml-2">({getCurrencySymbol(selectedCurrency)})</span>
+              )}
+            </Label>
+            <div className="relative">
+              {selectedCurrency && (
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground font-medium">
+                  {getCurrencySymbol(selectedCurrency)}
+                </span>
+              )}
+              <Input
+                id="medicalAllowance"
+                type="number"
+                step="0.01"
+                {...register('medicalAllowance', { valueAsNumber: true })}
+                min="0"
+                className={selectedCurrency ? 'pl-8' : ''}
+              />
+            </div>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="otherAllowances">Other Allowances</Label>
-            <Input
-              id="otherAllowances"
-              type="number"
-              step="0.01"
-              {...register('otherAllowances', { valueAsNumber: true })}
-              min="0"
-            />
+            <Label htmlFor="otherAllowances">
+              Other Allowances
+              {selectedCurrency && (
+                <span className="text-muted-foreground ml-2">({getCurrencySymbol(selectedCurrency)})</span>
+              )}
+            </Label>
+            <div className="relative">
+              {selectedCurrency && (
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground font-medium">
+                  {getCurrencySymbol(selectedCurrency)}
+                </span>
+              )}
+              <Input
+                id="otherAllowances"
+                type="number"
+                step="0.01"
+                {...register('otherAllowances', { valueAsNumber: true })}
+                min="0"
+                className={selectedCurrency ? 'pl-8' : ''}
+              />
+            </div>
           </div>
         </div>
       </div>
@@ -656,34 +909,73 @@ export function PayrollForm({ payroll, employees, onSuccess }: PayrollFormProps)
         <h3 className="text-lg font-semibold">Deduction Breakdown</h3>
         <div className="grid grid-cols-2 gap-4">
           <div className="space-y-2">
-            <Label htmlFor="taxAmount">Tax Amount</Label>
-            <Input
-              id="taxAmount"
-              type="number"
-              step="0.01"
-              {...register('taxAmount', { valueAsNumber: true })}
-              min="0"
-            />
+            <Label htmlFor="taxAmount">
+              Tax Amount
+              {selectedCurrency && (
+                <span className="text-muted-foreground ml-2">({getCurrencySymbol(selectedCurrency)})</span>
+              )}
+            </Label>
+            <div className="relative">
+              {selectedCurrency && (
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground font-medium">
+                  {getCurrencySymbol(selectedCurrency)}
+                </span>
+              )}
+              <Input
+                id="taxAmount"
+                type="number"
+                step="0.01"
+                {...register('taxAmount', { valueAsNumber: true })}
+                min="0"
+                className={selectedCurrency ? 'pl-8' : ''}
+              />
+            </div>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="insuranceAmount">Insurance Amount</Label>
-            <Input
-              id="insuranceAmount"
-              type="number"
-              step="0.01"
-              {...register('insuranceAmount', { valueAsNumber: true })}
-              min="0"
-            />
+            <Label htmlFor="insuranceAmount">
+              Insurance Amount
+              {selectedCurrency && (
+                <span className="text-muted-foreground ml-2">({getCurrencySymbol(selectedCurrency)})</span>
+              )}
+            </Label>
+            <div className="relative">
+              {selectedCurrency && (
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground font-medium">
+                  {getCurrencySymbol(selectedCurrency)}
+                </span>
+              )}
+              <Input
+                id="insuranceAmount"
+                type="number"
+                step="0.01"
+                {...register('insuranceAmount', { valueAsNumber: true })}
+                min="0"
+                className={selectedCurrency ? 'pl-8' : ''}
+              />
+            </div>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="otherDeductions">Other Deductions</Label>
-            <Input
-              id="otherDeductions"
-              type="number"
-              step="0.01"
-              {...register('otherDeductions', { valueAsNumber: true })}
-              min="0"
-            />
+            <Label htmlFor="otherDeductions">
+              Other Deductions
+              {selectedCurrency && (
+                <span className="text-muted-foreground ml-2">({getCurrencySymbol(selectedCurrency)})</span>
+              )}
+            </Label>
+            <div className="relative">
+              {selectedCurrency && (
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground font-medium">
+                  {getCurrencySymbol(selectedCurrency)}
+                </span>
+              )}
+              <Input
+                id="otherDeductions"
+                type="number"
+                step="0.01"
+                {...register('otherDeductions', { valueAsNumber: true })}
+                min="0"
+                className={selectedCurrency ? 'pl-8' : ''}
+              />
+            </div>
           </div>
         </div>
       </div>
@@ -866,6 +1158,269 @@ export function PayrollForm({ payroll, employees, onSuccess }: PayrollFormProps)
           placeholder="Additional notes about this payroll..."
         />
       </div>
+
+      {/* Auto Payroll Scheduling - Only for saved payrolls */}
+      {payroll?.id && (
+        <div className="space-y-3 border-t pt-4">
+          <div className="flex items-center justify-between">
+            <div className="space-y-0.5">
+              <Label className="text-base font-semibold flex items-center gap-2">
+                <Calendar className="h-4 w-4" />
+                Auto Payroll Scheduling
+              </Label>
+              <p className="text-sm text-muted-foreground">
+                Schedule this payroll to be automatically processed at a specific date and time
+              </p>
+            </div>
+            <Switch
+              checked={isScheduled}
+              onCheckedChange={async (checked) => {
+                if (!payroll?.id) return;
+                
+                if (checked) {
+                  // Enable scheduling UI - show date/time pickers
+                  setIsScheduled(true);
+                  // Set default date if not set
+                  if (!scheduledDate) {
+                    const tomorrow = new Date();
+                    tomorrow.setDate(tomorrow.getDate() + 1);
+                    setScheduledDate(tomorrow);
+                  }
+                } else {
+                  // Cancel scheduling
+                  await handleCancelSchedule();
+                }
+              }}
+              disabled={isScheduling || payroll?.isAutoProcessed}
+            />
+          </div>
+
+          {isScheduled && (
+            <div className="p-4 bg-muted/50 border rounded-md space-y-4">
+              {payroll?.isAutoProcessed ? (
+                <div className="flex items-center gap-2 text-sm">
+                  <Badge variant="default" className="bg-green-600">
+                    Auto Processed
+                  </Badge>
+                  <span className="text-muted-foreground">
+                    This payroll was automatically processed on{' '}
+                    {payroll.autoProcessedAt && format(new Date(payroll.autoProcessedAt), 'MMM dd, yyyy HH:mm')}
+                  </span>
+                </div>
+              ) : (
+                <>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="scheduleDate">Scheduled Date <span className="text-destructive">*</span></Label>
+                      <DatePicker
+                        value={scheduledDate}
+                        onChange={(date) => {
+                          setScheduledDate(date);
+                          if (date && payroll?.id && payroll?.isScheduled) {
+                            // Auto-update schedule if already scheduled
+                            const newDateTime = new Date(date);
+                            const [hours, minutes] = scheduledTime.split(':');
+                            newDateTime.setHours(parseInt(hours), parseInt(minutes));
+                            handleSchedulePayroll(newDateTime);
+                          }
+                        }}
+                        disabled={isScheduling || payroll?.isAutoProcessed}
+                        placeholder="Select date"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="scheduleTime">Scheduled Time <span className="text-destructive">*</span></Label>
+                      <Input
+                        id="scheduleTime"
+                        type="time"
+                        value={scheduledTime}
+                        onChange={(e) => {
+                          setScheduledTime(e.target.value);
+                          if (scheduledDate && payroll?.id && payroll?.isScheduled) {
+                            // Auto-update schedule if already scheduled
+                            const newDateTime = new Date(scheduledDate);
+                            const [hours, minutes] = e.target.value.split(':');
+                            newDateTime.setHours(parseInt(hours), parseInt(minutes));
+                            handleSchedulePayroll(newDateTime);
+                          }
+                        }}
+                        disabled={isScheduling || payroll?.isAutoProcessed}
+                      />
+                    </div>
+                  </div>
+                  {!payroll?.isScheduled && (
+                    <Button
+                      type="button"
+                      onClick={async () => {
+                        if (!scheduledDate) {
+                          toast.error('Please select a date for scheduling');
+                          return;
+                        }
+                        if (!scheduledTime) {
+                          toast.error('Please select a time for scheduling');
+                          return;
+                        }
+                        await handleSchedulePayroll();
+                      }}
+                      disabled={isScheduling || !scheduledDate || !scheduledTime}
+                      className="w-full"
+                    >
+                      <Calendar className="h-4 w-4 mr-2" />
+                      Schedule Payroll
+                    </Button>
+                  )}
+                  {payroll?.scheduledAt && (
+                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                      <Clock className="h-4 w-4" />
+                      <span>
+                        Scheduled for: {format(new Date(payroll.scheduledAt), 'MMM dd, yyyy HH:mm')}
+                      </span>
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Auto Payment Scheduling - Only for processed or paid payrolls */}
+      {payroll?.id && (payroll?.status === 'processed' || payroll?.status === 'paid') && (() => {
+        const isPaid = payroll.status === 'paid';
+        return (
+        <div className="space-y-3 border-t pt-4">
+          <div className="flex items-center justify-between">
+            <div className="space-y-0.5">
+              <Label className="text-base font-semibold flex items-center gap-2">
+                <Calendar className="h-4 w-4" />
+                Auto Payment Scheduling
+              </Label>
+              <p className="text-sm text-muted-foreground">
+                Schedule this payroll to be automatically marked as paid at a specific date and time
+              </p>
+            </div>
+            <Switch
+              checked={isPaymentScheduled}
+              onCheckedChange={async (checked) => {
+                if (!payroll?.id) return;
+                
+                if (checked) {
+                  // Enable scheduling UI - show date/time pickers
+                  setIsPaymentScheduled(true);
+                  // Set default date if not set
+                  if (!paymentScheduledDate) {
+                    const tomorrow = new Date();
+                    tomorrow.setDate(tomorrow.getDate() + 1);
+                    setPaymentScheduledDate(tomorrow);
+                  }
+                } else {
+                  // Cancel scheduling
+                  await handleCancelSchedulePayment();
+                }
+              }}
+              disabled={isSchedulingPayment || payroll?.isAutoPaid || isPaid}
+            />
+          </div>
+
+          {isPaymentScheduled && (
+            <div className="p-4 bg-muted/50 border rounded-md space-y-4">
+              {payroll?.isAutoPaid ? (
+                <div className="flex items-center gap-2 text-sm">
+                  <Badge variant="default" className="bg-green-600">
+                    Auto Paid
+                  </Badge>
+                  <span className="text-muted-foreground">
+                    This payroll was automatically marked as paid on{' '}
+                    {payroll.autoPaidAt && format(new Date(payroll.autoPaidAt), 'MMM dd, yyyy HH:mm')}
+                  </span>
+                </div>
+              ) : isPaid ? (
+                <div className="flex items-center gap-2 text-sm">
+                  <Badge variant="default" className="bg-green-600">
+                    Paid
+                  </Badge>
+                  <span className="text-muted-foreground">
+                    This payroll was marked as paid on{' '}
+                    {payroll.paidAt && format(new Date(payroll.paidAt), 'MMM dd, yyyy HH:mm')}
+                  </span>
+                </div>
+              ) : (
+                <>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="paymentScheduleDate">Scheduled Date <span className="text-destructive">*</span></Label>
+                      <DatePicker
+                        value={paymentScheduledDate}
+                        onChange={(date) => {
+                          setPaymentScheduledDate(date);
+                          if (date && payroll?.id && payroll?.isPaymentScheduled) {
+                            // Auto-update schedule if already scheduled
+                            const newDateTime = new Date(date);
+                            const [hours, minutes] = paymentScheduledTime.split(':');
+                            newDateTime.setHours(parseInt(hours), parseInt(minutes));
+                            handleSchedulePayment(newDateTime);
+                          }
+                        }}
+                        disabled={isSchedulingPayment || payroll?.isAutoPaid || isPaid}
+                        placeholder="Select date"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="paymentScheduleTime">Scheduled Time <span className="text-destructive">*</span></Label>
+                      <Input
+                        id="paymentScheduleTime"
+                        type="time"
+                        value={paymentScheduledTime}
+                        onChange={(e) => {
+                          setPaymentScheduledTime(e.target.value);
+                          if (paymentScheduledDate && payroll?.id && payroll?.isPaymentScheduled) {
+                            // Auto-update schedule if already scheduled
+                            const newDateTime = new Date(paymentScheduledDate);
+                            const [hours, minutes] = e.target.value.split(':');
+                            newDateTime.setHours(parseInt(hours), parseInt(minutes));
+                            handleSchedulePayment(newDateTime);
+                          }
+                        }}
+                        disabled={isSchedulingPayment || payroll?.isAutoPaid || isPaid}
+                      />
+                    </div>
+                  </div>
+                  {!payroll?.isPaymentScheduled && (
+                    <Button
+                      type="button"
+                      onClick={async () => {
+                        if (!paymentScheduledDate) {
+                          toast.error('Please select a date for scheduling');
+                          return;
+                        }
+                        if (!paymentScheduledTime) {
+                          toast.error('Please select a time for scheduling');
+                          return;
+                        }
+                        await handleSchedulePayment();
+                      }}
+                      disabled={isSchedulingPayment || !paymentScheduledDate || !paymentScheduledTime}
+                      className="w-full"
+                    >
+                      <Calendar className="h-4 w-4 mr-2" />
+                      Schedule Payment
+                    </Button>
+                  )}
+                  {payroll?.paymentScheduledAt && (
+                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                      <Clock className="h-4 w-4" />
+                      <span>
+                        Payment scheduled for: {format(new Date(payroll.paymentScheduledAt), 'MMM dd, yyyy HH:mm')}
+                      </span>
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          )}
+        </div>
+        );
+      })()}
 
       <div className="flex justify-end gap-2">
         <Button type="submit" disabled={isLoading}>

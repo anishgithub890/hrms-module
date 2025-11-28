@@ -1,0 +1,144 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+import { X, AlertCircle, Info, CheckCircle, XCircle, AlertTriangle } from 'lucide-react';
+import { notificationApi, Notification } from '@/lib/api/notification';
+import { Card } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { format } from 'date-fns';
+
+const TYPE_ICONS = {
+  info: Info,
+  warning: AlertTriangle,
+  error: XCircle,
+  maintenance: AlertCircle,
+  success: CheckCircle,
+};
+
+const TYPE_COLORS = {
+  info: 'border-blue-200 bg-blue-50',
+  warning: 'border-yellow-200 bg-yellow-50',
+  error: 'border-red-200 bg-red-50',
+  maintenance: 'border-orange-200 bg-orange-50',
+  success: 'border-green-200 bg-green-50',
+};
+
+const TYPE_TEXT_COLORS = {
+  info: 'text-blue-800',
+  warning: 'text-yellow-800',
+  error: 'text-red-800',
+  maintenance: 'text-orange-800',
+  success: 'text-green-800',
+};
+
+export function NotificationBanner() {
+  const [notifications, setNotifications] = useState<Notification[]>([]);
+  const [dismissedIds, setDismissedIds] = useState<string[]>([]);
+
+  useEffect(() => {
+    fetchNotifications();
+    // Refresh notifications every 5 minutes
+    const interval = setInterval(fetchNotifications, 5 * 60 * 1000);
+    return () => clearInterval(interval);
+  }, []);
+
+  const fetchNotifications = async () => {
+    try {
+      const response = await notificationApi.getActiveNotifications();
+      setNotifications(response.data || []);
+    } catch (error) {
+      console.error('Failed to fetch notifications:', error);
+    }
+  };
+
+  const handleDismiss = (id: string) => {
+    setDismissedIds((prev) => [...prev, id]);
+    // Store in localStorage to persist across page reloads
+    const dismissed = JSON.parse(localStorage.getItem('dismissedNotifications') || '[]');
+    dismissed.push(id);
+    localStorage.setItem('dismissedNotifications', JSON.stringify(dismissed));
+  };
+
+  useEffect(() => {
+    // Load dismissed notifications from localStorage
+    const dismissed = JSON.parse(localStorage.getItem('dismissedNotifications') || '[]');
+    setDismissedIds(dismissed);
+  }, []);
+
+  const visibleNotifications = notifications.filter(
+    (n) => !dismissedIds.includes(n.id)
+  );
+
+  if (visibleNotifications.length === 0) {
+    return null;
+  }
+
+  return (
+    <div className="space-y-2 mb-4">
+      {visibleNotifications.map((notification) => {
+        const Icon = TYPE_ICONS[notification.type] || Info;
+        return (
+          <Card
+            key={notification.id}
+            className={`${TYPE_COLORS[notification.type] || TYPE_COLORS.info} border`}
+          >
+            <div className="p-4">
+              <div className="flex items-start gap-3">
+                <Icon
+                  className={`h-5 w-5 mt-0.5 ${
+                    TYPE_TEXT_COLORS[notification.type] || TYPE_TEXT_COLORS.info
+                  }`}
+                />
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex-1">
+                      <h4
+                        className={`font-semibold mb-1 ${
+                          TYPE_TEXT_COLORS[notification.type] || TYPE_TEXT_COLORS.info
+                        }`}
+                      >
+                        {notification.title}
+                      </h4>
+                      <p
+                        className={`text-sm ${
+                          TYPE_TEXT_COLORS[notification.type] || TYPE_TEXT_COLORS.info
+                        }`}
+                      >
+                        {notification.message}
+                      </p>
+                      <div className="flex items-center gap-2 mt-2">
+                        <Badge variant="outline" className="text-xs">
+                          {notification.category.replace('_', ' ')}
+                        </Badge>
+                        {notification.priority === 'urgent' && (
+                          <Badge variant="destructive" className="text-xs">
+                            Urgent
+                          </Badge>
+                        )}
+                        {notification.endDate && (
+                          <span className="text-xs opacity-75">
+                            Until {format(new Date(notification.endDate), 'MMM dd, yyyy')}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => handleDismiss(notification.id)}
+                      className="h-6 w-6 p-0"
+                    >
+                      <X className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </Card>
+        );
+      })}
+    </div>
+  );
+}
+

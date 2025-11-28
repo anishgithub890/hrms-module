@@ -553,6 +553,16 @@ export interface Payroll {
   otherAllowances?: number;
   payrollTemplateId?: string;
   countryCode?: string;
+  // Auto payroll scheduling
+  isScheduled?: boolean;
+  scheduledAt?: string;
+  isAutoProcessed?: boolean;
+  autoProcessedAt?: string;
+  // Auto payment scheduling
+  isPaymentScheduled?: boolean;
+  paymentScheduledAt?: string;
+  isAutoPaid?: boolean;
+  autoPaidAt?: string;
   employee?: {
     id: string;
     employeeId: string;

@@ -37,7 +37,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useAuth } from '@/hooks/use-auth';
 
 export default function LeadsPage() {
-  const { formatCurrency } = useCurrency();
+  const { formatCurrency, currency: defaultCurrency } = useCurrency();
   const { user: currentUser } = useAuth();
   const [leads, setLeads] = useState<Lead[]>([]);
   const [loading, setLoading] = useState(true);
@@ -274,7 +274,7 @@ export default function LeadsPage() {
             </CardHeader>
             <CardContent className="overflow-hidden">
               <div className="text-xl sm:text-2xl font-bold wrap-break-word min-w-0 leading-tight">
-                {formatCurrency(leads.reduce((sum, lead) => sum + (lead.value || 0), 0))}
+                {formatCurrency(leads.reduce((sum, lead) => sum + (lead.value || 0), 0), defaultCurrency)}
               </div>
               <p className="text-xs text-muted-foreground mt-1">Combined value</p>
             </CardContent>
@@ -385,7 +385,7 @@ export default function LeadsPage() {
                   onValueChange={setSelectedUserId}
                   disabled={loadingUsers}
                 >
-                  <SelectTrigger id="assign-user" className="w-full !w-full">
+                  <SelectTrigger id="assign-user" className="w-full">
                     <SelectValue placeholder="Select a team member">
                       {selectedUserId && selectedUserId !== 'unassigned' ? (
                         (() => {

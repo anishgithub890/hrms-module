@@ -8,6 +8,7 @@ import { errorHandler, notFoundHandler } from './utils/errorHandler';
 import { apiLimiter } from './middleware/rateLimiter';
 import logger from './utils/logger';
 import prisma from './config/database';
+import { startScheduler, stopScheduler } from './utils/scheduler';
 
 // Load environment variables
 dotenv.config();
@@ -79,11 +80,15 @@ app.use(errorHandler);
 const server = app.listen(PORT, () => {
   logger.info(`Server running on port ${PORT}`);
   logger.info(`Environment: ${process.env.NODE_ENV || 'development'}`);
+  
+  // Start scheduled payroll processor
+  startScheduler();
 });
 
 // Graceful shutdown
 process.on('SIGTERM', async () => {
   logger.info('SIGTERM signal received: closing HTTP server');
+  stopScheduler();
   server.close(async () => {
     logger.info('HTTP server closed');
     await prisma.$disconnect();
@@ -93,6 +98,7 @@ process.on('SIGTERM', async () => {
 
 process.on('SIGINT', async () => {
   logger.info('SIGINT signal received: closing HTTP server');
+  stopScheduler();
   server.close(async () => {
     logger.info('HTTP server closed');
     await prisma.$disconnect();

@@ -32,7 +32,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { useCurrency } from '@/lib/contexts/currency-context';
 
 export default function AccountsPage() {
-  const { formatCurrency } = useCurrency();
+  const { formatCurrency, currency: defaultCurrency } = useCurrency();
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
@@ -154,7 +154,7 @@ export default function AccountsPage() {
       key: 'revenue',
       header: 'Revenue',
       render: (row: Account) => (
-        row.annualRevenue ? formatCurrency(row.annualRevenue) : '-'
+        row.annualRevenue ? formatCurrency(row.annualRevenue, defaultCurrency) : '-'
       ),
     },
     {
@@ -227,7 +227,7 @@ export default function AccountsPage() {
             </CardHeader>
             <CardContent className="overflow-hidden">
               <div className="text-xl sm:text-2xl font-bold wrap-break-word min-w-0 leading-tight">
-                {formatCurrency(totalRevenue)}
+                {formatCurrency(totalRevenue, defaultCurrency)}
               </div>
               <p className="text-xs text-muted-foreground mt-1">Combined annual revenue</p>
             </CardContent>

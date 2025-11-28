@@ -1,9 +1,11 @@
 import { Response, NextFunction } from 'express';
 import { AuthRequest } from '../types';
 import { HRMSService } from '../services/hrms.service';
+import { ScheduledPayrollService } from '../services/scheduled-payroll.service';
 import { sendSuccess, sendError, sendPaginated, getPaginationParams } from '../utils/response';
 
 const hrmsService = new HRMSService();
+const scheduledPayrollService = new ScheduledPayrollService();
 
 export class HRMSController {
   // ==================== EMPLOYEES ====================
@@ -789,6 +791,112 @@ export class HRMSController {
         req.user.companyId
       );
       sendSuccess(res, employee, 'Employee unlinked from user successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // ==================== SCHEDULED PAYROLL ====================
+  async schedulePayroll(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        return sendError(res, 'Unauthorized', 401);
+      }
+
+      const { scheduledAt } = req.body;
+
+      if (!scheduledAt) {
+        return sendError(res, 'scheduledAt is required', 400);
+      }
+
+      const scheduledDate = new Date(scheduledAt);
+      if (isNaN(scheduledDate.getTime())) {
+        return sendError(res, 'Invalid scheduledAt date format', 400);
+      }
+
+      const payroll = await scheduledPayrollService.schedulePayroll(
+        req.params.id,
+        scheduledDate,
+        req.user.companyId
+      );
+      sendSuccess(res, payroll, 'Payroll scheduled successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async cancelScheduledPayroll(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        return sendError(res, 'Unauthorized', 401);
+      }
+
+      const payroll = await scheduledPayrollService.cancelScheduledPayroll(
+        req.params.id,
+        req.user.companyId
+      );
+      sendSuccess(res, payroll, 'Scheduled payroll cancelled successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getScheduledPayrolls(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        return sendError(res, 'Unauthorized', 401);
+      }
+
+      const pagination = getPaginationParams(req.query);
+      const result = await scheduledPayrollService.getScheduledPayrolls(
+        req.user.companyId,
+        pagination
+      );
+      sendPaginated(res, result.data, result.pagination, 'Scheduled payrolls retrieved successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async schedulePayment(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        return sendError(res, 'Unauthorized', 401);
+      }
+
+      const { paymentScheduledAt } = req.body;
+
+      if (!paymentScheduledAt) {
+        return sendError(res, 'paymentScheduledAt is required', 400);
+      }
+
+      const scheduledDate = new Date(paymentScheduledAt);
+      if (isNaN(scheduledDate.getTime())) {
+        return sendError(res, 'Invalid paymentScheduledAt date format', 400);
+      }
+
+      const payroll = await scheduledPayrollService.schedulePayment(
+        req.params.id,
+        scheduledDate,
+        req.user.companyId
+      );
+      sendSuccess(res, payroll, 'Payment scheduled successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async cancelScheduledPayment(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        return sendError(res, 'Unauthorized', 401);
+      }
+
+      const payroll = await scheduledPayrollService.cancelScheduledPayment(
+        req.params.id,
+        req.user.companyId
+      );
+      sendSuccess(res, payroll, 'Scheduled payment cancelled successfully');
     } catch (error) {
       next(error);
     }

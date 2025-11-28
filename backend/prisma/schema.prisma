@@ -63,6 +63,7 @@ model User {
   createdNotes          Note[]            @relation("NoteCreator")
   createdEmailTemplates EmailTemplate[]   @relation("EmailTemplateCreator")
   createdProducts       Product[]         @relation("ProductCreator")
+  createdNotifications  Notification[]    @relation("NotificationCreator")
 
   @@index([companyId])
   @@index([email])
@@ -156,6 +157,7 @@ model Company {
   notes                 Note[]
   emailTemplates        EmailTemplate[]
   products              Product[]
+  notifications         Notification[]
 
   @@index([slug])
   @@index([email])
@@ -966,6 +968,16 @@ model Payroll {
   // Payroll configuration
   payrollTemplateId  String? // Reference to payroll template used
   countryCode        String? // Country-specific payroll rules applied
+  // Auto payroll scheduling
+  isScheduled        Boolean   @default(false) // Whether this payroll is scheduled for auto processing
+  scheduledAt        DateTime? // Date and time when payroll should be auto processed
+  isAutoProcessed    Boolean   @default(false) // Whether payroll was automatically processed
+  autoProcessedAt    DateTime? // When the payroll was automatically processed
+  // Auto payment scheduling
+  isPaymentScheduled Boolean   @default(false) // Whether this payroll is scheduled for auto payment
+  paymentScheduledAt DateTime? // Date and time when payroll should be auto marked as paid
+  isAutoPaid         Boolean   @default(false) // Whether payroll was automatically marked as paid
+  autoPaidAt         DateTime? // When the payroll was automatically marked as paid
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
 
@@ -1499,4 +1511,36 @@ model EditLog {
   @@index([entityType, entityId])
   @@index([createdAt])
   @@map("edit_logs")
+}
+
+// ==================== NOTIFICATIONS ====================
+
+model Notification {
+  id          String   @id @default(cuid())
+  title       String
+  message     String   @db.Text
+  type        String   @default("info") // info, warning, error, maintenance, success
+  category    String   @default("general") // general, backend_maintenance, frontend_maintenance, system_update
+  priority    String   @default("normal") // low, normal, high, urgent
+  isActive    Boolean  @default(true) // Whether notification is currently active
+  isGlobal    Boolean  @default(false) // If true, shown to all users; if false, only to specific companies
+  startDate   DateTime? // When notification should start showing
+  endDate     DateTime? // When notification should stop showing
+  targetCompanyId String? // If not global, which company to show to
+  createdById String // Super admin who created the notification
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  createdBy User    @relation("NotificationCreator", fields: [createdById], references: [id])
+  company   Company? @relation(fields: [targetCompanyId], references: [id], onDelete: Cascade)
+
+  @@index([isActive])
+  @@index([isGlobal])
+  @@index([targetCompanyId])
+  @@index([category])
+  @@index([startDate])
+  @@index([endDate])
+  @@index([createdById])
+  @@map("notifications")
 }

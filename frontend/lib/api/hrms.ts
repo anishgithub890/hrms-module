@@ -154,5 +154,22 @@ export const hrmsApi = {
   unlinkEmployeeFromUser: async (employeeId: string) => {
     return apiClient.post<ApiResponse<Employee>>(`/hrms/employees/${employeeId}/unlink-user`);
   },
+
+  // Scheduled Payroll
+  schedulePayroll: async (payrollId: string, scheduledAt: string) => {
+    return apiClient.post<ApiResponse<Payroll>>(`/hrms/payrolls/${payrollId}/schedule`, { scheduledAt });
+  },
+  cancelScheduledPayroll: async (payrollId: string) => {
+    return apiClient.post<ApiResponse<Payroll>>(`/hrms/payrolls/${payrollId}/cancel-schedule`);
+  },
+  getScheduledPayrolls: async (params?: PaginationParams) => {
+    return apiClient.get<ApiResponse<Payroll[]>>('/hrms/payrolls/scheduled', { params });
+  },
+  schedulePayment: async (payrollId: string, paymentScheduledAt: string) => {
+    return apiClient.post<ApiResponse<Payroll>>(`/hrms/payrolls/${payrollId}/schedule-payment`, { paymentScheduledAt });
+  },
+  cancelScheduledPayment: async (payrollId: string) => {
+    return apiClient.post<ApiResponse<Payroll>>(`/hrms/payrolls/${payrollId}/cancel-schedule-payment`);
+  },
 };
 
