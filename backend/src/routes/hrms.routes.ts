@@ -57,5 +57,15 @@ router.delete('/payrolls/:id', checkPermission('hrms.payroll.delete'), hrmsContr
 router.post('/payrolls/:id/process', checkPermission('hrms.payroll.process'), hrmsController.processPayroll.bind(hrmsController) as any);
 router.post('/payrolls/:id/mark-paid', checkPermission('hrms.payroll.process'), hrmsController.markPayrollAsPaid.bind(hrmsController) as any);
 
+// ==================== PAYROLL TRANSACTION LINKING ====================
+router.post('/payrolls/:id/link-transaction', checkPermission('hrms.payroll.update'), hrmsController.linkTransactionToPayroll.bind(hrmsController) as any);
+router.post('/payrolls/:id/unlink-transaction', checkPermission('hrms.payroll.update'), hrmsController.unlinkTransactionFromPayroll.bind(hrmsController) as any);
+router.get('/payrolls/:id/transactions', checkPermission('hrms.payroll.read'), hrmsController.getPayrollTransactions.bind(hrmsController) as any);
+router.get('/payrolls/employee-user-linking-status', checkPermission('hrms.payroll.read'), hrmsController.checkEmployeeUserLinkingEnabled.bind(hrmsController) as any);
+
+// ==================== EMPLOYEE-USER LINKING ====================
+router.post('/employees/:id/link-user', checkPermission('hrms.employees.update'), hrmsController.linkEmployeeToUser.bind(hrmsController) as any);
+router.post('/employees/:id/unlink-user', checkPermission('hrms.employees.update'), hrmsController.unlinkEmployeeFromUser.bind(hrmsController) as any);
+
 export default router;
 

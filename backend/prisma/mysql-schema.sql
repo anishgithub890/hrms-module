@@ -87,6 +87,7 @@ CREATE TABLE IF NOT EXISTS `companies` (
   `licenseExpiryDate` DATETIME(3) NULL,
   `editLogEnabled` BOOLEAN NOT NULL DEFAULT FALSE,
   `currency` VARCHAR(191) NOT NULL DEFAULT 'AED',
+  `employeeUserLinkingEnabled` BOOLEAN NOT NULL DEFAULT TRUE,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   `updatedAt` DATETIME(3) NOT NULL,
   PRIMARY KEY (`id`),
@@ -710,6 +711,24 @@ CREATE TABLE IF NOT EXISTS `payrolls` (
   KEY `payrolls_companyId_idx` (`companyId`),
   KEY `payrolls_employeeId_idx` (`employeeId`),
   KEY `payrolls_currency_idx` (`currency`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Payroll Transaction Linking - Links payroll to transactions like leave requests
+CREATE TABLE IF NOT EXISTS `payroll_transactions` (
+  `id` VARCHAR(191) NOT NULL,
+  `payrollId` VARCHAR(191) NOT NULL,
+  `transactionType` VARCHAR(191) NOT NULL,
+  `transactionId` VARCHAR(191) NOT NULL,
+  `amount` DECIMAL(10,2) NULL,
+  `notes` TEXT NULL,
+  `companyId` VARCHAR(191) NOT NULL,
+  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `updatedAt` DATETIME(3) NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `payroll_transactions_payrollId_transactionType_transactionId_key` (`payrollId`, `transactionType`, `transactionId`),
+  KEY `payroll_transactions_payrollId_idx` (`payrollId`),
+  KEY `payroll_transactions_transactionType_transactionId_idx` (`transactionType`, `transactionId`),
+  KEY `payroll_transactions_companyId_idx` (`companyId`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ==================== PAYMENT & INVOICE ====================
@@ -1572,6 +1591,53 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `payrolls` ADD CONSTRAINT `payrolls_payrollTemplateId_fkey` FOREIGN KEY (`payrollTemplateId`) REFERENCES `payroll_templates`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- Payroll Transactions
+SET @tablename = 'payroll_transactions';
+SET @constraintname = 'payroll_transactions_payrollId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
+   WHERE TABLE_SCHEMA = @dbname 
+   AND TABLE_NAME = @tablename 
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+SET @constraintname = 'payroll_transactions_companyId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
+   WHERE TABLE_SCHEMA = @dbname 
+   AND TABLE_NAME = @tablename 
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `payroll_transactions` ADD CONSTRAINT `payroll_transactions_payrollId_fkey` FOREIGN KEY (`payrollId`) REFERENCES `payrolls`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE `payroll_transactions` ADD CONSTRAINT `payroll_transactions_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- ==================== COMPANY MIGRATIONS ====================
+-- Add employeeUserLinkingEnabled column to companies table if it doesn't exist
+SET @tablename = 'companies';
+SET @columnname = 'employeeUserLinkingEnabled';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND COLUMN_NAME = @columnname) > 0,
+  'SELECT 1;',
+  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` BOOLEAN NOT NULL DEFAULT TRUE AFTER `currency`;')
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
 
 -- ==================== CRM ENHANCEMENTS MIGRATIONS (MUST RUN BEFORE FOREIGN KEYS) ====================
 

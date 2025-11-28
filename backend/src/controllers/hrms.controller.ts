@@ -560,6 +560,17 @@ export class HRMSController {
       const pagination = getPaginationParams(req.query);
       const filters: any = {};
 
+      // If userId is provided, get payrolls for that user's linked employee
+      if (req.query.userId) {
+        const { payrolls, total } = await hrmsService.getPayrollsByUserId(
+          req.query.userId as string,
+          req.user.companyId,
+          pagination,
+          filters
+        );
+        return sendPaginated(res, payrolls, { ...pagination, total });
+      }
+
       if (req.query.employeeId) filters.employeeId = req.query.employeeId as string;
       if (req.query.month) filters.month = parseInt(req.query.month as string);
       if (req.query.year) filters.year = parseInt(req.query.year as string);
@@ -648,6 +659,136 @@ export class HRMSController {
         req.user.companyId
       );
       sendSuccess(res, payroll, 'Payroll marked as paid successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // ==================== PAYROLL TRANSACTION LINKING ====================
+  async linkTransactionToPayroll(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        return sendError(res, 'Unauthorized', 401);
+      }
+
+      const { transactionType, transactionId, amount, notes } = req.body;
+
+      if (!transactionType || !transactionId) {
+        return sendError(res, 'transactionType and transactionId are required', 400);
+      }
+
+      const result = await hrmsService.linkTransactionToPayroll(
+        req.params.id,
+        transactionType,
+        transactionId,
+        req.user.companyId,
+        amount,
+        notes
+      );
+      sendSuccess(res, result, 'Transaction linked to payroll successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async unlinkTransactionFromPayroll(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        return sendError(res, 'Unauthorized', 401);
+      }
+
+      const { transactionType, transactionId } = req.body;
+
+      if (!transactionType || !transactionId) {
+        return sendError(res, 'transactionType and transactionId are required', 400);
+      }
+
+      const result = await hrmsService.unlinkTransactionFromPayroll(
+        req.params.id,
+        transactionType,
+        transactionId,
+        req.user.companyId
+      );
+      sendSuccess(res, result, 'Transaction unlinked from payroll successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getPayrollTransactions(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        return sendError(res, 'Unauthorized', 401);
+      }
+
+      const transactions = await hrmsService.getPayrollTransactions(
+        req.params.id,
+        req.user.companyId
+      );
+      sendSuccess(res, transactions, 'Payroll transactions retrieved successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async checkEmployeeUserLinkingEnabled(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        return sendError(res, 'Unauthorized', 401);
+      }
+
+      const enabled = await hrmsService.checkEmployeeUserLinkingEnabled(req.user.companyId);
+      sendSuccess(res, { enabled }, 'Employee-user linking status retrieved successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // ==================== EMPLOYEE-USER LINKING ====================
+  async linkEmployeeToUser(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        return sendError(res, 'Unauthorized', 401);
+      }
+
+      // Only admins can link employees to users
+      if (!req.user.isCompanyAdmin && !req.user.isSuperAdmin) {
+        return sendError(res, 'Only admins can link employees to users', 403);
+      }
+
+      const { userId } = req.body;
+
+      if (!userId) {
+        return sendError(res, 'userId is required', 400);
+      }
+
+      const employee = await hrmsService.linkEmployeeToUser(
+        req.params.id,
+        userId,
+        req.user.companyId
+      );
+      sendSuccess(res, employee, 'Employee linked to user successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async unlinkEmployeeFromUser(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        return sendError(res, 'Unauthorized', 401);
+      }
+
+      // Only admins can unlink employees from users
+      if (!req.user.isCompanyAdmin && !req.user.isSuperAdmin) {
+        return sendError(res, 'Only admins can unlink employees from users', 403);
+      }
+
+      const employee = await hrmsService.unlinkEmployeeFromUser(
+        req.params.id,
+        req.user.companyId
+      );
+      sendSuccess(res, employee, 'Employee unlinked from user successfully');
     } catch (error) {
       next(error);
     }

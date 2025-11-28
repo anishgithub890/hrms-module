@@ -1,5 +1,5 @@
 import { apiClient } from '../api-client';
-import { ApiResponse, Employee, Department, Designation, Attendance, LeaveRequest, Payroll, PaginationParams, FilterParams } from '../types';
+import { ApiResponse, Employee, Department, Designation, Attendance, LeaveRequest, Payroll, PayrollTransaction, PaginationParams, FilterParams } from '../types';
 
 export const hrmsApi = {
   // Employees
@@ -126,6 +126,33 @@ export const hrmsApi = {
   },
   markPayrollAsPaid: async (id: string) => {
     return apiClient.post<ApiResponse<Payroll>>(`/hrms/payrolls/${id}/mark-paid`);
+  },
+
+  // Payroll Transaction Linking
+  linkTransactionToPayroll: async (payrollId: string, transactionType: string, transactionId: string, amount?: number, notes?: string) => {
+    return apiClient.post<ApiResponse<PayrollTransaction>>(`/hrms/payrolls/${payrollId}/link-transaction`, {
+      transactionType,
+      transactionId,
+      amount,
+      notes,
+    });
+  },
+  unlinkTransactionFromPayroll: async (payrollId: string, transactionType: string, transactionId: string) => {
+    return apiClient.post<ApiResponse>(`/hrms/payrolls/${payrollId}/unlink-transaction`, {
+      transactionType,
+      transactionId,
+    });
+  },
+  getPayrollTransactions: async (payrollId: string) => {
+    return apiClient.get<ApiResponse<PayrollTransaction[]>>(`/hrms/payrolls/${payrollId}/transactions`);
+  },
+
+  // Employee-User Linking
+  linkEmployeeToUser: async (employeeId: string, userId: string) => {
+    return apiClient.post<ApiResponse<Employee>>(`/hrms/employees/${employeeId}/link-user`, { userId });
+  },
+  unlinkEmployeeFromUser: async (employeeId: string) => {
+    return apiClient.post<ApiResponse<Employee>>(`/hrms/employees/${employeeId}/unlink-user`);
   },
 };
 

@@ -118,6 +118,7 @@ model Company {
   licenseExpiryDate DateTime?
   editLogEnabled    Boolean   @default(false) // Enable/disable edit logging
   currency          String    @default("AED") // Default currency for the company
+  employeeUserLinkingEnabled Boolean @default(true) // Enable/disable employee-user linking for transactions
   createdAt         DateTime  @default(now())
   updatedAt         DateTime  @updatedAt
 
@@ -137,6 +138,7 @@ model Company {
   leaveConfiguration    LeaveConfiguration?
   leaveTypes            LeaveType[]
   payrolls              Payroll[]
+  payrollTransactions   PayrollTransaction[]
   invoices              Invoice[]
   currencyExchangeRates CurrencyExchangeRate[]
   payrollConfigurations PayrollConfiguration[]
@@ -971,12 +973,36 @@ model Payroll {
   employee        Employee         @relation(fields: [employeeId], references: [id], onDelete: Cascade)
   company         Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
   payrollTemplate PayrollTemplate? @relation(fields: [payrollTemplateId], references: [id], onDelete: SetNull)
+  transactions    PayrollTransaction[]
 
   @@unique([employeeId, month, year])
   @@index([companyId])
   @@index([employeeId])
   @@index([currency])
   @@map("payrolls")
+}
+
+// Payroll Transaction Linking - Links payroll to transactions like leave requests
+model PayrollTransaction {
+  id            String   @id @default(cuid())
+  payrollId     String
+  transactionType String // leave_request, attendance, etc.
+  transactionId String // ID of the linked transaction (e.g., leave request ID)
+  amount        Decimal? @db.Decimal(10, 2) // Optional: amount associated with this transaction
+  notes         String?  @db.Text
+  companyId     String
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  // Relations
+  payroll Payroll @relation(fields: [payrollId], references: [id], onDelete: Cascade)
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([payrollId, transactionType, transactionId])
+  @@index([payrollId])
+  @@index([transactionType, transactionId])
+  @@index([companyId])
+  @@map("payroll_transactions")
 }
 
 // Currency Exchange Rates for real-time conversion

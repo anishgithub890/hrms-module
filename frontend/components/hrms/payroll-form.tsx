@@ -9,11 +9,14 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { hrmsApi } from '@/lib/api/hrms';
-import { Payroll, Employee } from '@/lib/types';
+import { Payroll, Employee, PayrollTransaction, LeaveRequest } from '@/lib/types';
 import toast from 'react-hot-toast';
 import { useState, useEffect, useRef } from 'react';
 import { useCurrency } from '@/lib/contexts/currency-context';
 import { SUPPORTED_CURRENCIES } from '@/lib/utils/currency';
+import { Badge } from '@/components/ui/badge';
+import { X, Link2, Unlink } from 'lucide-react';
+import { format } from 'date-fns';
 
 const payrollSchema = z.object({
   employeeId: z.string().min(1, 'Employee is required'),
@@ -59,6 +62,10 @@ export function PayrollForm({ payroll, employees, onSuccess }: PayrollFormProps)
   const [exchangeRate, setExchangeRate] = useState<number | null>(null);
   const [isConverting, setIsConverting] = useState(false);
   const previousCurrencyRef = useRef<string>(selectedCurrency);
+  const [linkedTransactions, setLinkedTransactions] = useState<PayrollTransaction[]>([]);
+  const [availableLeaveRequests, setAvailableLeaveRequests] = useState<LeaveRequest[]>([]);
+  const [isLoadingTransactions, setIsLoadingTransactions] = useState(false);
+  const [selectedEmployeeId, setSelectedEmployeeId] = useState<string>(payroll?.employeeId || '');
 
   const {
     register,
@@ -117,6 +124,7 @@ export function PayrollForm({ payroll, employees, onSuccess }: PayrollFormProps)
   const taxAmount = watch('taxAmount') || 0;
   const insuranceAmount = watch('insuranceAmount') || 0;
   const otherDeductions = watch('otherDeductions') || 0;
+  const employeeId = watch('employeeId');
 
   // Calculate totals
   const totalAllowances = Number(allowances) + Number(housingAllowance) + Number(transportAllowance) + Number(medicalAllowance) + Number(otherAllowances);
@@ -128,6 +136,92 @@ export function PayrollForm({ payroll, employees, onSuccess }: PayrollFormProps)
     setGrossSalary(calculatedGross >= 0 ? calculatedGross : 0);
     setNetSalary(calculatedNet >= 0 ? calculatedNet : 0);
   }, [basicSalary, allowances, deductions, overtimeHours, overtimePay, bonus, commission, housingAllowance, transportAllowance, medicalAllowance, otherAllowances, taxAmount, insuranceAmount, otherDeductions, calculatedGross, calculatedNet]);
+
+  // Update selected employee ID when form changes
+  useEffect(() => {
+    if (employeeId) {
+      setSelectedEmployeeId(employeeId);
+    }
+  }, [employeeId]);
+
+  // Fetch linked transactions when payroll exists
+  useEffect(() => {
+    if (payroll?.id) {
+      fetchLinkedTransactions();
+    }
+  }, [payroll?.id]);
+
+  // Fetch available leave requests for the selected employee
+  useEffect(() => {
+    if (selectedEmployeeId) {
+      fetchAvailableLeaveRequests();
+    }
+  }, [selectedEmployeeId]);
+
+  // Check if selected employee has a linked user
+  const selectedEmployee = employees.find(emp => emp.id === selectedEmployeeId);
+  const hasEmployeeUserLink = (payroll?.employee?.userId && payroll?.employee?.user) || (selectedEmployee?.userId && selectedEmployee?.user);
+
+  const fetchLinkedTransactions = async () => {
+    if (!payroll?.id) return;
+    setIsLoadingTransactions(true);
+    try {
+      const response = await hrmsApi.getPayrollTransactions(payroll.id);
+      setLinkedTransactions(response.data || []);
+    } catch (error: any) {
+      console.error('Failed to fetch transactions:', error);
+    } finally {
+      setIsLoadingTransactions(false);
+    }
+  };
+
+  const fetchAvailableLeaveRequests = async () => {
+    if (!selectedEmployeeId) return;
+    try {
+      const response = await hrmsApi.getLeaveRequests({
+        employeeId: selectedEmployeeId,
+        status: 'approved',
+        limit: 100,
+      });
+      // Filter out already linked leave requests
+      const linkedLeaveRequestIds = linkedTransactions
+        .filter(tx => tx.transactionType === 'leave_request')
+        .map(tx => tx.transactionId);
+      const available = (response.data || []).filter(
+        lr => !linkedLeaveRequestIds.includes(lr.id)
+      );
+      setAvailableLeaveRequests(available);
+    } catch (error: any) {
+      console.error('Failed to fetch leave requests:', error);
+    }
+  };
+
+  const handleLinkTransaction = async (transactionType: string, transactionId: string) => {
+    if (!payroll?.id) {
+      toast.error('Please save the payroll first before linking transactions');
+      return;
+    }
+    try {
+      await hrmsApi.linkTransactionToPayroll(payroll.id, transactionType, transactionId);
+      toast.success('Transaction linked successfully');
+      fetchLinkedTransactions();
+      fetchAvailableLeaveRequests();
+    } catch (error: any) {
+      toast.error(error.response?.data?.message || 'Failed to link transaction');
+    }
+  };
+
+  const handleUnlinkTransaction = async (transactionType: string, transactionId: string) => {
+    if (!payroll?.id) return;
+    try {
+      await hrmsApi.unlinkTransactionFromPayroll(payroll.id, transactionType, transactionId);
+      toast.success('Transaction unlinked successfully');
+      fetchLinkedTransactions();
+      fetchAvailableLeaveRequests();
+    } catch (error: any) {
+      toast.error(error.response?.data?.message || 'Failed to unlink transaction');
+    }
+  };
 
   // Fetch exchange rate when currency changes
   useEffect(() => {
@@ -662,6 +756,105 @@ export function PayrollForm({ payroll, employees, onSuccess }: PayrollFormProps)
             </p>
           )}
         </div>
+      </div>
+
+      {/* Linked Transactions */}
+      <div className="space-y-3 border-t pt-4">
+        <h3 className="text-lg font-semibold">Linked Transactions</h3>
+
+        {payroll?.id ? (
+          <>
+            {isLoadingTransactions ? (
+              <p className="text-sm text-muted-foreground">Loading transactions...</p>
+            ) : linkedTransactions.length > 0 ? (
+              <div className="space-y-2">
+                {linkedTransactions.map((tx) => (
+                  <div
+                    key={tx.id}
+                    className="flex items-center justify-between p-3 bg-muted/50 border rounded-md"
+                  >
+                    <div className="flex-1">
+                      <div className="flex items-center gap-2">
+                        <Badge variant="secondary">{tx.transactionType}</Badge>
+                        {tx.transactionType === 'leave_request' && tx.transactionDetails && (
+                          <span className="text-sm">
+                            {tx.transactionDetails.type} - {tx.transactionDetails.days} days
+                            {tx.transactionDetails.startDate && (
+                              <span className="text-muted-foreground ml-2">
+                                ({format(new Date(tx.transactionDetails.startDate), 'MMM dd')} -{' '}
+                                {format(new Date(tx.transactionDetails.endDate), 'MMM dd')})
+                              </span>
+                            )}
+                          </span>
+                        )}
+                      </div>
+                      {tx.notes && (
+                        <p className="text-xs text-muted-foreground mt-1">{tx.notes}</p>
+                      )}
+                    </div>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => handleUnlinkTransaction(tx.transactionType, tx.transactionId)}
+                    >
+                      <Unlink className="h-4 w-4" />
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-sm text-muted-foreground">No transactions linked</p>
+            )}
+
+            {/* Link Leave Requests */}
+            {selectedEmployeeId && hasEmployeeUserLink && availableLeaveRequests.length > 0 && (
+              <div className="space-y-2">
+                <Label>Link Leave Request</Label>
+                <div className="space-y-2">
+                  {availableLeaveRequests.map((lr) => (
+                    <div
+                      key={lr.id}
+                      className="flex items-center justify-between p-2 bg-muted/30 border rounded-md"
+                    >
+                      <div className="flex-1">
+                        <div className="flex items-center gap-2">
+                          <Badge variant="outline">{lr.type}</Badge>
+                          <span className="text-sm">
+                            {lr.days} days - {format(new Date(lr.startDate), 'MMM dd')} to{' '}
+                            {format(new Date(lr.endDate), 'MMM dd')}
+                          </span>
+                        </div>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleLinkTransaction('leave_request', lr.id)}
+                      >
+                        <Link2 className="h-4 w-4 mr-1" />
+                        Link
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+            {selectedEmployeeId && !hasEmployeeUserLink && (
+              <div className="p-3 bg-blue-50 border border-blue-200 rounded-md mt-4">
+                <p className="text-sm text-blue-800">
+                  <strong>Transaction Linking:</strong> To link transactions (like leave requests) to this payroll, 
+                  the employee must first be linked to a user account. 
+                  Please link the employee to a user in the employee management section.
+                </p>
+              </div>
+            )}
+          </>
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            Save the payroll first to link transactions
+          </p>
+        )}
       </div>
 
       <div className="space-y-2">

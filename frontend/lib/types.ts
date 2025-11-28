@@ -52,6 +52,7 @@ export interface Company {
   subscriptionPlan: 'basic' | 'premium' | 'enterprise';
   licenseExpiryDate?: string;
   editLogEnabled: boolean;
+  employeeUserLinkingEnabled?: boolean; // Enable/disable employee-user linking for transactions
   currency?: string; // Currency preference for the company
   _count?: {
     users?: number;
@@ -509,6 +510,19 @@ export interface LeaveType {
   updatedAt: string;
 }
 
+export interface PayrollTransaction {
+  id: string;
+  payrollId: string;
+  transactionType: string; // 'leave_request', 'attendance', etc.
+  transactionId: string;
+  amount?: number;
+  notes?: string;
+  companyId: string;
+  transactionDetails?: any; // Enriched transaction details
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface Payroll {
   id: string;
   employeeId: string;
@@ -544,7 +558,15 @@ export interface Payroll {
     employeeId: string;
     firstName: string;
     lastName: string;
+    userId?: string;
+    user?: {
+      id: string;
+      email: string;
+      firstName: string;
+      lastName: string;
+    };
   };
+  transactions?: PayrollTransaction[];
   createdAt: string;
   updatedAt: string;
 }

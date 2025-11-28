@@ -22,6 +22,7 @@ export default function SettingsPage() {
   const [saving, setSaving] = useState(false);
   const [settings, setSettings] = useState({
     editLogEnabled: false,
+    employeeUserLinkingEnabled: true,
     currency: 'AED',
     notifications: {
       email: true,
@@ -78,6 +79,7 @@ export default function SettingsPage() {
         setSettings(prev => ({
           ...prev,
           editLogEnabled: company.editLogEnabled ?? false,
+          employeeUserLinkingEnabled: company.employeeUserLinkingEnabled ?? true,
           currency: company.currency || 'AED',
         }));
       } else {
@@ -85,6 +87,7 @@ export default function SettingsPage() {
         setSettings(prev => ({
           ...prev,
           editLogEnabled: false,
+          employeeUserLinkingEnabled: true,
           currency: 'AED',
         }));
       }
@@ -127,6 +130,13 @@ export default function SettingsPage() {
         await companyApi.enableEditLog();
       } else {
         await companyApi.disableEditLog();
+      }
+
+      // Update employee-user linking setting separately
+      if (settings.employeeUserLinkingEnabled) {
+        await companyApi.enableEmployeeUserLinking();
+      } else {
+        await companyApi.disableEmployeeUserLinking();
       }
 
       // Update currency context if currency changed
@@ -285,6 +295,20 @@ export default function SettingsPage() {
                   id="editLogEnabled"
                   checked={settings.editLogEnabled}
                   onCheckedChange={(checked) => setSettings(prev => ({ ...prev, editLogEnabled: checked }))}
+                />
+              </div>
+              <Separator />
+              <div className="flex items-center justify-between">
+                <div className="space-y-0.5 flex-1">
+                  <Label htmlFor="employeeUserLinkingEnabled">Employee-User Linking</Label>
+                  <p className="text-sm text-muted-foreground">
+                    Enable linking employees to company users for transaction tracking (e.g., linking leave requests to payroll)
+                  </p>
+                </div>
+                <Switch
+                  id="employeeUserLinkingEnabled"
+                  checked={settings.employeeUserLinkingEnabled}
+                  onCheckedChange={(checked) => setSettings(prev => ({ ...prev, employeeUserLinkingEnabled: checked }))}
                 />
               </div>
             </CardContent>

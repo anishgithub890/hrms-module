@@ -37,5 +37,16 @@ export const companyApi = {
   getEditLogStatus: async () => {
     return apiClient.get<ApiResponse<{ editLogEnabled: boolean }>>('/company/edit-log/status');
   },
+
+  // Employee-User Linking Settings
+  enableEmployeeUserLinking: async () => {
+    return apiClient.post<ApiResponse<Company>>('/company/employee-user-linking/enable');
+  },
+  disableEmployeeUserLinking: async () => {
+    return apiClient.post<ApiResponse<Company>>('/company/employee-user-linking/disable');
+  },
+  getEmployeeUserLinkingStatus: async () => {
+    return apiClient.get<ApiResponse<{ employeeUserLinkingEnabled: boolean }>>('/company/employee-user-linking/status');
+  },
 };
 

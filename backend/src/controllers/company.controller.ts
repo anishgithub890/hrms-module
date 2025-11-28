@@ -73,6 +73,71 @@ export class CompanyController {
     }
   }
 
+  async enableEmployeeUserLinking(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        return sendError(res, 'Unauthorized', 401);
+      }
+
+      // Only super admin or company admin can enable employee-user linking
+      if (!req.user.isSuperAdmin && !req.user.isCompanyAdmin) {
+        return sendError(res, 'Insufficient permissions', 403);
+      }
+
+      const company = await prisma.company.update({
+        where: { id: req.user.companyId },
+        data: { employeeUserLinkingEnabled: true },
+      });
+
+      sendSuccess(res, company, 'Employee-user linking enabled successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async disableEmployeeUserLinking(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        return sendError(res, 'Unauthorized', 401);
+      }
+
+      // Only super admin or company admin can disable employee-user linking
+      if (!req.user.isSuperAdmin && !req.user.isCompanyAdmin) {
+        return sendError(res, 'Insufficient permissions', 403);
+      }
+
+      const company = await prisma.company.update({
+        where: { id: req.user.companyId },
+        data: { employeeUserLinkingEnabled: false },
+      });
+
+      sendSuccess(res, company, 'Employee-user linking disabled successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getEmployeeUserLinkingStatus(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        return sendError(res, 'Unauthorized', 401);
+      }
+
+      const company = await prisma.company.findUnique({
+        where: { id: req.user.companyId },
+        select: { employeeUserLinkingEnabled: true },
+      });
+
+      if (!company) {
+        throw new AppError('Company not found', 404);
+      }
+
+      sendSuccess(res, { employeeUserLinkingEnabled: company.employeeUserLinkingEnabled });
+    } catch (error) {
+      next(error);
+    }
+  }
+
   // ==================== SUPER ADMIN: COMPANY MANAGEMENT ====================
 
   // Super Admin: Create a new company (license holder)

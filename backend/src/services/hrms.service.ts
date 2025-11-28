@@ -82,6 +82,8 @@ export class HRMSService {
             select: {
               id: true,
               email: true,
+              firstName: true,
+              lastName: true,
             },
           },
         },
@@ -98,6 +100,18 @@ export class HRMSService {
         userId,
         companyId,
       },
+      include: {
+        department: true,
+        designation: true,
+        user: {
+          select: {
+            id: true,
+            email: true,
+            firstName: true,
+            lastName: true,
+          },
+        },
+      },
     });
 
     if (!employee) {
@@ -113,7 +127,14 @@ export class HRMSService {
       include: {
         department: true,
         designation: true,
-        user: true,
+        user: {
+          select: {
+            id: true,
+            email: true,
+            firstName: true,
+            lastName: true,
+          },
+        },
         customFields: {
           include: {
             customField: true,
@@ -150,7 +171,14 @@ export class HRMSService {
       include: {
         department: true,
         designation: true,
-        user: true,
+        user: {
+          select: {
+            id: true,
+            email: true,
+            firstName: true,
+            lastName: true,
+          },
+        },
       },
     });
   }
@@ -1172,6 +1200,15 @@ export class HRMSService {
             employeeId: true,
             firstName: true,
             lastName: true,
+            userId: true,
+            user: {
+              select: {
+                id: true,
+                email: true,
+                firstName: true,
+                lastName: true,
+              },
+            },
           },
         },
         payrollTemplate: {
@@ -1179,6 +1216,11 @@ export class HRMSService {
             id: true,
             name: true,
             description: true,
+          },
+        },
+        transactions: {
+          orderBy: {
+            createdAt: 'desc',
           },
         },
       },
@@ -1189,6 +1231,28 @@ export class HRMSService {
     }
 
     return payroll;
+  }
+
+  // Get payrolls for a specific user (through employee-user link)
+  async getPayrollsByUserId(userId: string, companyId: string, pagination: PaginationParams, filters: any = {}) {
+    // Find employee linked to this user
+    const employee = await prisma.employee.findFirst({
+      where: {
+        userId,
+        companyId,
+      },
+      select: { id: true },
+    });
+
+    if (!employee) {
+      return { payrolls: [], total: 0 };
+    }
+
+    // Get payrolls for this employee
+    return await this.getPayrolls(companyId, pagination, {
+      ...filters,
+      employeeId: employee.id,
+    });
   }
 
   async updatePayroll(id: string, data: any, companyId: string) {
@@ -1362,6 +1426,268 @@ export class HRMSService {
           select: {
             id: true,
             employeeId: true,
+            firstName: true,
+            lastName: true,
+          },
+        },
+      },
+    });
+  }
+
+  // ==================== PAYROLL TRANSACTION LINKING ====================
+  async linkTransactionToPayroll(
+    payrollId: string,
+    transactionType: string,
+    transactionId: string,
+    companyId: string,
+    amount?: number,
+    notes?: string
+  ) {
+    // Verify payroll exists and belongs to company
+    const payroll = await this.getPayrollById(payrollId, companyId);
+
+    // Check if employee-user linking is enabled for the company
+    const company = await prisma.company.findUnique({
+      where: { id: companyId },
+      select: { employeeUserLinkingEnabled: true },
+    });
+
+    if (!company?.employeeUserLinkingEnabled) {
+      throw new AppError('Employee-user linking is disabled for this company', 403);
+    }
+
+    // Verify that the employee has a linked user (required for transaction linking)
+    const employee = await prisma.employee.findUnique({
+      where: { id: payroll.employeeId },
+      select: { id: true, userId: true, user: { select: { id: true, email: true } } },
+    });
+
+    if (!employee) {
+      throw new AppError('Employee not found', 404);
+    }
+
+    if (!employee.userId || !employee.user) {
+      throw new AppError('Employee must be linked to a user before linking transactions to payroll', 400);
+    }
+
+    // Verify the transaction exists and belongs to the same employee
+    if (transactionType === 'leave_request') {
+      const leaveRequest = await prisma.leaveRequest.findFirst({
+        where: {
+          id: transactionId,
+          companyId,
+          employeeId: payroll.employeeId,
+        },
+      });
+
+      if (!leaveRequest) {
+        throw new AppError('Leave request not found or does not belong to this employee', 404);
+      }
+    }
+
+    // Check if link already exists
+    const existing = await prisma.payrollTransaction.findFirst({
+      where: {
+        payrollId,
+        transactionType,
+        transactionId,
+      },
+    });
+
+    if (existing) {
+      throw new AppError('Transaction is already linked to this payroll', 400);
+    }
+
+    return await prisma.payrollTransaction.create({
+      data: {
+        payrollId,
+        transactionType,
+        transactionId,
+        companyId,
+        amount: amount ? amount : null,
+        notes: notes || null,
+      },
+      include: {
+        payroll: {
+          select: {
+            id: true,
+            month: true,
+            year: true,
+            employee: {
+              select: {
+                id: true,
+                employeeId: true,
+                firstName: true,
+                lastName: true,
+              },
+            },
+          },
+        },
+      },
+    });
+  }
+
+  async unlinkTransactionFromPayroll(
+    payrollId: string,
+    transactionType: string,
+    transactionId: string,
+    companyId: string
+  ) {
+    // Verify payroll exists
+    await this.getPayrollById(payrollId, companyId);
+
+    const transaction = await prisma.payrollTransaction.findFirst({
+      where: {
+        payrollId,
+        transactionType,
+        transactionId,
+        companyId,
+      },
+    });
+
+    if (!transaction) {
+      throw new AppError('Transaction link not found', 404);
+    }
+
+    await prisma.payrollTransaction.delete({
+      where: { id: transaction.id },
+    });
+
+    return { message: 'Transaction unlinked successfully' };
+  }
+
+  async getPayrollTransactions(payrollId: string, companyId: string) {
+    // Verify payroll exists
+    await this.getPayrollById(payrollId, companyId);
+
+    const transactions = await prisma.payrollTransaction.findMany({
+      where: {
+        payrollId,
+        companyId,
+      },
+      orderBy: {
+        createdAt: 'desc',
+      },
+    });
+
+    // Enrich with transaction details
+    const enrichedTransactions = await Promise.all(
+      transactions.map(async (tx) => {
+        let transactionDetails: any = null;
+
+        if (tx.transactionType === 'leave_request') {
+          const leaveRequest = await prisma.leaveRequest.findUnique({
+            where: { id: tx.transactionId },
+            select: {
+              id: true,
+              type: true,
+              startDate: true,
+              endDate: true,
+              days: true,
+              status: true,
+              reason: true,
+            },
+          });
+          transactionDetails = leaveRequest;
+        }
+
+        return {
+          ...tx,
+          transactionDetails,
+        };
+      })
+    );
+
+    return enrichedTransactions;
+  }
+
+  async checkEmployeeUserLinkingEnabled(companyId: string): Promise<boolean> {
+    const company = await prisma.company.findUnique({
+      where: { id: companyId },
+      select: { employeeUserLinkingEnabled: true },
+    });
+
+    return company?.employeeUserLinkingEnabled ?? true;
+  }
+
+  async linkEmployeeToUser(employeeId: string, userId: string, companyId: string) {
+    // Check if employee-user linking is enabled
+    const company = await prisma.company.findUnique({
+      where: { id: companyId },
+      select: { employeeUserLinkingEnabled: true },
+    });
+
+    if (!company?.employeeUserLinkingEnabled) {
+      throw new AppError('Employee-user linking is disabled for this company', 403);
+    }
+
+    // Verify employee exists and belongs to company
+    const employee = await this.getEmployeeById(employeeId, companyId);
+
+    // Verify user exists and belongs to company
+    const user = await prisma.user.findFirst({
+      where: {
+        id: userId,
+        companyId,
+      },
+    });
+
+    if (!user) {
+      throw new AppError('User not found or does not belong to this company', 404);
+    }
+
+    // Check if user is already linked to another employee
+    const existingEmployee = await prisma.employee.findFirst({
+      where: {
+        userId,
+        companyId,
+        id: { not: employeeId },
+      },
+    });
+
+    if (existingEmployee) {
+      throw new AppError('User is already linked to another employee', 400);
+    }
+
+    return await prisma.employee.update({
+      where: { id: employeeId },
+      data: { userId },
+      include: {
+        user: {
+          select: {
+            id: true,
+            email: true,
+            firstName: true,
+            lastName: true,
+          },
+        },
+      },
+    });
+  }
+
+  async unlinkEmployeeFromUser(employeeId: string, companyId: string) {
+    // Check if employee-user linking is enabled
+    const company = await prisma.company.findUnique({
+      where: { id: companyId },
+      select: { employeeUserLinkingEnabled: true },
+    });
+
+    if (!company?.employeeUserLinkingEnabled) {
+      throw new AppError('Employee-user linking is disabled for this company', 403);
+    }
+
+    const employee = await this.getEmployeeById(employeeId, companyId);
+
+    return await prisma.employee.update({
+      where: { id: employeeId },
+      data: { userId: null },
+      include: {
+        department: true,
+        designation: true,
+        user: {
+          select: {
+            id: true,
+            email: true,
             firstName: true,
             lastName: true,
           },

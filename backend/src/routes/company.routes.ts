@@ -12,6 +12,11 @@ router.post('/edit-log/enable', companyController.enableEditLog.bind(companyCont
 router.post('/edit-log/disable', companyController.disableEditLog.bind(companyController) as any);
 router.get('/edit-log/status', companyController.getEditLogStatus.bind(companyController) as any);
 
+// ==================== EMPLOYEE-USER LINKING ROUTES ====================
+router.post('/employee-user-linking/enable', companyController.enableEmployeeUserLinking.bind(companyController) as any);
+router.post('/employee-user-linking/disable', companyController.disableEmployeeUserLinking.bind(companyController) as any);
+router.get('/employee-user-linking/status', companyController.getEmployeeUserLinkingStatus.bind(companyController) as any);
+
 // ==================== COMPANY ADMIN: OWN COMPANY ====================
 // Company admin can view and update their own company (limited fields)
 // NOTE: These routes must come before /:id routes to avoid route conflicts
