@@ -40,8 +40,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Badge } from '@/components/ui/badge';
 import { format } from 'date-fns';
 import Link from 'next/link';
+import { useAuth } from '@/hooks/use-auth';
+import { useRealtime } from '@/lib/contexts/realtime-context';
 
 export default function KanbanPage() {
+  const { user } = useAuth();
+  const { subscribe, isConnected } = useRealtime();
   const [boards, setBoards] = useState<KanbanBoard[]>([]);
   const [loading, setLoading] = useState(true);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -65,6 +69,57 @@ export default function KanbanPage() {
   useEffect(() => {
     fetchBoards();
   }, [filterType]);
+
+  // Subscribe to real-time kanban board updates
+  useEffect(() => {
+    if (!isConnected) return;
+
+    // Get companyId from user.companyId or user.company.id
+    const userCompanyId = user?.companyId || user?.company?.id;
+    
+    if (!userCompanyId && !user?.isSuperAdmin) return;
+
+    const unsubscribeCreated = subscribe('kanban_board.created', (event) => {
+      if (!event.data) return;
+
+      if (user?.isSuperAdmin || event.companyId === userCompanyId) {
+        setBoards((prev) => {
+          if (prev.find((b) => b.id === event.entityId)) return prev;
+          return [event.data, ...prev];
+        });
+        toast.success('New kanban board created');
+      }
+    });
+
+    const unsubscribeUpdated = subscribe('kanban_board.updated', (event) => {
+      if (user?.isSuperAdmin || event.companyId === userCompanyId) {
+        setBoards((prev) =>
+          prev.map((b) => (b.id === event.entityId ? event.data : b))
+        );
+        if (selectedBoard?.id === event.entityId) {
+          setSelectedBoard(event.data);
+        }
+        toast.success('Kanban board updated');
+      }
+    });
+
+    const unsubscribeDeleted = subscribe('kanban_board.deleted', (event) => {
+      if (user?.isSuperAdmin || event.companyId === userCompanyId) {
+        setBoards((prev) => prev.filter((b) => b.id !== event.entityId));
+        if (selectedBoard?.id === event.entityId) {
+          setSelectedBoard(null);
+          setIsDialogOpen(false);
+        }
+        toast.success('Kanban board deleted');
+      }
+    });
+
+    return () => {
+      unsubscribeCreated();
+      unsubscribeUpdated();
+      unsubscribeDeleted();
+    };
+  }, [isConnected, subscribe, user?.companyId, user?.company?.id, user?.isSuperAdmin, selectedBoard]);
 
   const handleDeleteClick = (board: KanbanBoard) => {
     setBoardToDelete(board);
@@ -137,7 +192,15 @@ export default function KanbanPage() {
       <div className="space-y-6">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-3xl font-bold tracking-tight">Kanban Boards</h1>
+            <div className="flex items-center gap-3">
+              <h1 className="text-3xl font-bold tracking-tight">Kanban Boards</h1>
+              <div className="flex items-center gap-2">
+                <div className={`h-2 w-2 rounded-full ${isConnected ? 'bg-green-500' : 'bg-red-500'}`} />
+                <span className="text-xs text-muted-foreground">
+                  {isConnected ? 'Live' : 'Offline'}
+                </span>
+              </div>
+            </div>
             <p className="text-muted-foreground mt-1">
               Organize and manage your work with visual boards
             </p>

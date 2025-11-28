@@ -33,9 +33,11 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
+import { useRealtime } from '@/lib/contexts/realtime-context';
 
 export default function LeaveRequestsPage() {
   const { user, isCompanyAdmin, isSuperAdmin } = useAuth();
+  const { subscribe, isConnected } = useRealtime();
   const [leaveRequests, setLeaveRequests] = useState<LeaveRequest[]>([]);
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [loading, setLoading] = useState(true);
@@ -98,6 +100,57 @@ export default function LeaveRequestsPage() {
   useEffect(() => {
     fetchEmployees();
   }, []);
+
+  // Subscribe to real-time leave request updates
+  useEffect(() => {
+    if (!isConnected) return;
+
+    const unsubscribeCreated = subscribe('leave_request.created', (event) => {
+      if (event.companyId === user?.companyId) {
+        setLeaveRequests((prev) => {
+          if (prev.find((lr) => lr.id === event.entityId)) return prev;
+          return [event.data, ...prev];
+        });
+        toast.success('New leave request created');
+      }
+    });
+
+    const unsubscribeUpdated = subscribe('leave_request.updated', (event) => {
+      if (event.companyId === user?.companyId) {
+        setLeaveRequests((prev) =>
+          prev.map((lr) => (lr.id === event.entityId ? event.data : lr))
+        );
+        if (selectedLeaveRequest?.id === event.entityId) {
+          setSelectedLeaveRequest(event.data);
+        }
+      }
+    });
+
+    const unsubscribeApproved = subscribe('leave_request.approved', (event) => {
+      if (event.companyId === user?.companyId) {
+        setLeaveRequests((prev) =>
+          prev.map((lr) => (lr.id === event.entityId ? event.data : lr))
+        );
+        toast.success('Leave request approved');
+      }
+    });
+
+    const unsubscribeRejected = subscribe('leave_request.rejected', (event) => {
+      if (event.companyId === user?.companyId) {
+        setLeaveRequests((prev) =>
+          prev.map((lr) => (lr.id === event.entityId ? event.data : lr))
+        );
+        toast.success('Leave request rejected');
+      }
+    });
+
+    return () => {
+      unsubscribeCreated();
+      unsubscribeUpdated();
+      unsubscribeApproved();
+      unsubscribeRejected();
+    };
+  }, [isConnected, subscribe, user?.companyId, selectedLeaveRequest]);
 
   const handleDeleteClick = (leaveRequest: LeaveRequest) => {
     if (!canManageLeaveRequests) {
@@ -331,7 +384,15 @@ export default function LeaveRequestsPage() {
       <div className="space-y-6">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-3xl font-bold">Leave Requests</h1>
+            <div className="flex items-center gap-3">
+              <h1 className="text-3xl font-bold">Leave Requests</h1>
+              <div className="flex items-center gap-2">
+                <div className={`h-2 w-2 rounded-full ${isConnected ? 'bg-green-500' : 'bg-red-500'}`} />
+                <span className="text-xs text-muted-foreground">
+                  {isConnected ? 'Live' : 'Offline'}
+                </span>
+              </div>
+            </div>
             <p className="text-muted-foreground">Manage employee leave requests</p>
           </div>
           <Button onClick={handleCreate}>

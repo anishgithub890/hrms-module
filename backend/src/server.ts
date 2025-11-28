@@ -3,12 +3,14 @@ import cors from 'cors';
 import helmet from 'helmet';
 import dotenv from 'dotenv';
 import passport from 'passport';
+import { createServer } from 'http';
 import routes from './routes';
 import { errorHandler, notFoundHandler } from './utils/errorHandler';
 import { apiLimiter } from './middleware/rateLimiter';
 import logger from './utils/logger';
 import prisma from './config/database';
 import { startScheduler, stopScheduler } from './utils/scheduler';
+import { initializeSocket } from './config/socket';
 
 // Load environment variables
 dotenv.config();
@@ -76,8 +78,14 @@ app.use(`/api/${API_VERSION}`, routes);
 app.use(notFoundHandler);
 app.use(errorHandler);
 
+// Create HTTP server
+const httpServer = createServer(app);
+
+// Initialize Socket.io
+initializeSocket(httpServer);
+
 // Start server
-const server = app.listen(PORT, () => {
+httpServer.listen(PORT, () => {
   logger.info(`Server running on port ${PORT}`);
   logger.info(`Environment: ${process.env.NODE_ENV || 'development'}`);
   
@@ -89,7 +97,7 @@ const server = app.listen(PORT, () => {
 process.on('SIGTERM', async () => {
   logger.info('SIGTERM signal received: closing HTTP server');
   stopScheduler();
-  server.close(async () => {
+  httpServer.close(async () => {
     logger.info('HTTP server closed');
     await prisma.$disconnect();
     process.exit(0);
@@ -99,7 +107,7 @@ process.on('SIGTERM', async () => {
 process.on('SIGINT', async () => {
   logger.info('SIGINT signal received: closing HTTP server');
   stopScheduler();
-  server.close(async () => {
+  httpServer.close(async () => {
     logger.info('HTTP server closed');
     await prisma.$disconnect();
     process.exit(0);

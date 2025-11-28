@@ -7,6 +7,8 @@ import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { format } from 'date-fns';
+import { useRealtime } from '@/lib/contexts/realtime-context';
+import { useCallback } from 'react';
 
 const TYPE_ICONS = {
   info: Info,
@@ -35,22 +37,67 @@ const TYPE_TEXT_COLORS = {
 export function NotificationBanner() {
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [dismissedIds, setDismissedIds] = useState<string[]>([]);
+  const { subscribe, isConnected } = useRealtime();
 
-  useEffect(() => {
-    fetchNotifications();
-    // Refresh notifications every 5 minutes
-    const interval = setInterval(fetchNotifications, 5 * 60 * 1000);
-    return () => clearInterval(interval);
-  }, []);
-
-  const fetchNotifications = async () => {
+  const fetchNotifications = useCallback(async () => {
     try {
       const response = await notificationApi.getActiveNotifications();
       setNotifications(response.data || []);
     } catch (error) {
       console.error('Failed to fetch notifications:', error);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    fetchNotifications();
+    // Refresh notifications every 5 minutes
+    const interval = setInterval(fetchNotifications, 5 * 60 * 1000);
+    return () => clearInterval(interval);
+  }, [fetchNotifications]);
+
+  // Subscribe to real-time notification updates
+  useEffect(() => {
+    if (!isConnected) return;
+
+    const unsubscribeCreated = subscribe('notification.created', (event) => {
+      // Add new notification if it's active and matches current user's company
+      if (event.data.isActive) {
+        setNotifications((prev) => {
+          // Check if notification already exists
+          if (prev.find((n) => n.id === event.entityId)) {
+            return prev;
+          }
+          return [event.data, ...prev];
+        });
+      }
+      // Refresh to get all active notifications
+      fetchNotifications();
+    });
+
+    const unsubscribeUpdated = subscribe('notification.updated', (event) => {
+      // Update notification in the list
+      setNotifications((prev) =>
+        prev.map((n) => (n.id === event.entityId ? event.data : n))
+      );
+      // If notification is no longer active, remove it
+      if (!event.data.isActive) {
+        setNotifications((prev) => prev.filter((n) => n.id !== event.entityId));
+      }
+      // Refresh to get all active notifications
+      fetchNotifications();
+    });
+
+    const unsubscribeDeleted = subscribe('notification.deleted', (event) => {
+      // Remove notification from the list
+      setNotifications((prev) => prev.filter((n) => n.id !== event.entityId));
+    });
+
+    return () => {
+      unsubscribeCreated();
+      unsubscribeUpdated();
+      unsubscribeDeleted();
+    };
+  }, [isConnected, subscribe, fetchNotifications]);
 
   const handleDismiss = (id: string) => {
     setDismissedIds((prev) => [...prev, id]);

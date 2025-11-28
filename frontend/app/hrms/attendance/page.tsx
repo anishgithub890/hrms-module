@@ -32,9 +32,11 @@ import { useAuth } from '@/hooks/use-auth';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useRealtime } from '@/lib/contexts/realtime-context';
 
 export default function AttendancePage() {
   const { user, isCompanyAdmin, isSuperAdmin } = useAuth();
+  const { subscribe, isConnected } = useRealtime();
   const [attendances, setAttendances] = useState<Attendance[]>([]);
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [loading, setLoading] = useState(true);
@@ -123,6 +125,59 @@ export default function AttendancePage() {
       fetchTodayAttendance();
     }
   }, [employees, user]);
+
+  // Subscribe to real-time attendance updates
+  useEffect(() => {
+    if (!isConnected) return;
+
+    // Get companyId from user.companyId or user.company.id
+    const userCompanyId = user?.companyId || user?.company?.id;
+    
+    if (!userCompanyId && !user?.isSuperAdmin) return;
+
+    const unsubscribeCreated = subscribe('attendance.created', (event) => {
+      if (!event.data) return;
+
+      if (user?.isSuperAdmin || event.companyId === userCompanyId) {
+        setAttendances((prev) => {
+          if (prev.find((a) => a.id === event.entityId)) return prev;
+          return [event.data, ...prev];
+        });
+        fetchTodayAttendance();
+        toast.success('New attendance record created');
+      }
+    });
+
+    const unsubscribeUpdated = subscribe('attendance.updated', (event) => {
+      if (user?.isSuperAdmin || event.companyId === userCompanyId) {
+        setAttendances((prev) =>
+          prev.map((a) => (a.id === event.entityId ? event.data : a))
+        );
+        if (selectedAttendance?.id === event.entityId) {
+          setSelectedAttendance(event.data);
+        }
+        fetchTodayAttendance();
+        toast.success('Attendance updated');
+      }
+    });
+
+    const unsubscribeDeleted = subscribe('attendance.deleted', (event) => {
+      if (user?.isSuperAdmin || event.companyId === userCompanyId) {
+        setAttendances((prev) => prev.filter((a) => a.id !== event.entityId));
+        if (selectedAttendance?.id === event.entityId) {
+          setSelectedAttendance(null);
+          setIsDialogOpen(false);
+        }
+        toast.success('Attendance deleted');
+      }
+    });
+
+    return () => {
+      unsubscribeCreated();
+      unsubscribeUpdated();
+      unsubscribeDeleted();
+    };
+  }, [isConnected, subscribe, user?.companyId, user?.company?.id, user?.isSuperAdmin, selectedAttendance]);
 
   const handleCheckIn = async () => {
     setCheckInLoading(true);
@@ -284,7 +339,15 @@ export default function AttendancePage() {
       <div className="space-y-6">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-3xl font-bold">Attendance</h1>
+            <div className="flex items-center gap-3">
+              <h1 className="text-3xl font-bold">Attendance</h1>
+              <div className="flex items-center gap-2">
+                <div className={`h-2 w-2 rounded-full ${isConnected ? 'bg-green-500' : 'bg-red-500'}`} />
+                <span className="text-xs text-muted-foreground">
+                  {isConnected ? 'Live' : 'Offline'}
+                </span>
+              </div>
+            </div>
             <p className="text-muted-foreground">Manage employee attendance records</p>
           </div>
           <div className="flex gap-2">

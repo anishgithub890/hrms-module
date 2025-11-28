@@ -31,6 +31,8 @@ import { DealForm } from '@/components/crm/deal-form';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useCurrency } from '@/lib/contexts/currency-context';
+import { useAuth } from '@/hooks/use-auth';
+import { useRealtime } from '@/lib/contexts/realtime-context';
 
 const STAGE_COLORS: Record<string, string> = {
   'prospecting': 'bg-blue-100 text-blue-800',
@@ -43,6 +45,8 @@ const STAGE_COLORS: Record<string, string> = {
 
 export default function DealsPage() {
   const { formatCurrency, currency: defaultCurrency } = useCurrency();
+  const { user } = useAuth();
+  const { subscribe, isConnected } = useRealtime();
   const [deals, setDeals] = useState<Deal[]>([]);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
@@ -77,6 +81,69 @@ export default function DealsPage() {
   useEffect(() => {
     fetchDeals();
   }, [page, search, filterStage]);
+
+  // Subscribe to real-time deal updates
+  useEffect(() => {
+    if (!isConnected) return;
+
+    const unsubscribeCreated = subscribe('deal.created', (event) => {
+      if (event.companyId === user?.companyId) {
+        setDeals((prev) => {
+          if (prev.find((d) => d.id === event.entityId)) return prev;
+          return [event.data, ...prev];
+        });
+        toast.success('New deal created');
+      }
+    });
+
+    const unsubscribeUpdated = subscribe('deal.updated', (event) => {
+      if (event.companyId === user?.companyId) {
+        setDeals((prev) =>
+          prev.map((d) => (d.id === event.entityId ? event.data : d))
+        );
+        if (selectedDeal?.id === event.entityId) {
+          setSelectedDeal(event.data);
+        }
+      }
+    });
+
+    const unsubscribeDeleted = subscribe('deal.deleted', (event) => {
+      if (event.companyId === user?.companyId) {
+        setDeals((prev) => prev.filter((d) => d.id !== event.entityId));
+        if (selectedDeal?.id === event.entityId) {
+          setSelectedDeal(null);
+          setIsDialogOpen(false);
+        }
+        toast.success('Deal deleted');
+      }
+    });
+
+    const unsubscribeWon = subscribe('deal.won', (event) => {
+      if (event.companyId === user?.companyId) {
+        setDeals((prev) =>
+          prev.map((d) => (d.id === event.entityId ? event.data : d))
+        );
+        toast.success('Deal won!');
+      }
+    });
+
+    const unsubscribeLost = subscribe('deal.lost', (event) => {
+      if (event.companyId === user?.companyId) {
+        setDeals((prev) =>
+          prev.map((d) => (d.id === event.entityId ? event.data : d))
+        );
+        toast.success('Deal marked as lost');
+      }
+    });
+
+    return () => {
+      unsubscribeCreated();
+      unsubscribeUpdated();
+      unsubscribeDeleted();
+      unsubscribeWon();
+      unsubscribeLost();
+    };
+  }, [isConnected, subscribe, user?.companyId, selectedDeal]);
 
   const handleDeleteClick = (deal: Deal) => {
     setDealToDelete(deal);
@@ -267,7 +334,15 @@ export default function DealsPage() {
           <CardHeader>
             <div className="flex items-center justify-between">
               <div>
-                <CardTitle>All Deals</CardTitle>
+                <div className="flex items-center gap-3">
+                  <CardTitle>All Deals</CardTitle>
+                  <div className="flex items-center gap-2">
+                    <div className={`h-2 w-2 rounded-full ${isConnected ? 'bg-green-500' : 'bg-red-500'}`} />
+                    <span className="text-xs text-muted-foreground">
+                      {isConnected ? 'Live' : 'Offline'}
+                    </span>
+                  </div>
+                </div>
                 <CardDescription>Your sales pipeline</CardDescription>
               </div>
               <Select value={filterStage || 'all'} onValueChange={(value) => setFilterStage(value === 'all' ? '' : value)}>

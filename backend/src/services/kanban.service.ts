@@ -1,5 +1,6 @@
 import prisma from '../config/database';
 import { AppError } from '../utils/errorHandler';
+import { WebhookService } from './webhook.service';
 
 export class KanbanService {
   async createBoard(data: any, companyId: string, userId: string) {
@@ -31,7 +32,12 @@ export class KanbanService {
       }
     }
 
-    return await this.getBoardById(board.id, companyId);
+    const result = await this.getBoardById(board.id, companyId);
+    
+    // Emit webhook for board creation
+    WebhookService.emit('kanban_board.created', 'kanban_board', result.id, companyId, result);
+    
+    return result;
   }
 
   async getBoards(companyId: string, type?: string) {
@@ -105,20 +111,35 @@ export class KanbanService {
 
   async updateBoard(id: string, data: any, companyId: string) {
     await this.getBoardById(id, companyId);
-    return await prisma.kanbanBoard.update({
+    const updated = await prisma.kanbanBoard.update({
       where: { id },
       data,
       include: {
         columns: {
           orderBy: { order: 'asc' },
         },
+        createdBy: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+          },
+        },
       },
     });
+    
+    // Emit webhook for board update
+    WebhookService.emit('kanban_board.updated', 'kanban_board', updated.id, companyId, updated);
+    
+    return updated;
   }
 
   async deleteBoard(id: string, companyId: string) {
-    await this.getBoardById(id, companyId);
+    const board = await this.getBoardById(id, companyId);
     await prisma.kanbanBoard.delete({ where: { id } });
+    
+    // Emit webhook for board deletion
+    WebhookService.emit('kanban_board.deleted', 'kanban_board', id, companyId, { id, name: board.name });
   }
 
   async createColumn(boardId: string, data: any, companyId: string) {
@@ -174,7 +195,7 @@ export class KanbanService {
       _max: { order: true },
     });
 
-    return await prisma.kanbanCard.create({
+    const card = await prisma.kanbanCard.create({
       data: {
         ...data,
         boardId,
@@ -199,6 +220,11 @@ export class KanbanService {
         },
       },
     });
+    
+    // Emit webhook for card creation
+    WebhookService.emit('kanban_card.created', 'kanban_card', card.id, companyId, card);
+    
+    return card;
   }
 
   async updateCard(id: string, data: any, companyId: string) {
@@ -213,14 +239,37 @@ export class KanbanService {
       throw new AppError('Card not found', 404);
     }
 
-    return await prisma.kanbanCard.update({
+    const updated = await prisma.kanbanCard.update({
       where: { id },
       data,
       include: {
-        assignedTo: true,
-        createdBy: true,
+        assignedTo: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+          },
+        },
+        createdBy: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+          },
+        },
+        board: {
+          select: {
+            id: true,
+            companyId: true,
+          },
+        },
       },
     });
+    
+    // Emit webhook for card update
+    WebhookService.emit('kanban_card.updated', 'kanban_card', updated.id, companyId, updated);
+    
+    return updated;
   }
 
   async moveCard(id: string, columnId: string, order: number, companyId: string) {
@@ -246,13 +295,40 @@ export class KanbanService {
       },
     });
 
-    return await prisma.kanbanCard.update({
+    const updated = await prisma.kanbanCard.update({
       where: { id },
       data: {
         columnId,
         order,
       },
+      include: {
+        assignedTo: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+          },
+        },
+        createdBy: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+          },
+        },
+        board: {
+          select: {
+            id: true,
+            companyId: true,
+          },
+        },
+      },
     });
+    
+    // Emit webhook for card move
+    WebhookService.emit('kanban_card.moved', 'kanban_card', updated.id, companyId, updated);
+    
+    return updated;
   }
 
   async deleteCard(id: string, companyId: string) {
@@ -268,6 +344,9 @@ export class KanbanService {
     }
 
     await prisma.kanbanCard.delete({ where: { id } });
+    
+    // Emit webhook for card deletion
+    WebhookService.emit('kanban_card.deleted', 'kanban_card', id, companyId, { id, boardId: card.boardId });
   }
 }
 

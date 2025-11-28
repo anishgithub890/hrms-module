@@ -29,9 +29,12 @@ import {
 } from '@/components/ui/alert-dialog';
 import { EmployeeForm } from '@/components/hrms/employee-form';
 import { useAuth } from '@/hooks/use-auth';
+import { useRealtime } from '@/lib/contexts/realtime-context';
 
 export default function EmployeesPage() {
   const { user, isCompanyAdmin, isSuperAdmin } = useAuth();
+  const { subscribe, isConnected } = useRealtime();
+
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
@@ -65,6 +68,92 @@ export default function EmployeesPage() {
   useEffect(() => {
     fetchEmployees();
   }, [page, search]);
+
+  // Subscribe to real-time employee updates
+  useEffect(() => {
+    if (!isConnected) return;
+
+    // Get companyId from user.companyId or user.company.id
+    const userCompanyId = user?.companyId || user?.company?.id;
+    
+    if (!userCompanyId && !user?.isSuperAdmin) return;
+
+    const unsubscribeCreated = subscribe('employee.created', (event) => {
+      if (!event.data) return;
+
+      // Process event if company matches or user is super admin
+      if (user?.isSuperAdmin || event.companyId === userCompanyId) {
+        setEmployees((prev) => {
+          // Check if employee already exists
+          if (prev.find((e) => e.id === event.entityId)) {
+            return prev;
+          }
+          // Only add to first page, otherwise update total
+          if (page === 1) {
+            return [event.data, ...prev];
+          } else {
+            setTotal((prevTotal) => prevTotal + 1);
+            return prev;
+          }
+        });
+        toast.success(`New employee added: ${event.data.firstName} ${event.data.lastName}`);
+      }
+    });
+
+    const unsubscribeUpdated = subscribe('employee.updated', (event) => {
+      if (user?.isSuperAdmin || event.companyId === userCompanyId) {
+        setEmployees((prev) =>
+          prev.map((e) => (e.id === event.entityId ? event.data : e))
+        );
+        if (selectedEmployee?.id === event.entityId) {
+          setSelectedEmployee(event.data);
+        }
+        toast.success('Employee updated');
+      }
+    });
+
+    const unsubscribeDeleted = subscribe('employee.deleted', (event) => {
+      if (user?.isSuperAdmin || event.companyId === userCompanyId) {
+        setEmployees((prev) => {  
+          const filtered = prev.filter((e) => e.id !== event.entityId);
+          // Update total count
+          setTotal((prevTotal) => Math.max(0, prevTotal - 1));
+          return filtered;
+        });
+        if (selectedEmployee?.id === event.entityId) {
+          setSelectedEmployee(null);
+          setIsDialogOpen(false);
+        }
+        toast.success('Employee deleted');
+      }
+    });
+
+    const unsubscribeLinked = subscribe('employee.linked', (event) => {
+      if (user?.isSuperAdmin || event.companyId === userCompanyId) {
+        setEmployees((prev) =>
+          prev.map((e) => (e.id === event.entityId ? event.data : e))
+        );
+        toast.success('Employee linked to user account');
+      }
+    });
+
+    const unsubscribeUnlinked = subscribe('employee.unlinked', (event) => {
+      if (user?.isSuperAdmin || event.companyId === userCompanyId) {
+        setEmployees((prev) =>
+          prev.map((e) => (e.id === event.entityId ? event.data : e))
+        );
+        toast.success('Employee unlinked from user account');
+      }
+    });
+
+    return () => {
+      unsubscribeCreated();
+      unsubscribeUpdated();
+      unsubscribeDeleted();
+      unsubscribeLinked();
+      unsubscribeUnlinked();
+    };
+  }, [isConnected, subscribe, user?.companyId, user?.company?.id, user?.isSuperAdmin, selectedEmployee, page]);
 
   const handleDeleteClick = (employee: Employee) => {
     if (!canManageEmployees) {
@@ -161,7 +250,15 @@ export default function EmployeesPage() {
       <div className="space-y-6">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-3xl font-bold">Employees</h1>
+            <div className="flex items-center gap-3">
+              <h1 className="text-3xl font-bold">Employees</h1>
+              <div className="flex items-center gap-2">
+                <div className={`h-2 w-2 rounded-full ${isConnected ? 'bg-green-500' : 'bg-red-500'}`} />
+                <span className="text-xs text-muted-foreground">
+                  {isConnected ? 'Live' : 'Offline'}
+                </span>
+              </div>
+            </div>
             <p className="text-muted-foreground">Manage your employees</p>
           </div>
           {canManageEmployees && (

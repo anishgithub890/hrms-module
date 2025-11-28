@@ -30,9 +30,13 @@ import {
 import { AccountForm } from '@/components/crm/account-form';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useCurrency } from '@/lib/contexts/currency-context';
+import { useAuth } from '@/hooks/use-auth';
+import { useRealtime } from '@/lib/contexts/realtime-context';
 
 export default function AccountsPage() {
   const { formatCurrency, currency: defaultCurrency } = useCurrency();
+  const { user } = useAuth();
+  const { subscribe, isConnected } = useRealtime();
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
@@ -63,6 +67,49 @@ export default function AccountsPage() {
   useEffect(() => {
     fetchAccounts();
   }, [page, search]);
+
+  // Subscribe to real-time account updates
+  useEffect(() => {
+    if (!isConnected) return;
+
+    const unsubscribeCreated = subscribe('account.created', (event) => {
+      if (event.companyId === user?.companyId) {
+        setAccounts((prev) => {
+          if (prev.find((a) => a.id === event.entityId)) return prev;
+          return [event.data, ...prev];
+        });
+        toast.success('New account created');
+      }
+    });
+
+    const unsubscribeUpdated = subscribe('account.updated', (event) => {
+      if (event.companyId === user?.companyId) {
+        setAccounts((prev) =>
+          prev.map((a) => (a.id === event.entityId ? event.data : a))
+        );
+        if (selectedAccount?.id === event.entityId) {
+          setSelectedAccount(event.data);
+        }
+      }
+    });
+
+    const unsubscribeDeleted = subscribe('account.deleted', (event) => {
+      if (event.companyId === user?.companyId) {
+        setAccounts((prev) => prev.filter((a) => a.id !== event.entityId));
+        if (selectedAccount?.id === event.entityId) {
+          setSelectedAccount(null);
+          setIsDialogOpen(false);
+        }
+        toast.success('Account deleted');
+      }
+    });
+
+    return () => {
+      unsubscribeCreated();
+      unsubscribeUpdated();
+      unsubscribeDeleted();
+    };
+  }, [isConnected, subscribe, user?.companyId, selectedAccount]);
 
   const handleDeleteClick = (account: Account) => {
     setAccountToDelete(account);
@@ -263,8 +310,18 @@ export default function AccountsPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle>All Accounts</CardTitle>
-            <CardDescription>A comprehensive list of all your accounts</CardDescription>
+            <div className="flex items-center justify-between">
+              <div>
+                <CardTitle>All Accounts</CardTitle>
+                <CardDescription>A comprehensive list of all your accounts</CardDescription>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className={`h-2 w-2 rounded-full ${isConnected ? 'bg-green-500' : 'bg-red-500'}`} />
+                <span className="text-xs text-muted-foreground">
+                  {isConnected ? 'Live' : 'Offline'}
+                </span>
+              </div>
+            </div>
           </CardHeader>
           <CardContent>
             <DataTable

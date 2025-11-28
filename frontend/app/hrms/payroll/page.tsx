@@ -24,11 +24,18 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { PayrollForm } from '@/components/hrms/payroll-form';
 import { useCurrency } from '@/lib/contexts/currency-context';
+import { useRealtime } from '@/lib/contexts/realtime-context';
 
 export default function PayrollPage() {
   const { isCompanyAdmin, isSuperAdmin } = useAuth();
   const { formatCurrency, currency: defaultCurrency } = useCurrency();
+  const { subscribe, isConnected } = useRealtime();
   const canManagePayroll = isCompanyAdmin() || isSuperAdmin();
+
+  // Debug connection status
+  useEffect(() => {
+    console.log('🔌 Socket connection status:', isConnected ? '✅ Connected' : '❌ Disconnected');
+  }, [isConnected]);
 
   const [payrolls, setPayrolls] = useState<Payroll[]>([]);
   const [employees, setEmployees] = useState<Employee[]>([]);
@@ -95,6 +102,105 @@ export default function PayrollPage() {
     fetchPayrolls();
     fetchEmployees();
   }, [page, filterEmployeeId, filterMonth, filterYear, filterStatus, search]);
+
+  // Subscribe to real-time payroll updates
+  useEffect(() => {
+    if (!isConnected) {
+      console.log('⏳ Waiting for socket connection...');
+      return;
+    }
+
+    console.log('✅ Socket connected, subscribing to payroll events');
+
+    const unsubscribePayrollCreated = subscribe('payroll.created', (event) => {
+      console.log('📨 Payroll created event received:', event);
+      // Add new payroll to the list if it matches current filters
+      setPayrolls((prev) => {
+        // Check if payroll already exists (avoid duplicates)
+        if (prev.find((p) => p.id === event.entityId)) {
+          return prev;
+        }
+        return [event.data, ...prev];
+      });
+      toast.success('New payroll created');
+    });
+
+    const unsubscribePayrollUpdated = subscribe('payroll.updated', (event) => {
+      console.log('📨 Payroll updated event received:', event);
+      // Update payroll in the list
+      setPayrolls((prev) =>
+        prev.map((p) => (p.id === event.entityId ? event.data : p))
+      );
+      // If this is the currently selected payroll, update it
+      if (selectedPayroll?.id === event.entityId) {
+        setSelectedPayroll(event.data);
+      }
+    });
+
+    const unsubscribePayrollDeleted = subscribe('payroll.deleted', (event) => {
+      // Remove payroll from the list
+      setPayrolls((prev) => prev.filter((p) => p.id !== event.entityId));
+      // If this is the currently selected payroll, clear it
+      if (selectedPayroll?.id === event.entityId) {
+        setSelectedPayroll(null);
+        setFormOpen(false);
+      }
+      toast.success('Payroll deleted');
+    });
+
+    const unsubscribePayrollProcessed = subscribe('payroll.processed', (event) => {
+      // Update payroll status to processed
+      setPayrolls((prev) =>
+        prev.map((p) => (p.id === event.entityId ? { ...p, ...event.data } : p))
+      );
+      if (selectedPayroll?.id === event.entityId) {
+        setSelectedPayroll((prev) => (prev ? { ...prev, ...event.data } : null));
+      }
+      toast.success('Payroll processed');
+    });
+
+    const unsubscribePayrollPaid = subscribe('payroll.paid', (event) => {
+      // Update payroll status to paid
+      setPayrolls((prev) =>
+        prev.map((p) => (p.id === event.entityId ? { ...p, ...event.data } : p))
+      );
+      if (selectedPayroll?.id === event.entityId) {
+        setSelectedPayroll((prev) => (prev ? { ...prev, ...event.data } : null));
+      }
+      toast.success('Payroll marked as paid');
+    });
+
+    const unsubscribePayrollScheduled = subscribe('payroll.scheduled', (event) => {
+      // Update payroll scheduling info
+      setPayrolls((prev) =>
+        prev.map((p) => (p.id === event.entityId ? { ...p, ...event.data } : p))
+      );
+      if (selectedPayroll?.id === event.entityId) {
+        setSelectedPayroll((prev) => (prev ? { ...prev, ...event.data } : null));
+      }
+    });
+
+    const unsubscribePaymentScheduled = subscribe('payroll.payment_scheduled', (event) => {
+      // Update payroll payment scheduling info
+      setPayrolls((prev) =>
+        prev.map((p) => (p.id === event.entityId ? { ...p, ...event.data } : p))
+      );
+      if (selectedPayroll?.id === event.entityId) {
+        setSelectedPayroll((prev) => (prev ? { ...prev, ...event.data } : null));
+      }
+    });
+
+    return () => {
+      console.log('🔌 Unsubscribing from payroll events');
+      unsubscribePayrollCreated();
+      unsubscribePayrollUpdated();
+      unsubscribePayrollDeleted();
+      unsubscribePayrollProcessed();
+      unsubscribePayrollPaid();
+      unsubscribePayrollScheduled();
+      unsubscribePaymentScheduled();
+    };
+  }, [isConnected, subscribe, selectedPayroll]);
 
   const handleCreate = () => {
     setSelectedPayroll(null);
@@ -336,7 +442,15 @@ export default function PayrollPage() {
       <div className="space-y-6">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-3xl font-bold">Payroll Management</h1>
+            <div className="flex items-center gap-3">
+              <h1 className="text-3xl font-bold">Payroll Management</h1>
+              <div className="flex items-center gap-2">
+                <div className={`h-2 w-2 rounded-full ${isConnected ? 'bg-green-500' : 'bg-red-500'}`} />
+                <span className="text-xs text-muted-foreground">
+                  {isConnected ? 'Live' : 'Offline'}
+                </span>
+              </div>
+            </div>
             <p className="text-muted-foreground">Manage employee payroll records</p>
           </div>
           {canManagePayroll && (

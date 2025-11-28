@@ -1,5 +1,6 @@
 import prisma from '../config/database';
 import { AppError } from '../utils/errorHandler';
+import { WebhookService } from './webhook.service';
 
 export class ScheduledPayrollService {
 
@@ -34,14 +35,27 @@ export class ScheduledPayrollService {
     for (const payroll of scheduledPayrolls) {
       try {
         // Process the payroll (change status from draft to processed)
-        await prisma.payroll.update({
+        const processedPayroll = await prisma.payroll.update({
           where: { id: payroll.id },
           data: {
             status: 'processed',
             isAutoProcessed: true,
             autoProcessedAt: new Date(),
           },
+          include: {
+            employee: {
+              select: {
+                id: true,
+                employeeId: true,
+                firstName: true,
+                lastName: true,
+              },
+            },
+          },
         });
+
+        // Emit webhook for auto-processed payroll
+        WebhookService.emit('payroll.processed', 'payroll', processedPayroll.id, payroll.companyId, processedPayroll);
 
         results.processed++;
       } catch (error: any) {
@@ -85,7 +99,7 @@ export class ScheduledPayrollService {
     for (const payroll of scheduledPayments) {
       try {
         // Mark the payroll as paid
-        await prisma.payroll.update({
+        const paidPayroll = await prisma.payroll.update({
           where: { id: payroll.id },
           data: {
             status: 'paid',
@@ -93,7 +107,20 @@ export class ScheduledPayrollService {
             isAutoPaid: true,
             autoPaidAt: new Date(),
           },
+          include: {
+            employee: {
+              select: {
+                id: true,
+                employeeId: true,
+                firstName: true,
+                lastName: true,
+              },
+            },
+          },
         });
+
+        // Emit webhook for auto-paid payroll
+        WebhookService.emit('payroll.paid', 'payroll', paidPayroll.id, payroll.companyId, paidPayroll);
 
         results.paid++;
       } catch (error: any) {
@@ -179,7 +206,7 @@ export class ScheduledPayrollService {
       throw new AppError('Scheduled time must be in the future', 400);
     }
 
-    return await prisma.payroll.update({
+    const scheduledPayroll = await prisma.payroll.update({
       where: { id: payrollId },
       data: {
         isScheduled: true,
@@ -196,6 +223,11 @@ export class ScheduledPayrollService {
         },
       },
     });
+
+    // Emit webhook for payroll scheduling
+    WebhookService.emit('payroll.scheduled', 'payroll', scheduledPayroll.id, companyId, scheduledPayroll);
+
+    return scheduledPayroll;
   }
 
   /**
@@ -248,7 +280,7 @@ export class ScheduledPayrollService {
       throw new AppError('Scheduled time must be in the future', 400);
     }
 
-    return await prisma.payroll.update({
+    const scheduledPayment = await prisma.payroll.update({
       where: { id: payrollId },
       data: {
         isPaymentScheduled: true,
@@ -265,6 +297,11 @@ export class ScheduledPayrollService {
         },
       },
     });
+
+    // Emit webhook for payment scheduling
+    WebhookService.emit('payroll.payment_scheduled', 'payroll', scheduledPayment.id, companyId, scheduledPayment);
+
+    return scheduledPayment;
   }
 
   /**

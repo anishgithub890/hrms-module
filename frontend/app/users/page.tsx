@@ -31,9 +31,11 @@ import {
 import { useAuth } from '@/hooks/use-auth';
 import { UserForm } from '@/components/users/user-form';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { useRealtime } from '@/lib/contexts/realtime-context';
 
 export default function UsersPage() {
   const { user: currentUser, isCompanyAdmin, isSuperAdmin } = useAuth();
+  const { subscribe, isConnected } = useRealtime();
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
@@ -66,6 +68,49 @@ export default function UsersPage() {
   useEffect(() => {
     fetchUsers();
   }, [page]);
+
+  // Subscribe to real-time user updates (when backend implements webhooks)
+  useEffect(() => {
+    if (!isConnected) return;
+
+    const unsubscribeCreated = subscribe('user.created', (event) => {
+      if (event.companyId === currentUser?.companyId || isSuperAdmin()) {
+        setUsers((prev) => {
+          if (prev.find((u) => u.id === event.entityId)) return prev;
+          return [event.data, ...prev];
+        });
+        toast.success('New user created');
+      }
+    });
+
+    const unsubscribeUpdated = subscribe('user.updated', (event) => {
+      if (event.companyId === currentUser?.companyId || isSuperAdmin()) {
+        setUsers((prev) =>
+          prev.map((u) => (u.id === event.entityId ? event.data : u))
+        );
+        if (selectedUser?.id === event.entityId) {
+          setSelectedUser(event.data);
+        }
+      }
+    });
+
+    const unsubscribeDeleted = subscribe('user.deleted', (event) => {
+      if (event.companyId === currentUser?.companyId || isSuperAdmin()) {
+        setUsers((prev) => prev.filter((u) => u.id !== event.entityId));
+        if (selectedUser?.id === event.entityId) {
+          setSelectedUser(null);
+          setIsDialogOpen(false);
+        }
+        toast.success('User deleted');
+      }
+    });
+
+    return () => {
+      unsubscribeCreated();
+      unsubscribeUpdated();
+      unsubscribeDeleted();
+    };
+  }, [isConnected, subscribe, currentUser?.companyId, selectedUser, isSuperAdmin]);
 
   const handleDeleteClick = (user: User) => {
     if (user.id === currentUser?.id) {
@@ -187,12 +232,20 @@ export default function UsersPage() {
       <div className="space-y-6">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-3xl font-bold tracking-tight flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-primary/10">
-                <UserIcon className="h-6 w-6 text-primary" />
+            <div className="flex items-center gap-3">
+              <h1 className="text-3xl font-bold tracking-tight flex items-center gap-3">
+                <div className="p-2 rounded-lg bg-primary/10">
+                  <UserIcon className="h-6 w-6 text-primary" />
+                </div>
+                Users
+              </h1>
+              <div className="flex items-center gap-2">
+                <div className={`h-2 w-2 rounded-full ${isConnected ? 'bg-green-500' : 'bg-red-500'}`} />
+                <span className="text-xs text-muted-foreground">
+                  {isConnected ? 'Live' : 'Offline'}
+                </span>
               </div>
-              Users
-            </h1>
+            </div>
             <p className="text-muted-foreground mt-1">Manage company users</p>
           </div>
           {canManageUsers && (

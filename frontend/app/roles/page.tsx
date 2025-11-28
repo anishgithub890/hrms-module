@@ -27,9 +27,11 @@ import {
 } from '@/components/ui/alert-dialog';
 import { useAuth } from '@/hooks/use-auth';
 import { RoleForm } from '@/components/users/role-form';
+import { useRealtime } from '@/lib/contexts/realtime-context';
 
 export default function RolesPage() {
-  const { isCompanyAdmin, isSuperAdmin } = useAuth();
+  const { isCompanyAdmin, isSuperAdmin, user } = useAuth();
+  const { subscribe, isConnected } = useRealtime();
   const [roles, setRoles] = useState<RoleWithDetails[]>([]);
   const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState('');
@@ -56,6 +58,49 @@ export default function RolesPage() {
   useEffect(() => {
     fetchRoles();
   }, []);
+
+  // Subscribe to real-time role updates (when backend implements webhooks)
+  useEffect(() => {
+    if (!isConnected) return;
+
+    const unsubscribeCreated = subscribe('role.created', (event) => {
+      if (event.companyId === user?.companyId || isSuperAdmin()) {
+        setRoles((prev) => {
+          if (prev.find((r) => r.id === event.entityId)) return prev;
+          return [event.data, ...prev];
+        });
+        toast.success('New role created');
+      }
+    });
+
+    const unsubscribeUpdated = subscribe('role.updated', (event) => {
+      if (event.companyId === user?.companyId || isSuperAdmin()) {
+        setRoles((prev) =>
+          prev.map((r) => (r.id === event.entityId ? event.data : r))
+        );
+        if (selectedRole?.id === event.entityId) {
+          setSelectedRole(event.data);
+        }
+      }
+    });
+
+    const unsubscribeDeleted = subscribe('role.deleted', (event) => {
+      if (event.companyId === user?.companyId || isSuperAdmin()) {
+        setRoles((prev) => prev.filter((r) => r.id !== event.entityId));
+        if (selectedRole?.id === event.entityId) {
+          setSelectedRole(null);
+          setIsRoleDialogOpen(false);
+        }
+        toast.success('Role deleted');
+      }
+    });
+
+    return () => {
+      unsubscribeCreated();
+      unsubscribeUpdated();
+      unsubscribeDeleted();
+    };
+  }, [isConnected, subscribe, user?.companyId, selectedRole, isSuperAdmin]);
 
   const handleRoleEdit = (role: RoleWithDetails) => {
     setSelectedRole(role);
@@ -158,12 +203,20 @@ export default function RolesPage() {
       <div className="space-y-6">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-3xl font-bold tracking-tight flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-primary/10">
-                <UserCog className="h-6 w-6 text-primary" />
+            <div className="flex items-center gap-3">
+              <h1 className="text-3xl font-bold tracking-tight flex items-center gap-3">
+                <div className="p-2 rounded-lg bg-primary/10">
+                  <UserCog className="h-6 w-6 text-primary" />
+                </div>
+                Roles
+              </h1>
+              <div className="flex items-center gap-2">
+                <div className={`h-2 w-2 rounded-full ${isConnected ? 'bg-green-500' : 'bg-red-500'}`} />
+                <span className="text-xs text-muted-foreground">
+                  {isConnected ? 'Live' : 'Offline'}
+                </span>
               </div>
-              Roles
-            </h1>
+            </div>
             <p className="text-muted-foreground mt-1">Manage user roles and permissions</p>
           </div>
           {canManageRoles && (

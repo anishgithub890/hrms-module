@@ -563,6 +563,31 @@ export interface Payroll {
   paymentScheduledAt?: string;
   isAutoPaid?: boolean;
   autoPaidAt?: string;
+  // Relations
+  employee?: {
+    id: string;
+    employeeId: string;
+    firstName: string;
+    lastName: string;
+    userId?: string;
+    user?: {
+      id: string;
+      email: string;
+      firstName: string;
+      lastName: string;
+    };
+  };
+}
+
+// Webhook Event Types
+export interface WebhookEvent {
+  type: string;
+  entity: string;
+  entityId: string;
+  companyId: string;
+  userId?: string;
+  data: any;
+  timestamp: string;
   employee?: {
     id: string;
     employeeId: string;
@@ -580,7 +605,7 @@ export interface Payroll {
   createdAt: string;
   updatedAt: string;
 }
-
+  
 export interface CurrencyExchangeRate {
   id: string;
   fromCurrency: string;
@@ -702,5 +727,16 @@ export interface KanbanCard {
     firstName: string;
     lastName: string;
   };
+}
+
+// Webhook Event Types
+export interface WebhookEvent {
+  type: string;
+  entity: string;
+  entityId: string;
+  companyId: string;
+  userId?: string;
+  data: any;
+  timestamp: string;
 }
 

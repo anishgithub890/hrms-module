@@ -58,6 +58,8 @@ import {
   useSortable,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
+import { useAuth } from '@/hooks/use-auth';
+import { useRealtime } from '@/lib/contexts/realtime-context';
 
 // Droppable Column Component
 function DroppableColumn({ columnId, children }: { columnId: string; children: React.ReactNode }) {
@@ -190,6 +192,8 @@ export default function KanbanBoardPage() {
   const params = useParams();
   const router = useRouter();
   const boardId = params.id as string;
+  const { user } = useAuth();
+  const { subscribe, isConnected } = useRealtime();
 
   const [board, setBoard] = useState<KanbanBoard | null>(null);
   const [loading, setLoading] = useState(true);
@@ -227,6 +231,104 @@ export default function KanbanBoardPage() {
       fetchBoard();
     }
   }, [boardId]);
+
+  // Subscribe to real-time kanban card updates
+  useEffect(() => {
+    if (!isConnected || !board) return;
+
+    // Get companyId from user.companyId or user.company.id
+    const userCompanyId = user?.companyId || user?.company?.id;
+    
+    if (!userCompanyId && !user?.isSuperAdmin) return;
+
+    const unsubscribeCardCreated = subscribe('kanban_card.created', (event) => {
+      if (!event.data) return;
+
+      if ((user?.isSuperAdmin || event.companyId === userCompanyId) && event.data.boardId === board.id) {
+        // Update board with new card
+        setBoard((prev) => {
+          if (!prev || !prev.columns) return prev;
+          const column = prev.columns.find((col) => col.id === event.data.columnId);
+          if (column) {
+            return {
+              ...prev,
+              columns: prev.columns.map((col) =>
+                col.id === event.data.columnId
+                  ? { ...col, cards: [...(col.cards || []), event.data] }
+                  : col
+              ),
+            };
+          }
+          return prev;
+        });
+        toast.success('New card created');
+      }
+    });
+
+    const unsubscribeCardUpdated = subscribe('kanban_card.updated', (event) => {
+      if ((user?.isSuperAdmin || event.companyId === userCompanyId) && event.data.boardId === board.id) {
+        setBoard((prev) => {
+          if (!prev || !prev.columns) return prev;
+          return {
+            ...prev,
+            columns: prev.columns.map((col) => ({
+              ...col,
+              cards: (col.cards || []).map((card) =>
+                card.id === event.entityId ? event.data : card
+              ),
+            })),
+          };
+        });
+        if (selectedCard?.id === event.entityId) {
+          setSelectedCard(event.data);
+        }
+        toast.success('Card updated');
+      }
+    });
+
+    const unsubscribeCardMoved = subscribe('kanban_card.moved', (event) => {
+      if ((user?.isSuperAdmin || event.companyId === userCompanyId) && event.data.boardId === board.id) {
+        // Refetch board to get updated card positions
+        fetchBoard();
+        toast.success('Card moved');
+      }
+    });
+
+    const unsubscribeCardDeleted = subscribe('kanban_card.deleted', (event) => {
+      if ((user?.isSuperAdmin || event.companyId === userCompanyId) && event.data.boardId === board.id) {
+        setBoard((prev) => {
+          if (!prev || !prev.columns) return prev;
+          return {
+            ...prev,
+            columns: prev.columns.map((col) => ({
+              ...col,
+              cards: (col.cards || []).filter((card) => card.id !== event.entityId),
+            })),
+          };
+        });
+        if (selectedCard?.id === event.entityId) {
+          setSelectedCard(null);
+          setIsCardDialogOpen(false);
+        }
+        toast.success('Card deleted');
+      }
+    });
+
+    const unsubscribeBoardUpdated = subscribe('kanban_board.updated', (event) => {
+      if ((user?.isSuperAdmin || event.companyId === userCompanyId) && event.entityId === board.id) {
+        setBoard((prev) => (prev ? { ...prev, ...event.data } : null));
+        toast.success('Board updated');
+      }
+    });
+
+    return () => {
+      unsubscribeCardCreated();
+      unsubscribeCardUpdated();
+      unsubscribeCardMoved();
+      unsubscribeCardDeleted();
+      unsubscribeBoardUpdated();
+    };
+  }, [isConnected, subscribe, user?.companyId, user?.company?.id, user?.isSuperAdmin, board, selectedCard]);
 
   const handleDragStart = (event: DragStartEvent) => {
     const { active } = event;
@@ -411,6 +513,12 @@ export default function KanbanBoardPage() {
                 <ArrowLeft className="h-4 w-4 mr-2" />
                 Back
               </Button>
+              <div className="flex items-center gap-2">
+                <div className={`h-2 w-2 rounded-full ${isConnected ? 'bg-green-500' : 'bg-red-500'}`} />
+                <span className="text-xs text-muted-foreground">
+                  {isConnected ? 'Live' : 'Offline'}
+                </span>
+              </div>
               <div>
                 <div className="flex items-center gap-3 mb-2">
                   <div className="p-2 rounded-lg bg-primary/10">

@@ -4,6 +4,7 @@ import { PaginationParams } from '../types';
 import { CurrencyService } from './currency.service';
 import { PayrollConfigService } from './payroll-config.service';
 import { LeaveConfigService } from './leave-config.service';
+import { WebhookService } from './webhook.service';
 
 export class HRMSService {
   // ==================== EMPLOYEES ====================
@@ -36,7 +37,7 @@ export class HRMSService {
       employeeData.leavingDate = new Date(data.leavingDate);
     }
 
-    return await prisma.employee.create({
+    const employee = await prisma.employee.create({
       data: employeeData,
       include: {
         department: true,
@@ -51,6 +52,11 @@ export class HRMSService {
         },
       },
     });
+
+    // Emit webhook for employee creation
+    WebhookService.emit('employee.created', 'employee', employee.id, companyId, employee);
+
+    return employee;
   }
 
   async getEmployees(companyId: string, pagination: PaginationParams, filters: any = {}) {
@@ -165,7 +171,7 @@ export class HRMSService {
       updateData.leavingDate = new Date(data.leavingDate);
     }
 
-    return await prisma.employee.update({
+    const updatedEmployee = await prisma.employee.update({
       where: { id },
       data: updateData,
       include: {
@@ -181,11 +187,19 @@ export class HRMSService {
         },
       },
     });
+
+    // Emit webhook for employee update
+    WebhookService.emit('employee.updated', 'employee', updatedEmployee.id, companyId, updatedEmployee);
+
+    return updatedEmployee;
   }
 
   async deleteEmployee(id: string, companyId: string) {
-    await this.getEmployeeById(id, companyId);
+    const employee = await this.getEmployeeById(id, companyId);
     await prisma.employee.delete({ where: { id } });
+
+    // Emit webhook for employee deletion
+    WebhookService.emit('employee.deleted', 'employee', id, companyId, { id, employeeId: employee.employeeId });
   }
 
   // ==================== DEPARTMENTS ====================
@@ -321,7 +335,7 @@ export class HRMSService {
       attendanceData.totalHours = totalHours > 0 ? totalHours : 0;
     }
 
-    return await prisma.attendance.create({
+    const attendance = await prisma.attendance.create({
       data: attendanceData,
       include: {
         employee: {
@@ -334,6 +348,11 @@ export class HRMSService {
         },
       },
     });
+
+    // Emit webhook for attendance creation
+    WebhookService.emit('attendance.created', 'attendance', attendance.id, companyId, attendance);
+
+    return attendance;
   }
 
   async getAttendance(companyId: string, pagination: PaginationParams, filters: any = {}) {
@@ -431,6 +450,7 @@ export class HRMSService {
       throw new AppError('Already checked in today', 400);
     }
 
+    let isNew = false;
     if (attendance) {
       attendance = await prisma.attendance.update({
         where: { id: attendance.id },
@@ -440,6 +460,7 @@ export class HRMSService {
         },
       });
     } else {
+      isNew = true;
       attendance = await prisma.attendance.create({
         data: {
           employeeId,
@@ -451,7 +472,7 @@ export class HRMSService {
       });
     }
 
-    return await prisma.attendance.findUnique({
+    const result = await prisma.attendance.findUnique({
       where: { id: attendance.id },
       include: {
         employee: {
@@ -464,6 +485,15 @@ export class HRMSService {
         },
       },
     });
+
+    // Emit webhook
+    if (isNew) {
+      WebhookService.emit('attendance.created', 'attendance', result!.id, companyId, result!);
+    } else {
+      WebhookService.emit('attendance.updated', 'attendance', result!.id, companyId, result!);
+    }
+
+    return result!;
   }
 
   async markCheckOut(employeeId: string, _companyId: string) {
@@ -509,6 +539,9 @@ export class HRMSService {
         },
       },
     });
+
+    // Emit webhook for attendance update
+    WebhookService.emit('attendance.updated', 'attendance', updated.id, attendance.companyId, updated);
 
     return updated;
   }
@@ -567,7 +600,7 @@ export class HRMSService {
       updateData.totalHours = totalHours > 0 ? totalHours : 0;
     }
 
-    return await prisma.attendance.update({
+    const updated = await prisma.attendance.update({
       where: { id },
       data: updateData,
       include: {
@@ -581,13 +614,21 @@ export class HRMSService {
         },
       },
     });
+
+    // Emit webhook for attendance update
+    WebhookService.emit('attendance.updated', 'attendance', updated.id, companyId, updated);
+
+    return updated;
   }
 
   async deleteAttendance(id: string, companyId: string) {
-    await this.getAttendanceById(id, companyId);
+    const attendance = await this.getAttendanceById(id, companyId);
     await prisma.attendance.delete({
       where: { id },
     });
+
+    // Emit webhook for attendance deletion
+    WebhookService.emit('attendance.deleted', 'attendance', id, companyId, { id, employeeId: attendance.employeeId });
   }
 
   // ==================== LEAVE REQUESTS ====================
@@ -1059,7 +1100,7 @@ export class HRMSService {
     // Get country code from company or data
     const countryCode = data.countryCode || company?.country || null;
 
-    return await prisma.payroll.create({
+    const payroll = await prisma.payroll.create({
       data: {
         employeeId: data.employeeId,
         month: data.month,
@@ -1109,6 +1150,11 @@ export class HRMSService {
         },
       },
     });
+
+    // Emit webhook for payroll creation
+    WebhookService.emit('payroll.created', 'payroll', payroll.id, companyId, payroll);
+
+    return payroll;
   }
 
   async getPayrolls(companyId: string, pagination: PaginationParams, filters: any = {}) {
@@ -1360,7 +1406,7 @@ export class HRMSService {
     updateData.grossSalary = grossSalary > 0 ? grossSalary : null;
     updateData.netSalary = netSalary >= 0 ? netSalary : 0;
 
-    return await prisma.payroll.update({
+    const updatedPayroll = await prisma.payroll.update({
       where: { id },
       data: updateData,
       include: {
@@ -1374,13 +1420,21 @@ export class HRMSService {
         },
       },
     });
+
+    // Emit webhook for payroll update
+    WebhookService.emit('payroll.updated', 'payroll', updatedPayroll.id, companyId, updatedPayroll);
+
+    return updatedPayroll;
   }
 
   async deletePayroll(id: string, companyId: string) {
-    await this.getPayrollById(id, companyId);
+    const payroll = await this.getPayrollById(id, companyId);
     await prisma.payroll.delete({
       where: { id },
     });
+
+    // Emit webhook for payroll deletion
+    WebhookService.emit('payroll.deleted', 'payroll', payroll.id, companyId, { id: payroll.id, employeeId: payroll.employeeId });
   }
 
   async processPayroll(id: string, companyId: string) {
@@ -1390,7 +1444,7 @@ export class HRMSService {
       throw new AppError('Payroll is already processed or paid', 400);
     }
 
-    return await prisma.payroll.update({
+    const processedPayroll = await prisma.payroll.update({
       where: { id },
       data: {
         status: 'processed',
@@ -1406,6 +1460,11 @@ export class HRMSService {
         },
       },
     });
+
+    // Emit webhook for payroll processing
+    WebhookService.emit('payroll.processed', 'payroll', processedPayroll.id, companyId, processedPayroll);
+
+    return processedPayroll;
   }
 
   async markPayrollAsPaid(id: string, companyId: string) {
@@ -1415,7 +1474,7 @@ export class HRMSService {
       throw new AppError('Payroll is already marked as paid', 400);
     }
 
-    return await prisma.payroll.update({
+    const paidPayroll = await prisma.payroll.update({
       where: { id },
       data: {
         status: 'paid',
@@ -1432,6 +1491,11 @@ export class HRMSService {
         },
       },
     });
+
+    // Emit webhook for payroll payment
+    WebhookService.emit('payroll.paid', 'payroll', paidPayroll.id, companyId, paidPayroll);
+
+    return paidPayroll;
   }
 
   // ==================== PAYROLL TRANSACTION LINKING ====================
@@ -1622,7 +1686,7 @@ export class HRMSService {
     }
 
     // Verify employee exists and belongs to company
-    const employee = await this.getEmployeeById(employeeId, companyId);
+    await this.getEmployeeById(employeeId, companyId);
 
     // Verify user exists and belongs to company
     const user = await prisma.user.findFirst({
@@ -1649,7 +1713,7 @@ export class HRMSService {
       throw new AppError('User is already linked to another employee', 400);
     }
 
-    return await prisma.employee.update({
+    const linkedEmployee = await prisma.employee.update({
       where: { id: employeeId },
       data: { userId },
       include: {
@@ -1663,6 +1727,11 @@ export class HRMSService {
         },
       },
     });
+
+    // Emit webhook for employee linking
+    WebhookService.emit('employee.linked', 'employee', linkedEmployee.id, companyId, linkedEmployee);
+
+    return linkedEmployee;
   }
 
   async unlinkEmployeeFromUser(employeeId: string, companyId: string) {
@@ -1676,9 +1745,9 @@ export class HRMSService {
       throw new AppError('Employee-user linking is disabled for this company', 403);
     }
 
-    const employee = await this.getEmployeeById(employeeId, companyId);
+    await this.getEmployeeById(employeeId, companyId);
 
-    return await prisma.employee.update({
+    const unlinkedEmployee = await prisma.employee.update({
       where: { id: employeeId },
       data: { userId: null },
       include: {
@@ -1694,6 +1763,11 @@ export class HRMSService {
         },
       },
     });
+
+    // Emit webhook for employee unlinking
+    WebhookService.emit('employee.unlinked', 'employee', unlinkedEmployee.id, companyId, unlinkedEmployee);
+
+    return unlinkedEmployee;
   }
 }
 

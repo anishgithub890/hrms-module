@@ -122,14 +122,15 @@ export default function NotificationsPage() {
     {
       key: 'title',
       header: 'Title',
-      render: (row: Notification) => (
-        <div className="flex items-center gap-2">
-          {TYPE_ICONS[row.type] && (
-            <TYPE_ICONS[row.type]({ className: 'h-4 w-4' }) />
-          )}
-          <span className="font-medium">{row.title}</span>
-        </div>
-      ),
+      render: (row: Notification) => {
+        const Icon = TYPE_ICONS[row.type as keyof typeof TYPE_ICONS];
+        return (
+          <div className="flex items-center gap-2">
+            {Icon && <Icon className="h-4 w-4" />}
+            <span className="font-medium">{row.title}</span>
+          </div>
+        );
+      },
     },
     {
       key: 'category',

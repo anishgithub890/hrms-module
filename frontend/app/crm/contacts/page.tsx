@@ -29,8 +29,12 @@ import {
 } from '@/components/ui/alert-dialog';
 import { ContactForm } from '@/components/crm/contact-form';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { useAuth } from '@/hooks/use-auth';
+import { useRealtime } from '@/lib/contexts/realtime-context';
 
 export default function ContactsPage() {
+  const { user } = useAuth();
+  const { subscribe, isConnected } = useRealtime();
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
@@ -61,6 +65,49 @@ export default function ContactsPage() {
   useEffect(() => {
     fetchContacts();
   }, [page, search]);
+
+  // Subscribe to real-time contact updates
+  useEffect(() => {
+    if (!isConnected) return;
+
+    const unsubscribeCreated = subscribe('contact.created', (event) => {
+      if (event.companyId === user?.companyId) {
+        setContacts((prev) => {
+          if (prev.find((c) => c.id === event.entityId)) return prev;
+          return [event.data, ...prev];
+        });
+        toast.success('New contact added');
+      }
+    });
+
+    const unsubscribeUpdated = subscribe('contact.updated', (event) => {
+      if (event.companyId === user?.companyId) {
+        setContacts((prev) =>
+          prev.map((c) => (c.id === event.entityId ? event.data : c))
+        );
+        if (selectedContact?.id === event.entityId) {
+          setSelectedContact(event.data);
+        }
+      }
+    });
+
+    const unsubscribeDeleted = subscribe('contact.deleted', (event) => {
+      if (event.companyId === user?.companyId) {
+        setContacts((prev) => prev.filter((c) => c.id !== event.entityId));
+        if (selectedContact?.id === event.entityId) {
+          setSelectedContact(null);
+          setIsDialogOpen(false);
+        }
+        toast.success('Contact deleted');
+      }
+    });
+
+    return () => {
+      unsubscribeCreated();
+      unsubscribeUpdated();
+      unsubscribeDeleted();
+    };
+  }, [isConnected, subscribe, user?.companyId, selectedContact]);
 
   const handleDeleteClick = (contact: Contact) => {
     setContactToDelete(contact);

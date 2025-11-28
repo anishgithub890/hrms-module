@@ -35,10 +35,12 @@ import {
 import { LeadForm } from '@/components/crm/lead-form';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useAuth } from '@/hooks/use-auth';
+import { useRealtime } from '@/lib/contexts/realtime-context';
 
 export default function LeadsPage() {
   const { formatCurrency, currency: defaultCurrency } = useCurrency();
   const { user: currentUser } = useAuth();
+  const { subscribe, isConnected } = useRealtime();
   const [leads, setLeads] = useState<Lead[]>([]);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
@@ -74,6 +76,59 @@ export default function LeadsPage() {
   useEffect(() => {
     fetchLeads();
   }, [page, search]);
+
+  // Subscribe to real-time lead updates
+  useEffect(() => {
+    if (!isConnected) return;
+
+    const unsubscribeCreated = subscribe('lead.created', (event) => {
+      if (event.companyId === currentUser?.companyId) {
+        setLeads((prev) => {
+          if (prev.find((l) => l.id === event.entityId)) return prev;
+          return [event.data, ...prev];
+        });
+        toast.success('New lead added');
+      }
+    });
+
+    const unsubscribeUpdated = subscribe('lead.updated', (event) => {
+      if (event.companyId === currentUser?.companyId) {
+        setLeads((prev) =>
+          prev.map((l) => (l.id === event.entityId ? event.data : l))
+        );
+        if (selectedLead?.id === event.entityId) {
+          setSelectedLead(event.data);
+        }
+      }
+    });
+
+    const unsubscribeDeleted = subscribe('lead.deleted', (event) => {
+      if (event.companyId === currentUser?.companyId) {
+        setLeads((prev) => prev.filter((l) => l.id !== event.entityId));
+        if (selectedLead?.id === event.entityId) {
+          setSelectedLead(null);
+          setIsDialogOpen(false);
+        }
+        toast.success('Lead deleted');
+      }
+    });
+
+    const unsubscribeConverted = subscribe('lead.converted', (event) => {
+      if (event.companyId === currentUser?.companyId) {
+        setLeads((prev) =>
+          prev.map((l) => (l.id === event.entityId ? event.data : l))
+        );
+        toast.success('Lead converted');
+      }
+    });
+
+    return () => {
+      unsubscribeCreated();
+      unsubscribeUpdated();
+      unsubscribeDeleted();
+      unsubscribeConverted();
+    };
+  }, [isConnected, subscribe, currentUser?.companyId, selectedLead]);
 
   const fetchUsers = async () => {
     setLoadingUsers(true);
@@ -239,12 +294,20 @@ export default function LeadsPage() {
       <div className="space-y-6">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-3xl font-bold tracking-tight flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-primary/10">
-                <TrendingUp className="h-6 w-6 text-primary" />
+            <div className="flex items-center gap-3">
+              <h1 className="text-3xl font-bold tracking-tight flex items-center gap-3">
+                <div className="p-2 rounded-lg bg-primary/10">
+                  <TrendingUp className="h-6 w-6 text-primary" />
+                </div>
+                Leads
+              </h1>
+              <div className="flex items-center gap-2">
+                <div className={`h-2 w-2 rounded-full ${isConnected ? 'bg-green-500' : 'bg-red-500'}`} />
+                <span className="text-xs text-muted-foreground">
+                  {isConnected ? 'Live' : 'Offline'}
+                </span>
               </div>
-              Leads
-            </h1>
+            </div>
             <p className="text-muted-foreground mt-1">Manage your sales leads and pipeline</p>
           </div>
           <Button onClick={handleCreate} size="lg">

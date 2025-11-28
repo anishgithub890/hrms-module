@@ -1,6 +1,7 @@
 import prisma from '../config/database';
 import { AppError } from '../utils/errorHandler';
 import { PaginationParams } from '../types';
+import { WebhookService } from './webhook.service';
 
 export class NotificationService {
   /**
@@ -32,7 +33,7 @@ export class NotificationService {
       throw new AppError('Start date must be before end date', 400);
     }
 
-    return await prisma.notification.create({
+    const notification = await prisma.notification.create({
       data: {
         title: data.title,
         message: data.message,
@@ -63,6 +64,15 @@ export class NotificationService {
         },
       },
     });
+
+    // Emit webhook - if global, emit to all; otherwise to specific company
+    if (notification.isGlobal) {
+      WebhookService.emitToAll('notification.created', 'notification', notification.id, notification);
+    } else if (notification.targetCompanyId) {
+      WebhookService.emit('notification.created', 'notification', notification.id, notification.targetCompanyId, notification);
+    }
+
+    return notification;
   }
 
   /**
@@ -202,7 +212,7 @@ export class NotificationService {
       throw new AppError('Start date must be before end date', 400);
     }
 
-    return await prisma.notification.update({
+    const notification = await prisma.notification.update({
       where: { id: notificationId },
       data,
       include: {
@@ -222,6 +232,15 @@ export class NotificationService {
         },
       },
     });
+
+    // Emit webhook - if global, emit to all; otherwise to specific company
+    if (notification.isGlobal) {
+      WebhookService.emitToAll('notification.updated', 'notification', notification.id, notification);
+    } else if (notification.targetCompanyId) {
+      WebhookService.emit('notification.updated', 'notification', notification.id, notification.targetCompanyId, notification);
+    }
+
+    return notification;
   }
 
   /**
@@ -237,9 +256,23 @@ export class NotificationService {
       throw new AppError('Only super admins can delete notifications', 403);
     }
 
-    return await prisma.notification.delete({
+    // Get notification before deleting to emit webhook
+    const notification = await prisma.notification.findUnique({
       where: { id: notificationId },
     });
+
+    await prisma.notification.delete({
+      where: { id: notificationId },
+    });
+
+    // Emit webhook - if global, emit to all; otherwise to specific company
+    if (notification) {
+      if (notification.isGlobal) {
+        WebhookService.emitToAll('notification.deleted', 'notification', notification.id, { id: notification.id });
+      } else if (notification.targetCompanyId) {
+        WebhookService.emit('notification.deleted', 'notification', notification.id, notification.targetCompanyId, { id: notification.id });
+      }
+    }
   }
 }
 

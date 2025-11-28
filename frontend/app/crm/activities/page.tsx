@@ -31,6 +31,8 @@ import { ActivityForm } from '@/components/crm/activity-form';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useAuth } from '@/hooks/use-auth';
+import { useRealtime } from '@/lib/contexts/realtime-context';
 
 const TYPE_ICONS: Record<string, any> = {
   call: Phone,
@@ -55,6 +57,8 @@ const PRIORITY_COLORS: Record<string, string> = {
 };
 
 export default function ActivitiesPage() {
+  const { user } = useAuth();
+  const { subscribe, isConnected } = useRealtime();
   const [activities, setActivities] = useState<Activity[]>([]);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
@@ -92,6 +96,47 @@ export default function ActivitiesPage() {
   useEffect(() => {
     fetchActivities();
   }, [page, search, filterType, filterStatus]);
+
+  // Subscribe to real-time activity updates
+  useEffect(() => {
+    if (!isConnected) return;
+
+    const unsubscribeCreated = subscribe('activity.created', (event) => {
+      if (event.companyId === user?.companyId) {
+        setActivities((prev) => {
+          if (prev.find((a) => a.id === event.entityId)) return prev;
+          return [event.data, ...prev];
+        });
+        toast.success('New activity created');
+      }
+    });
+
+    const unsubscribeUpdated = subscribe('activity.updated', (event) => {
+      if (event.companyId === user?.companyId) {
+        setActivities((prev) =>
+          prev.map((a) => (a.id === event.entityId ? event.data : a))
+        );
+        if (selectedActivity?.id === event.entityId) {
+          setSelectedActivity(event.data);
+        }
+      }
+    });
+
+    const unsubscribeCompleted = subscribe('activity.completed', (event) => {
+      if (event.companyId === user?.companyId) {
+        setActivities((prev) =>
+          prev.map((a) => (a.id === event.entityId ? event.data : a))
+        );
+        toast.success('Activity completed');
+      }
+    });
+
+    return () => {
+      unsubscribeCreated();
+      unsubscribeUpdated();
+      unsubscribeCompleted();
+    };
+  }, [isConnected, subscribe, user?.companyId, selectedActivity]);
 
   const handleDeleteClick = (activity: Activity) => {
     setActivityToDelete(activity);
@@ -303,7 +348,15 @@ export default function ActivitiesPage() {
           <CardHeader>
             <div className="flex items-center justify-between">
               <div>
-                <CardTitle>All Activities</CardTitle>
+                <div className="flex items-center gap-3">
+                  <CardTitle>All Activities</CardTitle>
+                  <div className="flex items-center gap-2">
+                    <div className={`h-2 w-2 rounded-full ${isConnected ? 'bg-green-500' : 'bg-red-500'}`} />
+                    <span className="text-xs text-muted-foreground">
+                      {isConnected ? 'Live' : 'Offline'}
+                    </span>
+                  </div>
+                </div>
                 <CardDescription>Your activity timeline</CardDescription>
               </div>
               <div className="flex gap-2">
