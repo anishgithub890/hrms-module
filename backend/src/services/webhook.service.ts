@@ -54,7 +54,10 @@ export type WebhookEventType =
   | 'kanban_card.created'
   | 'kanban_card.updated'
   | 'kanban_card.deleted'
-  | 'kanban_card.moved';
+  | 'kanban_card.moved'
+  | 'session.revoked'
+  | 'session.revoked_all'
+  | 'session.created';
 
 export interface WebhookEvent {
   type: WebhookEventType;

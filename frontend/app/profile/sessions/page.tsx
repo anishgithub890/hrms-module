@@ -12,9 +12,11 @@ import { Badge } from '@/components/ui/badge';
 import { Monitor, Smartphone, Tablet, Globe, MapPin, Calendar, Trash2, LogOut, AlertCircle, ArrowLeft } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { format } from 'date-fns';
+import { useRealtime } from '@/lib/contexts/realtime-context';
 
 export default function SessionsPage() {
   const { user, isLoading: authLoading } = useAuth();
+  const { subscribe, isConnected } = useRealtime();
   const [sessions, setSessions] = useState<Session[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [currentSessionId, setCurrentSessionId] = useState<string | null>(null);
@@ -37,6 +39,53 @@ export default function SessionsPage() {
       }
     }
   }, [user]);
+
+  // Subscribe to real-time session updates
+  useEffect(() => {
+    if (!isConnected) return;
+
+    const unsubscribeCreated = subscribe('session.created', (event) => {
+      if (!event.data) return;
+      
+      // Add new session to the list if it doesn't already exist
+      setSessions((prev) => {
+        if (prev.find((s) => s.id === event.entityId)) return prev;
+        // Add new session at the beginning of the list
+        return [event.data, ...prev];
+      });
+      toast.success('New session created');
+    });
+
+    const unsubscribeRevoked = subscribe('session.revoked', (event) => {
+      // Update sessions list to reflect revoked session
+      setSessions((prev) =>
+        prev.map((s) =>
+          s.id === event.entityId
+            ? { ...s, isActive: false, expiresAt: new Date().toISOString() }
+            : s
+        )
+      );
+      // If current session was revoked, it will be handled by the global listener
+    });
+
+    const unsubscribeRevokedAll = subscribe('session.revoked_all', (event) => {
+      // Mark all sessions as inactive
+      setSessions((prev) =>
+        prev.map((s) => ({
+          ...s,
+          isActive: false,
+          expiresAt: new Date().toISOString(),
+        }))
+      );
+      // If all sessions were revoked, it will be handled by the global listener
+    });
+
+    return () => {
+      unsubscribeCreated();
+      unsubscribeRevoked();
+      unsubscribeRevokedAll();
+    };
+  }, [isConnected, subscribe]);
 
   const fetchSessions = async () => {
     setIsLoading(true);
@@ -125,10 +174,18 @@ export default function SessionsPage() {
               Back to Profile
             </Button>
           </Link>
-          <h1 className="text-3xl font-bold flex items-center gap-2">
-            <Globe className="h-8 w-8" />
-            Active Sessions
-          </h1>
+          <div className="flex items-center gap-3">
+            <h1 className="text-3xl font-bold flex items-center gap-2">
+              <Globe className="h-8 w-8" />
+              Active Sessions
+            </h1>
+            <div className="flex items-center gap-2">
+              <div className={`h-2 w-2 rounded-full ${isConnected ? 'bg-green-500' : 'bg-red-500'}`} />
+              <span className="text-xs text-muted-foreground">
+                {isConnected ? 'Live' : 'Offline'}
+              </span>
+            </div>
+          </div>
           <p className="text-muted-foreground mt-2">
             Manage your active sessions across different devices
           </p>

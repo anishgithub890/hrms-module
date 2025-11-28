@@ -41,18 +41,52 @@ export class AuthController {
       // Add device info to session if login successful
       if ((result as any).sessionId) {
         const { SessionService } = await import('../services/session.service');
+        const { WebhookService } = await import('../services/webhook.service');
         const sessionService = new SessionService();
         const deviceInfo = sessionService.parseDeviceInfo(req);
         const ipAddress = sessionService.getIpAddress(req);
 
-        await prisma.session.update({
+        const updatedSession = await prisma.session.update({
           where: { id: (result as any).sessionId },
           data: {
             ...deviceInfo,
             ipAddress,
             lastActivityAt: new Date(),
           },
+          include: {
+            user: {
+              select: {
+                id: true,
+                companyId: true,
+              },
+            },
+          },
         });
+
+        // Emit webhook for new session creation
+        if (updatedSession.user) {
+          WebhookService.emitToUser(
+            'session.created',
+            'session',
+            updatedSession.id,
+            updatedSession.user.companyId,
+            updatedSession.user.id,
+            {
+              id: updatedSession.id,
+              userId: updatedSession.user.id,
+              deviceInfo: updatedSession.deviceInfo,
+              deviceType: updatedSession.deviceType,
+              browser: updatedSession.browser,
+              os: updatedSession.os,
+              location: updatedSession.location,
+              ipAddress: updatedSession.ipAddress,
+              isActive: updatedSession.isActive,
+              lastActivityAt: updatedSession.lastActivityAt.toISOString(),
+              expiresAt: updatedSession.expiresAt.toISOString(),
+              createdAt: updatedSession.createdAt.toISOString(),
+            }
+          );
+        }
       }
 
       sendSuccess(res, result, 'Login successful');

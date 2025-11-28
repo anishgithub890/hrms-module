@@ -3,6 +3,7 @@ import prisma from '../config/database';
 import { Request } from 'express';
 import { UAParser } from 'ua-parser-js';
 import crypto from 'crypto';
+import { WebhookService } from './webhook.service';
 
 export interface DeviceInfo {
   deviceType?: string;
@@ -120,6 +121,13 @@ export class SessionService {
       },
     });
 
+    // Emit webhook to the specific user for session revocation
+    WebhookService.emitToUser('session.revoked', 'session', sessionId, companyId, userId, {
+      sessionId,
+      userId,
+      revokedAt: new Date().toISOString(),
+    });
+
     return { success: true };
   }
 
@@ -163,6 +171,13 @@ export class SessionService {
           token: invalidToken,
           refreshToken: invalidRefreshToken,
         },
+      });
+
+      // Emit webhook to the specific user for each revoked session
+      WebhookService.emitToUser('session.revoked', 'session', session.id, companyId, userId, {
+        sessionId: session.id,
+        userId,
+        revokedAt: new Date().toISOString(),
       });
     }
 
@@ -209,7 +224,21 @@ export class SessionService {
           refreshToken: invalidRefreshToken,
         },
       });
+
+      // Emit webhook to the specific user for each revoked session
+      WebhookService.emitToUser('session.revoked', 'session', session.id, companyId, userId, {
+        sessionId: session.id,
+        userId,
+        revokedAt: new Date().toISOString(),
+      });
     }
+
+    // Emit webhook for revoking all sessions
+    WebhookService.emitToUser('session.revoked_all', 'session', 'all', companyId, userId, {
+      userId,
+      revokedCount: sessionsToRevoke.length,
+      revokedAt: new Date().toISOString(),
+    });
 
     const result = { count: sessionsToRevoke.length };
 

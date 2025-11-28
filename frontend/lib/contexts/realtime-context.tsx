@@ -5,6 +5,7 @@ import { getSocket, disconnectSocket, reconnectSocket } from '../utils/socket';
 import { useAuthStore } from '../store/auth-store';
 import { WebhookEvent } from '../types';
 import toast from 'react-hot-toast';
+import { cookieUtils } from '../utils/cookies';
 
 interface RealtimeContextType {
   isConnected: boolean;
@@ -92,10 +93,46 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
       }
     };
 
+    // Handle session revocation events separately (user-specific)
+    const handleSessionRevoked = (event: WebhookEvent) => {
+      // Get current session ID from token
+      const token = cookieUtils.getToken();
+      let currentSessionId: string | null = null;
+      
+      if (token) {
+        try {
+          const payload = JSON.parse(atob(token.split('.')[1]));
+          currentSessionId = payload.sessionId || null;
+        } catch {
+          // Ignore parsing errors
+        }
+      }
+
+      // If this session was revoked, log out immediately
+      if (event.entityId === currentSessionId || event.type === 'session.revoked_all') {
+        console.log('🚫 Session revoked, logging out...');
+        toast.error('Your session has been revoked. You have been logged out.');
+        
+        // Disconnect socket before logout
+        disconnectSocket();
+        
+        // Log out user
+        const { logout } = useAuthStore.getState();
+        logout();
+        
+        // Redirect to login after a short delay
+        setTimeout(() => {
+          window.location.href = '/login';
+        }, 1000);
+      }
+    };
+
     socket.on('connect', handleConnect);
     socket.on('disconnect', handleDisconnect);
     socket.on('connect_error', handleConnectError);
     socket.on('entity:update', handleEntityUpdate);
+    socket.on('session.revoked', handleSessionRevoked);
+    socket.on('session.revoked_all', handleSessionRevoked);
 
     // Subscribe to all webhook event types
     const eventTypes: string[] = [
@@ -165,6 +202,10 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
       'kanban_card.updated',
       'kanban_card.deleted',
       'kanban_card.moved',
+      // Session events
+      'session.created',
+      'session.revoked',
+      'session.revoked_all',
     ];
 
     eventTypes.forEach((eventType) => {
@@ -185,6 +226,8 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
       socket.off('disconnect', handleDisconnect);
       socket.off('connect_error', handleConnectError);
       socket.off('entity:update', handleEntityUpdate);
+      socket.off('session.revoked', handleSessionRevoked);
+      socket.off('session.revoked_all', handleSessionRevoked);
       eventTypes.forEach((eventType) => {
         socket.off(eventType, handleEntityUpdate);
       });
