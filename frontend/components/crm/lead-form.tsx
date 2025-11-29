@@ -139,6 +139,7 @@ export function LeadForm({ lead, onSuccess }: LeadFormProps) {
           nextFollowUpDate: lead.nextFollowUpDate,
         }
       : {
+          status: 'new', // Default to 'new' for new leads
           currency: defaultCurrency, // Use company's default currency for new leads
         },
   });
@@ -282,18 +283,27 @@ export function LeadForm({ lead, onSuccess }: LeadFormProps) {
             <div className="space-y-2">
               <Label htmlFor="status">Status</Label>
               <Select
-                value={watch('status') || ''}
+                value={watch('status') || (lead ? '' : 'new')}
                 onValueChange={(value) => setValue('status', value)}
               >
                 <SelectTrigger>
                   <SelectValue placeholder="Select status" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="new">New</SelectItem>
-                  <SelectItem value="contacted">Contacted</SelectItem>
-                  <SelectItem value="qualified">Qualified</SelectItem>
-                  <SelectItem value="converted">Converted</SelectItem>
-                  <SelectItem value="lost">Lost</SelectItem>
+                  {lead ? (
+                    // When updating existing lead: show converted and lost
+                    <>
+                      <SelectItem value="converted">Converted</SelectItem>
+                      <SelectItem value="lost">Lost</SelectItem>
+                    </>
+                  ) : (
+                    // When creating new lead: show new, contacted, qualified (default: new)
+                    <>
+                      <SelectItem value="new">New</SelectItem>
+                      <SelectItem value="contacted">Contacted</SelectItem>
+                      <SelectItem value="qualified">Qualified</SelectItem>
+                    </>
+                  )}
                 </SelectContent>
               </Select>
             </div>
