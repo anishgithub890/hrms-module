@@ -3,35 +3,34 @@
 import { useState, useEffect, useRef } from 'react';
 import { MainLayout } from '@/components/layout/main-layout';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Switch } from '@/components/ui/switch';
-import { Settings as SettingsIcon, Save, Bell, Globe, Shield, Database } from 'lucide-react';
+import { Settings as SettingsIcon, Save, Globe, AlertTriangle } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
 import { companyApi } from '@/lib/api/company';
 import toast from 'react-hot-toast';
-import { Separator } from '@/components/ui/separator';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useCurrency } from '@/lib/contexts/currency-context';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 
 export default function SettingsPage() {
   const { user, isCompanyAdmin, isSuperAdmin } = useAuth();
-  const { currencies, setCurrency } = useCurrency();
+  const { currencies, setCurrency, currency: currentCurrency, getExchangeRate, convertCurrency, reloadCurrency } = useCurrency();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [settings, setSettings] = useState({
-    editLogEnabled: false,
-    employeeUserLinkingEnabled: true,
-    currency: 'AED',
-    notifications: {
-      email: true,
-      push: false,
-      sms: false,
-    },
-    language: 'en',
-    timezone: 'UTC',
-  });
+  const [currency, setCurrencyState] = useState('AED');
+  const [showConvertDialog, setShowConvertDialog] = useState(false);
+  const [pendingCurrency, setPendingCurrency] = useState<string | null>(null);
+  const [exchangeRate, setExchangeRate] = useState<number | null>(null);
+  const [converting, setConverting] = useState(false);
 
   const canManage = isCompanyAdmin() || isSuperAdmin();
   const hasFetchedRef = useRef(false);
@@ -40,7 +39,9 @@ export default function SettingsPage() {
     // Only fetch once when user is available
     if (user && !hasFetchedRef.current) {
       const userCanManage = isCompanyAdmin() || isSuperAdmin();
-      if (userCanManage && user.companyId) {
+      // Get companyId from user.companyId or user.company.id
+      const userCompanyId = user?.companyId || user?.company?.id;
+      if (userCanManage && userCompanyId) {
         fetchSettings();
         hasFetchedRef.current = true;
       } else {
@@ -65,7 +66,9 @@ export default function SettingsPage() {
   }, [loading]);
 
   const fetchSettings = async () => {
-    if (!user?.companyId) {
+    // Get companyId from user.companyId or user.company.id
+    const userCompanyId = user?.companyId || user?.company?.id;
+    if (!userCompanyId) {
       setLoading(false);
       return;
     }
@@ -76,20 +79,10 @@ export default function SettingsPage() {
       // Response structure: { success: boolean, data: Company }
       if (response && response.data) {
         const company = response.data;
-        setSettings(prev => ({
-          ...prev,
-          editLogEnabled: company.editLogEnabled ?? false,
-          employeeUserLinkingEnabled: company.employeeUserLinkingEnabled ?? true,
-          currency: company.currency || 'AED',
-        }));
+        setCurrencyState(company.currency || 'AED');
       } else {
-        // If no company data, use defaults
-        setSettings(prev => ({
-          ...prev,
-          editLogEnabled: false,
-          employeeUserLinkingEnabled: true,
-          currency: 'AED',
-        }));
+        // If no company data, use default
+        setCurrencyState('AED');
       }
     } catch (error: any) {
       console.error('Failed to fetch settings:', error);
@@ -97,56 +90,125 @@ export default function SettingsPage() {
       if (error.response?.status !== 403 && error.response?.status !== 401) {
         toast.error(error.response?.data?.message || 'Failed to fetch settings');
       }
-      // Use defaults on error
-      setSettings(prev => ({
-        ...prev,
-        editLogEnabled: false,
-        currency: 'AED',
-      }));
+      // Use default on error
+      setCurrencyState('AED');
     } finally {
       // Always stop loading, even if there was an error
       setLoading(false);
     }
   };
 
+  // Handle currency selection change
+  const handleCurrencyChange = async (newCurrency: string) => {
+    if (newCurrency === currency) return;
+
+    // If currency is different from current company currency, show conversion dialog
+    if (currentCurrency && currentCurrency !== newCurrency) {
+      // Fetch exchange rate
+      try {
+        const rate = await getExchangeRate(currentCurrency, newCurrency);
+        setExchangeRate(rate);
+        setPendingCurrency(newCurrency);
+        setShowConvertDialog(true);
+      } catch (error: any) {
+        console.error('Failed to fetch exchange rate:', error);
+        // If exchange rate not found, use default rate of 1 and show warning
+        if (error.response?.status === 404) {
+          toast.error(`Exchange rate not found for ${currentCurrency} to ${newCurrency}. Please add exchange rates in the system.`);
+          setExchangeRate(1); // Use default rate
+        } else {
+          setExchangeRate(null);
+        }
+        setPendingCurrency(newCurrency);
+        setShowConvertDialog(true);
+      }
+    } else {
+      // First time setting currency or same as current, just update
+      setCurrencyState(newCurrency);
+    }
+  };
+
+  // Handle currency conversion confirmation
+  const handleConvertConfirm = async (shouldConvert: boolean) => {
+    if (!pendingCurrency) return;
+
+    setConverting(true);
+    try {
+      const userCompanyId = user?.companyId || user?.company?.id;
+      
+      if (!userCompanyId) {
+        toast.error('Company information not available');
+        setShowConvertDialog(false);
+        setConverting(false);
+        return;
+      }
+
+      // Update currency
+      await companyApi.updateMyCompany({
+        currency: pendingCurrency,
+      });
+
+      // If user wants to convert amounts and we have an exchange rate
+      if (shouldConvert && exchangeRate && exchangeRate !== 1) {
+        // Note: Actual conversion of database records would require backend API
+        // For now, we'll just update the currency and show a message
+        toast.success(
+          `Currency updated to ${pendingCurrency}. Exchange rate: ${exchangeRate.toFixed(4)}. ` +
+          `Note: Existing records will keep their original currency. New records will use ${pendingCurrency}.`
+        );
+      } else {
+        toast.success(`Currency updated to ${pendingCurrency}. Existing records will keep their original currency.`);
+      }
+
+      // Update currency context - this will trigger reload and events
+      await setCurrency(pendingCurrency as any);
+      setCurrencyState(pendingCurrency);
+      
+      // Force reload currency from API to ensure all components get the update
+      await new Promise(resolve => setTimeout(resolve, 300));
+      await reloadCurrency();
+      
+      setShowConvertDialog(false);
+      setPendingCurrency(null);
+      setExchangeRate(null);
+    } catch (error: any) {
+      const errorMessage = error.response?.data?.message || 'Failed to update currency';
+      toast.error(errorMessage);
+    } finally {
+      setConverting(false);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!canManage || !user?.companyId) {
-      toast.error('You do not have permission to update settings');
+    
+    // Get companyId from user.companyId or user.company.id
+    const userCompanyId = user?.companyId || user?.company?.id;
+    
+    // Basic validation - let backend handle permission checks
+    if (!userCompanyId) {
+      toast.error('Company information not available. Please ensure you are associated with a company.');
       return;
     }
 
+    // If currency changed from current, show conversion dialog
+    if (currentCurrency && currency !== currentCurrency) {
+      await handleCurrencyChange(currency);
+      return;
+    }
+
+    // If currency hasn't changed or no current currency, just save
     setSaving(true);
     try {
-      // Update currency
-      if (settings.currency) {
-        await companyApi.updateMyCompany({
-          currency: settings.currency,
-        });
-      }
+      await companyApi.updateMyCompany({
+        currency: currency,
+      });
 
-      // Update edit log setting separately
-      if (settings.editLogEnabled) {
-        await companyApi.enableEditLog();
-      } else {
-        await companyApi.disableEditLog();
-      }
-
-      // Update employee-user linking setting separately
-      if (settings.employeeUserLinkingEnabled) {
-        await companyApi.enableEmployeeUserLinking();
-      } else {
-        await companyApi.disableEmployeeUserLinking();
-      }
-
-      // Update currency context if currency changed
-      if (settings.currency) {
-        setCurrency(settings.currency as any);
-      }
-
-      toast.success('Settings updated successfully');
+      setCurrency(currency as any);
+      toast.success('Currency updated successfully');
     } catch (error: any) {
-      toast.error(error.response?.data?.message || 'Failed to update settings');
+      const errorMessage = error.response?.data?.message || 'Failed to update currency';
+      toast.error(errorMessage);
     } finally {
       setSaving(false);
     }
@@ -193,23 +255,28 @@ export default function SettingsPage() {
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-6">
-          {/* General Settings */}
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <Globe className="h-5 w-5" />
-                General Settings
+                Default Currency
               </CardTitle>
               <CardDescription>
-                Configure general application preferences
+                Set the default currency for financial transactions and reports across the system
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="currency">Default Currency</Label>
+                <Label htmlFor="currency">System Default Currency</Label>
                 <Select
-                  value={settings.currency}
-                  onValueChange={(value) => setSettings(prev => ({ ...prev, currency: value }))}
+                  value={currency}
+                  onValueChange={(value) => {
+                    setCurrencyState(value);
+                    // Trigger conversion dialog if currency is different from current
+                    if (currentCurrency && currentCurrency !== value) {
+                      handleCurrencyChange(value);
+                    }
+                  }}
                 >
                   <SelectTrigger id="currency">
                     <SelectValue placeholder="Select currency" />
@@ -223,188 +290,7 @@ export default function SettingsPage() {
                   </SelectContent>
                 </Select>
                 <p className="text-xs text-muted-foreground">
-                  Default currency for financial transactions and reports
-                </p>
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="language">Language</Label>
-                <Select
-                  value={settings.language}
-                  onValueChange={(value) => setSettings(prev => ({ ...prev, language: value }))}
-                >
-                  <SelectTrigger id="language">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="en">English</SelectItem>
-                    <SelectItem value="es">Spanish</SelectItem>
-                    <SelectItem value="fr">French</SelectItem>
-                    <SelectItem value="de">German</SelectItem>
-                    <SelectItem value="ar">Arabic</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="timezone">Timezone</Label>
-                <Select
-                  value={settings.timezone}
-                  onValueChange={(value) => setSettings(prev => ({ ...prev, timezone: value }))}
-                >
-                  <SelectTrigger id="timezone">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="UTC">UTC</SelectItem>
-                    <SelectItem value="America/New_York">Eastern Time (ET)</SelectItem>
-                    <SelectItem value="America/Chicago">Central Time (CT)</SelectItem>
-                    <SelectItem value="America/Denver">Mountain Time (MT)</SelectItem>
-                    <SelectItem value="America/Los_Angeles">Pacific Time (PT)</SelectItem>
-                    <SelectItem value="Europe/London">London (GMT)</SelectItem>
-                    <SelectItem value="Europe/Paris">Paris (CET)</SelectItem>
-                    <SelectItem value="Asia/Dubai">Dubai (GST)</SelectItem>
-                    <SelectItem value="Asia/Kathmandu">Kathmandu (NPT)</SelectItem>
-                    <SelectItem value="Asia/Kolkata">Mumbai (IST)</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* System Settings */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Database className="h-5 w-5" />
-                System Settings
-              </CardTitle>
-              <CardDescription>
-                Configure system-level settings and features
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="flex items-center justify-between">
-                <div className="space-y-0.5 flex-1">
-                  <Label htmlFor="editLogEnabled">Edit Log Tracking</Label>
-                  <p className="text-sm text-muted-foreground">
-                    Track all changes made to records for audit purposes
-                  </p>
-                </div>
-                <Switch
-                  id="editLogEnabled"
-                  checked={settings.editLogEnabled}
-                  onCheckedChange={(checked) => setSettings(prev => ({ ...prev, editLogEnabled: checked }))}
-                />
-              </div>
-              <Separator />
-              <div className="flex items-center justify-between">
-                <div className="space-y-0.5 flex-1">
-                  <Label htmlFor="employeeUserLinkingEnabled">Employee-User Linking</Label>
-                  <p className="text-sm text-muted-foreground">
-                    Enable linking employees to company users for transaction tracking (e.g., linking leave requests to payroll)
-                  </p>
-                </div>
-                <Switch
-                  id="employeeUserLinkingEnabled"
-                  checked={settings.employeeUserLinkingEnabled}
-                  onCheckedChange={(checked) => setSettings(prev => ({ ...prev, employeeUserLinkingEnabled: checked }))}
-                />
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Notification Settings */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Bell className="h-5 w-5" />
-                Notification Settings
-              </CardTitle>
-              <CardDescription>
-                Configure how you receive notifications
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="flex items-center justify-between">
-                <div className="space-y-0.5 flex-1">
-                  <Label htmlFor="email-notifications">Email Notifications</Label>
-                  <p className="text-sm text-muted-foreground">
-                    Receive notifications via email
-                  </p>
-                </div>
-                <Switch
-                  id="email-notifications"
-                  checked={settings.notifications.email}
-                  onCheckedChange={(checked) => setSettings(prev => ({
-                    ...prev,
-                    notifications: { ...prev.notifications, email: checked }
-                  }))}
-                />
-              </div>
-
-              <div className="flex items-center justify-between">
-                <div className="space-y-0.5 flex-1">
-                  <Label htmlFor="push-notifications">Push Notifications</Label>
-                  <p className="text-sm text-muted-foreground">
-                    Receive browser push notifications
-                  </p>
-                </div>
-                <Switch
-                  id="push-notifications"
-                  checked={settings.notifications.push}
-                  onCheckedChange={(checked) => setSettings(prev => ({
-                    ...prev,
-                    notifications: { ...prev.notifications, push: checked }
-                  }))}
-                />
-              </div>
-
-              <div className="flex items-center justify-between">
-                <div className="space-y-0.5 flex-1">
-                  <Label htmlFor="sms-notifications">SMS Notifications</Label>
-                  <p className="text-sm text-muted-foreground">
-                    Receive notifications via SMS (requires phone number)
-                  </p>
-                </div>
-                <Switch
-                  id="sms-notifications"
-                  checked={settings.notifications.sms}
-                  onCheckedChange={(checked) => setSettings(prev => ({
-                    ...prev,
-                    notifications: { ...prev.notifications, sms: checked }
-                  }))}
-                  disabled={!user?.phone}
-                />
-              </div>
-              {!user?.phone && (
-                <p className="text-xs text-muted-foreground">
-                  Add a phone number in your profile to enable SMS notifications
-                </p>
-              )}
-            </CardContent>
-          </Card>
-
-          {/* Security Settings */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Shield className="h-5 w-5" />
-                Security Settings
-              </CardTitle>
-              <CardDescription>
-                Manage security and privacy settings
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="p-4 bg-muted rounded-lg">
-                <p className="text-sm text-muted-foreground">
-                  Security settings are managed by your system administrator.
-                  For password changes, please visit your{' '}
-                  <a href="/profile" className="text-primary hover:underline">
-                    profile page
-                  </a>
-                  .
+                  This currency will be used as the default for all financial transactions and reports
                 </p>
               </div>
             </CardContent>
@@ -413,10 +299,73 @@ export default function SettingsPage() {
           <div className="flex justify-end gap-2">
             <Button type="submit" disabled={saving} size="lg">
               <Save className="mr-2 h-4 w-4" />
-              {saving ? 'Saving...' : 'Save Settings'}
+              {saving ? 'Saving...' : 'Save Currency'}
             </Button>
           </div>
         </form>
+
+        {/* Currency Conversion Dialog */}
+        <Dialog open={showConvertDialog} onOpenChange={setShowConvertDialog}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <AlertTriangle className="h-5 w-5 text-amber-500" />
+                Change Default Currency
+              </DialogTitle>
+              <DialogDescription>
+                You are changing the default currency from <strong>{currentCurrency}</strong> to <strong>{pendingCurrency}</strong>.
+              </DialogDescription>
+            </DialogHeader>
+            
+            <div className="space-y-4 py-4">
+              {exchangeRate && exchangeRate !== 1 && (
+                <Alert>
+                  <AlertTriangle className="h-4 w-4" />
+                  <AlertDescription>
+                    <strong>Exchange Rate:</strong> 1 {currentCurrency} = {exchangeRate.toFixed(4)} {pendingCurrency}
+                    <br />
+                    <span className="text-xs text-muted-foreground mt-1 block">
+                      Example: 1000 {currentCurrency} = {(1000 * exchangeRate).toFixed(2)} {pendingCurrency}
+                    </span>
+                  </AlertDescription>
+                </Alert>
+              )}
+              
+              <Alert>
+                <AlertDescription>
+                  <strong>Important:</strong> Changing the default currency will:
+                  <ul className="list-disc list-inside mt-2 space-y-1 text-sm">
+                    <li>Update the default currency for all new transactions</li>
+                    <li>Existing records (payroll, deals, leads, etc.) will keep their original currency</li>
+                    <li>You can manually convert individual records if needed</li>
+                  </ul>
+                </AlertDescription>
+              </Alert>
+            </div>
+
+            <DialogFooter>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setShowConvertDialog(false);
+                  setPendingCurrency(null);
+                  setExchangeRate(null);
+                  // Revert currency selection to current
+                  setCurrencyState(currentCurrency || 'AED');
+                }}
+                disabled={converting}
+              >
+                Cancel
+              </Button>
+              <Button
+                onClick={() => handleConvertConfirm(false)}
+                disabled={converting}
+              >
+                {converting ? 'Updating...' : 'Update Currency Only'}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </div>
     </MainLayout>
   );

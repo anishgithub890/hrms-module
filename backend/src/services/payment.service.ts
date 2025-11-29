@@ -4,6 +4,14 @@ import { PaginationParams } from '../types';
 
 export class PaymentService {
   async createInvoice(data: any, companyId: string, userId: string) {
+    // Get company to get default currency
+    const company = await prisma.company.findUnique({
+      where: { id: companyId },
+      select: { currency: true },
+    });
+
+    // Use company's default currency if currency not provided
+    const currency = data.currency || company?.currency || 'AED';
     const totalAmount = data.amount + (data.tax || 0);
 
     // Generate invoice number
@@ -12,6 +20,7 @@ export class PaymentService {
     return await prisma.invoice.create({
       data: {
         ...data,
+        currency, // Always set currency from company default
         invoiceNumber,
         totalAmount,
         companyId,
@@ -119,6 +128,18 @@ export class PaymentService {
   async updateInvoice(id: string, data: any, companyId: string) {
     await this.getInvoiceById(id, companyId);
 
+    // Get company to get default currency if currency is being updated
+    if (data.currency === undefined || data.currency === null || data.currency === '') {
+      const company = await prisma.company.findUnique({
+        where: { id: companyId },
+        select: { currency: true },
+      });
+      // Only set currency if it wasn't explicitly provided
+      if (company?.currency) {
+        data.currency = company.currency;
+      }
+    }
+
     if (data.amount || data.tax) {
       const invoice = await this.getInvoiceById(id, companyId);
       data.totalAmount = (data.amount || invoice.amount) + (data.tax || invoice.tax);
@@ -146,9 +167,19 @@ export class PaymentService {
       throw new AppError('Invoice is already paid', 400);
     }
 
+    // Get company to get default currency
+    const company = await prisma.company.findUnique({
+      where: { id: companyId },
+      select: { currency: true },
+    });
+
+    // Use invoice currency or company's default currency if currency not provided
+    const currency = data.currency || invoice.currency || company?.currency || 'AED';
+
     const payment = await prisma.payment.create({
       data: {
         ...data,
+        currency, // Always set currency from invoice or company default
         companyId,
         userId,
       },

@@ -15,6 +15,7 @@ import { Lead } from '@/lib/types';
 import toast from 'react-hot-toast';
 import { useState } from 'react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useCurrency } from '@/lib/contexts/currency-context';
 
 // Helper to validate URL only if not empty
 const optionalUrl = z
@@ -49,6 +50,7 @@ const leadSchema = z.object({
   source: z.string().optional().or(z.literal('')),
   status: z.string().optional().or(z.literal('')),
   value: z.any().optional(), // Accept any type, will be cleaned in onSubmit
+  currency: z.string().optional().or(z.literal('')), // Currency field
   notes: z.string().optional().or(z.literal('')),
   // Enterprise CRM fields
   score: z.any().optional(), // Accept any type, will be cleaned in onSubmit
@@ -99,6 +101,7 @@ interface LeadFormProps {
 }
 
 export function LeadForm({ lead, onSuccess }: LeadFormProps) {
+  const { currency: defaultCurrency } = useCurrency();
   const [isLoading, setIsLoading] = useState(false);
   const {
     register,
@@ -119,6 +122,7 @@ export function LeadForm({ lead, onSuccess }: LeadFormProps) {
           source: lead.source,
           status: lead.status,
           value: lead.value,
+          currency: lead.currency || defaultCurrency, // Use lead's currency or default
           notes: lead.notes,
           score: lead.score,
           budget: lead.budget,
@@ -134,7 +138,9 @@ export function LeadForm({ lead, onSuccess }: LeadFormProps) {
           lastContactedAt: lead.lastContactedAt,
           nextFollowUpDate: lead.nextFollowUpDate,
         }
-      : {},
+      : {
+          currency: defaultCurrency, // Use company's default currency for new leads
+        },
   });
 
   const onSubmit = async (data: LeadFormData) => {
@@ -147,6 +153,11 @@ export function LeadForm({ lead, onSuccess }: LeadFormProps) {
           // Required fields: firstName, lastName, email - keep as is
           if (['firstName', 'lastName', 'email'].includes(key)) {
             return [key, value];
+          }
+          
+          // Handle currency - use default currency if not provided
+          if (key === 'currency') {
+            return [key, value || defaultCurrency];
           }
           
           // Handle empty strings and null for optional fields
@@ -176,6 +187,10 @@ export function LeadForm({ lead, onSuccess }: LeadFormProps) {
           return [key, value];
         })
       ) as LeadFormData;
+      
+      // ALWAYS use company's default currency - this ensures consistency
+      // The backend will also enforce this, but we set it here for clarity
+      cleanData.currency = defaultCurrency;
 
       if (lead) {
         await crmApi.updateLead(lead.id, cleanData);

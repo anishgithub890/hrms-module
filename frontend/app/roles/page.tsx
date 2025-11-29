@@ -170,13 +170,13 @@ export default function RolesPage() {
         </div>
       ),
     },
-    {
-      key: 'slug',
-      header: 'Slug',
-      render: (row: RoleWithDetails) => (
-        <code className="text-xs bg-muted px-2 py-1 rounded">{row.slug}</code>
-      ),
-    },
+    // {
+    //   key: 'slug',
+    //   header: 'Slug',
+    //   render: (row: RoleWithDetails) => (
+    //     <code className="text-xs bg-muted px-2 py-1 rounded">{row.slug}</code>
+    //   ),
+    // },
     {
       key: 'type',
       header: 'Type',

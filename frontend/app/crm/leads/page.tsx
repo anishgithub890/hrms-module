@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { MainLayout } from '@/components/layout/main-layout';
 import { DataTable } from '@/components/ui/data-table';
 import { Button } from '@/components/ui/button';
@@ -38,7 +38,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { useRealtime } from '@/lib/contexts/realtime-context';
 
 export default function LeadsPage() {
-  const { formatCurrency, currency: defaultCurrency } = useCurrency();
+  const { formatCurrency, currency: defaultCurrency, currencies, convertCurrency, getExchangeRate, isLoading: currencyLoading, reloadCurrency } = useCurrency();
   const { user: currentUser } = useAuth();
   const { subscribe, isConnected } = useRealtime();
   const [leads, setLeads] = useState<Lead[]>([]);
@@ -55,6 +55,92 @@ export default function LeadsPage() {
   const [users, setUsers] = useState<User[]>([]);
   const [selectedUserId, setSelectedUserId] = useState<string>('unassigned');
   const [loadingUsers, setLoadingUsers] = useState(false);
+  
+  // Display currency should always match company's currency setting from Settings page
+  // Use defaultCurrency from context, which should be the company's currency setting
+  const [convertedAmounts, setConvertedAmounts] = useState<Record<string, number>>({});
+  const [converting, setConverting] = useState(false);
+  const [currencyUpdateKey, setCurrencyUpdateKey] = useState(0);
+  
+  // Track previous currency to detect actual changes
+  const prevCurrencyRef = React.useRef<string | null>(null);
+  
+  // Display currency - only depends on defaultCurrency, not on update key
+  // The update key is only used to trigger re-conversion, not to change the display currency
+  const displayCurrency = React.useMemo(() => {
+    return defaultCurrency || 'AED';
+  }, [defaultCurrency]);
+  
+  // Debug: Log when currency changes
+  useEffect(() => {
+    console.log('Currency context - defaultCurrency:', defaultCurrency);
+    console.log('Currency context - isLoading:', currencyLoading);
+    console.log('Display currency:', displayCurrency);
+  }, [defaultCurrency, currencyLoading, displayCurrency]);
+  
+  // Force re-render when currency changes by updating a key
+  useEffect(() => {
+    if (defaultCurrency && prevCurrencyRef.current !== defaultCurrency) {
+      const previousCurrency = prevCurrencyRef.current;
+      prevCurrencyRef.current = defaultCurrency;
+      console.log('Currency changed, updating key. Previous:', previousCurrency, 'New currency:', defaultCurrency);
+      setCurrencyUpdateKey(prev => prev + 1);
+      // Clear converted amounts to force re-conversion
+      setConvertedAmounts({});
+    } else if (!prevCurrencyRef.current && defaultCurrency) {
+      // Initialize on first load
+      prevCurrencyRef.current = defaultCurrency;
+    }
+  }, [defaultCurrency]);
+  
+  // Removed polling - currency updates are handled by event listeners only
+  // Polling was causing unnecessary refreshes
+  
+  // Listen for currency updates from settings page and force refresh
+  // Only reload when currency actually changes, not on every render
+  useEffect(() => {
+    if (!reloadCurrency) return;
+
+    let isHandling = false; // Prevent multiple simultaneous updates
+
+    const handleCurrencyUpdate = async () => {
+      if (isHandling) {
+        console.log('Currency update already in progress, skipping...');
+        return;
+      }
+      
+      isHandling = true;
+      console.log('Currency update event received, reloading currency...');
+      
+      try {
+        // Single reload with a small delay to ensure API update is complete
+        await new Promise(resolve => setTimeout(resolve, 300));
+        await reloadCurrency();
+        console.log('Currency reloaded');
+        
+        // The currency change detection in the other useEffect will handle the update
+      } catch (error) {
+        console.error('Failed to reload currency:', error);
+      } finally {
+        isHandling = false;
+      }
+    };
+
+    const handleStorageChange = async (e: StorageEvent) => {
+      if (e.key === 'currency_updated' && !isHandling) {
+        console.log('Storage event: currency updated');
+        await handleCurrencyUpdate();
+      }
+    };
+
+    window.addEventListener('currencyUpdated', handleCurrencyUpdate);
+    window.addEventListener('storage', handleStorageChange);
+
+    return () => {
+      window.removeEventListener('currencyUpdated', handleCurrencyUpdate);
+      window.removeEventListener('storage', handleStorageChange);
+    };
+  }, [reloadCurrency]); // Removed defaultCurrency from dependencies to prevent re-subscription
 
   const fetchLeads = async () => {
     setLoading(true);
@@ -76,6 +162,191 @@ export default function LeadsPage() {
   useEffect(() => {
     fetchLeads();
   }, [page, search]);
+
+  // Convert amounts to display currency (company's currency setting) using exchange rates
+  // This ensures all amounts are displayed in the currency selected in Settings page
+  // When currency changes in Settings, this effect automatically converts all amounts
+  useEffect(() => {
+    const convertAllAmounts = async () => {
+      if (!displayCurrency || leads.length === 0) {
+        setConvertedAmounts({});
+        return;
+      }
+
+      setConverting(true);
+      const converted: Record<string, number> = {};
+      const exchangeRates: Record<string, number> = {};
+
+      try {
+        // Convert each lead's value to display currency (company's currency setting from Settings page)
+        // The displayCurrency is always the company's default currency from Settings
+        for (const lead of leads) {
+          if (!lead.value) continue;
+
+          // Use lead's currency (should always be set from company default)
+          // If not set, fallback to company's default currency
+          const leadCurrency = lead.currency || defaultCurrency;
+          
+          // Ensure we're using the company's currency setting
+          // All leads should be saved in company's default currency
+          
+          // If lead currency is same as display currency (company setting), no conversion needed
+          if (leadCurrency === displayCurrency) {
+            converted[lead.id] = Number(lead.value);
+            exchangeRates[lead.id] = 1;
+            console.log(`Lead ${lead.id}: Same currency (${leadCurrency}), no conversion needed`);
+            continue;
+          }
+
+          // Convert from lead's currency to display currency using exchange rate
+          try {
+            // Get exchange rate first to show it in logs
+            let rate: number;
+            try {
+              console.log(`Fetching exchange rate: ${leadCurrency} -> ${displayCurrency}`);
+              rate = await getExchangeRate(leadCurrency, displayCurrency);
+              console.log(`✅ Exchange rate received: ${rate} for ${leadCurrency} -> ${displayCurrency}`);
+              
+              // If rate is 1, it means no conversion (same currency or rate not configured)
+              if (rate === 1 && leadCurrency !== displayCurrency) {
+                console.warn(`⚠️ Exchange rate is 1 but currencies differ (${leadCurrency} -> ${displayCurrency}). Rate may not be configured.`);
+                // Don't show toast here - will be handled at the end if needed
+              }
+              
+              exchangeRates[lead.id] = rate;
+            } catch (rateError: any) {
+              // If exchange rate not found (404), use rate 1 (don't show toast here - will be handled at the end)
+              if (rateError.response?.status === 404) {
+                console.error(`❌ Exchange rate not found (404) for ${leadCurrency} -> ${displayCurrency}`);
+                console.warn(`Using rate 1 (no conversion will happen). Please configure exchange rates in the system.`);
+                rate = 1;
+                exchangeRates[lead.id] = 1;
+              } else {
+                console.error(`Error getting exchange rate:`, rateError);
+                rate = 1; // Fallback to 1 on any error
+                exchangeRates[lead.id] = 1;
+              }
+            }
+            
+            // Convert using the exchange rate
+            let convertedValue: number;
+            const originalAmount = Number(lead.value);
+            
+            try {
+              console.log(`Converting ${originalAmount} ${leadCurrency} to ${displayCurrency} using rate ${rate}`);
+              convertedValue = await convertCurrency(
+                originalAmount,
+                leadCurrency,
+                displayCurrency
+              );
+              console.log(`Conversion API result: ${convertedValue} ${displayCurrency}`);
+              
+              // Verify the conversion makes sense - if API returns same value but rate is not 1, recalculate
+              if (Math.abs(convertedValue - originalAmount) < 0.01 && rate !== 1) {
+                console.warn(`⚠️ Conversion API returned same value (${convertedValue}) but rate is ${rate}, recalculating manually`);
+                convertedValue = originalAmount * rate;
+                console.log(`Recalculated: ${originalAmount} * ${rate} = ${convertedValue}`);
+              }
+            } catch (convertError: any) {
+              // If conversion fails (e.g., 404), calculate manually using rate
+              if (convertError.response?.status === 404) {
+                console.warn(`Conversion API failed for ${leadCurrency} to ${displayCurrency}, calculating manually`);
+                convertedValue = originalAmount * rate;
+                console.log(`Manual calculation: ${originalAmount} * ${rate} = ${convertedValue}`);
+              } else {
+                console.error(`Error converting currency:`, convertError);
+                // Fallback to manual calculation
+                convertedValue = originalAmount * rate;
+                console.log(`Fallback calculation: ${originalAmount} * ${rate} = ${convertedValue}`);
+              }
+            }
+            
+            // Ensure we have a valid number and it's different from original (if rate is not 1)
+            if (isNaN(convertedValue) || !isFinite(convertedValue)) {
+              console.error(`Invalid converted value: ${convertedValue}, using original value`);
+              converted[lead.id] = originalAmount;
+            } else {
+              // Always use the calculated value, even if rate is 1 (for consistency)
+              converted[lead.id] = convertedValue;
+              console.log(`✅ Final converted value for lead ${lead.id}: ${originalAmount} ${leadCurrency} = ${convertedValue} ${displayCurrency} (rate: ${rate})`);
+            }
+            
+            console.log(
+              `✅ Converted lead ${lead.id}: ${lead.value} ${leadCurrency} = ${converted[lead.id]} ${displayCurrency} (rate: ${rate.toFixed(4)})`
+            );
+          } catch (error: any) {
+            console.error(`❌ Failed to convert lead ${lead.id} from ${leadCurrency} to ${displayCurrency}:`, error);
+            // Keep original value if conversion fails completely
+            converted[lead.id] = Number(lead.value);
+            exchangeRates[lead.id] = 1;
+          }
+        }
+        setConvertedAmounts(converted);
+        console.log('✅ All amounts converted. Display currency:', displayCurrency);
+        console.log('📊 Converted amounts summary:', Object.keys(converted).length, 'leads processed');
+        console.log('📋 Converted amounts details:', converted);
+        
+        // Verify conversions were actually made (amounts changed)
+        const conversionDetails = leads.map(lead => {
+          const leadCurrency = lead.currency || defaultCurrency;
+          const originalValue = Number(lead.value);
+          const convertedValue = converted[lead.id];
+          const needsConversion = leadCurrency !== displayCurrency;
+          const actuallyConverted = needsConversion && convertedValue !== undefined && convertedValue !== originalValue;
+          return {
+            leadId: lead.id,
+            original: originalValue,
+            originalCurrency: leadCurrency,
+            converted: convertedValue,
+            displayCurrency,
+            needsConversion,
+            actuallyConverted
+          };
+        });
+        console.log('🔄 Conversion details:', conversionDetails);
+        
+        // Show success message only when currency actually changed (not on every render)
+        const hasConversions = conversionDetails.some(detail => detail.actuallyConverted);
+        const currencyChanged = prevCurrencyRef.current !== null && prevCurrencyRef.current !== displayCurrency;
+        
+        // Only show toast if currency actually changed (not on initial load or repeated renders)
+        if (currencyChanged && hasConversions) {
+          toast.success(`Amounts converted to ${displayCurrency} using exchange rates`, { id: 'currency-converted' });
+        } else if (currencyChanged && !hasConversions && leads.length > 0) {
+          // Warn if no conversions happened but currency changed
+          console.warn('Currency changed but no conversions were made. Check if exchange rates are configured.');
+          const allSameCurrency = leads.every(lead => {
+            const leadCurrency = lead.currency || defaultCurrency;
+            return leadCurrency === displayCurrency;
+          });
+          if (!allSameCurrency) {
+            toast.error('Exchange rates not found. Amounts not converted. Please configure exchange rates in the system.', { id: 'currency-error' });
+          }
+        }
+      } catch (error) {
+        console.error('Failed to convert amounts:', error);
+        // Only show error toast if currency actually changed
+        const currencyChanged = prevCurrencyRef.current !== null && prevCurrencyRef.current !== displayCurrency;
+        if (currencyChanged) {
+          toast.error('Failed to convert some amounts. Please check exchange rates are configured.', { id: 'conversion-error' });
+        }
+      } finally {
+        setConverting(false);
+      }
+    };
+
+    convertAllAmounts();
+  }, [displayCurrency, leads, convertCurrency, getExchangeRate, defaultCurrency, currencyUpdateKey]); // Add currencyUpdateKey to force re-conversion
+  
+  // Debug: Log when conversion should happen
+  useEffect(() => {
+    console.log('Conversion effect dependencies changed:', {
+      displayCurrency,
+      leadsCount: leads.length,
+      currencyUpdateKey,
+      defaultCurrency
+    });
+  }, [displayCurrency, leads.length, currencyUpdateKey, defaultCurrency]);
 
   // Subscribe to real-time lead updates
   useEffect(() => {
@@ -258,11 +529,50 @@ export default function LeadsPage() {
     {
       key: 'value',
       header: 'Value',
-      render: (row: Lead) => (
-        <div className="font-semibold">
-          {row.value ? formatCurrency(row.value, row.currency) : '-'}
-        </div>
-      ),
+      render: (row: Lead) => {
+        if (!row.value) return '-';
+        
+        const leadCurrency = row.currency || defaultCurrency;
+        // Check if this lead's currency differs from display currency (company setting)
+        const needsConversion = leadCurrency !== displayCurrency;
+        
+        // Use converted amount if available and conversion was needed, otherwise use original
+        // IMPORTANT: Always use converted amount when available
+        const originalValue = Number(row.value);
+        let amount: number;
+        
+        if (needsConversion && convertedAmounts[row.id] !== undefined) {
+          amount = convertedAmounts[row.id];
+          console.log(`[DISPLAY] Lead ${row.id}: Using CONVERTED amount ${amount} ${displayCurrency} (original: ${originalValue} ${leadCurrency})`);
+        } else {
+          amount = originalValue;
+          if (needsConversion) {
+            console.warn(`[DISPLAY] Lead ${row.id}: Conversion needed but converted amount not available! Using original ${originalValue} ${leadCurrency}`);
+          } else {
+            console.log(`[DISPLAY] Lead ${row.id}: Same currency, using original ${originalValue} ${displayCurrency}`);
+          }
+        }
+        
+        // Calculate exchange rate for display if conversion was done
+        const exchangeRate = needsConversion && convertedAmounts[row.id] !== undefined && Number(row.value) > 0
+          ? convertedAmounts[row.id] / Number(row.value)
+          : 1;
+        
+        // Always display in the company's currency setting (displayCurrency)
+        return (
+          <div className="font-semibold">
+            {formatCurrency(amount, displayCurrency)}
+            {needsConversion && convertedAmounts[row.id] !== undefined && (
+              <div className="text-xs text-muted-foreground mt-0.5">
+                Original: {formatCurrency(Number(row.value), leadCurrency)}
+                {exchangeRate !== 1 && (
+                  <span className="ml-1">(Rate: {exchangeRate.toFixed(4)})</span>
+                )}
+              </div>
+            )}
+          </div>
+        );
+      },
     },
     {
       key: 'assignedTo',
@@ -310,10 +620,26 @@ export default function LeadsPage() {
             </div>
             <p className="text-muted-foreground mt-1">Manage your sales leads and pipeline</p>
           </div>
-          <Button onClick={handleCreate} size="lg">
-            <Plus className="mr-2 h-4 w-4" />
-            Add Lead
-          </Button>
+          <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2">
+              <Label htmlFor="display-currency" className="text-sm text-muted-foreground">
+                Display Currency:
+              </Label>
+              <div className="px-3 py-2 border rounded-md bg-muted/50 text-sm font-medium min-w-[140px]" key={`currency-${currencyUpdateKey}`}>
+                {displayCurrency}
+              </div>
+              <span className="text-xs text-muted-foreground">
+                (Set in <a href="/settings" className="text-primary hover:underline">Settings</a>)
+              </span>
+              {converting && (
+                <span className="text-xs text-muted-foreground">Converting...</span>
+              )}
+            </div>
+            <Button onClick={handleCreate} size="lg">
+              <Plus className="mr-2 h-4 w-4" />
+              Add Lead
+            </Button>
+          </div>
         </div>
 
         {/* Stats Cards */}
@@ -337,9 +663,31 @@ export default function LeadsPage() {
             </CardHeader>
             <CardContent className="overflow-hidden">
               <div className="text-xl sm:text-2xl font-bold wrap-break-word min-w-0 leading-tight">
-                {formatCurrency(leads.reduce((sum, lead) => sum + (lead.value || 0), 0), defaultCurrency)}
+                {(() => {
+                  // Calculate total in display currency using converted amounts
+                  const total = leads.reduce((sum, lead) => {
+                    if (!lead.value) return sum;
+                    const leadCurrency = lead.currency || defaultCurrency;
+                    const needsConversion = leadCurrency !== displayCurrency;
+                    
+                    // Use converted amount if conversion was needed and available (uses exchange rate)
+                    if (needsConversion && convertedAmounts[lead.id] !== undefined) {
+                      const convertedValue = convertedAmounts[lead.id];
+                      console.log(`[TOTAL] Lead ${lead.id}: ${Number(lead.value)} ${leadCurrency} -> ${convertedValue} ${displayCurrency}`);
+                      return sum + convertedValue;
+                    }
+                    // Otherwise use original value (either same currency or conversion pending)
+                    const originalValue = Number(lead.value);
+                    console.log(`[TOTAL] Lead ${lead.id}: Using original ${originalValue} ${leadCurrency} (same currency or no conversion)`);
+                    return sum + originalValue;
+                  }, 0);
+                  console.log(`[TOTAL] Final total: ${total} ${displayCurrency}`);
+                  return formatCurrency(total, displayCurrency);
+                })()}
               </div>
-              <p className="text-xs text-muted-foreground mt-1">Combined value</p>
+              <p className="text-xs text-muted-foreground mt-1">
+                Combined value in {displayCurrency} (converted using exchange rates)
+              </p>
             </CardContent>
           </Card>
           <Card>

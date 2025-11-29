@@ -5,9 +5,19 @@ import { PaginationParams } from '../types';
 export class CRMService {
   // ==================== LEADS ====================
   async createLead(data: any, companyId: string, userId: string) {
+    // Get company to get default currency
+    const company = await prisma.company.findUnique({
+      where: { id: companyId },
+      select: { currency: true },
+    });
+
+    // Use company's default currency if currency not provided
+    const currency = data.currency || company?.currency || 'AED';
+
     return await prisma.lead.create({
       data: {
         ...data,
+        currency, // Always set currency from company default
         companyId,
         createdById: userId,
       },
@@ -109,6 +119,18 @@ export class CRMService {
 
   async updateLead(id: string, data: any, companyId: string) {
     await this.getLeadById(id, companyId);
+
+    // Get company to get default currency if currency is being updated
+    if (data.currency === undefined || data.currency === null || data.currency === '') {
+      const company = await prisma.company.findUnique({
+        where: { id: companyId },
+        select: { currency: true },
+      });
+      // Only set currency if it wasn't explicitly provided
+      if (company?.currency) {
+        data.currency = company.currency;
+      }
+    }
 
     return await prisma.lead.update({
       where: { id },
@@ -263,9 +285,19 @@ export class CRMService {
 
   // ==================== ACCOUNTS ====================
   async createAccount(data: any, companyId: string, userId: string) {
+    // Get company to get default currency
+    const company = await prisma.company.findUnique({
+      where: { id: companyId },
+      select: { currency: true },
+    });
+
+    // Use company's default currency if currency not provided
+    const currency = data.currency || company?.currency || 'AED';
+
     return await prisma.account.create({
       data: {
         ...data,
+        currency, // Always set currency from company default
         companyId,
         createdById: userId,
       },
@@ -353,6 +385,19 @@ export class CRMService {
 
   async updateAccount(id: string, data: any, companyId: string) {
     await this.getAccountById(id, companyId);
+
+    // Get company to get default currency if currency is being updated
+    if (data.currency === undefined || data.currency === null || data.currency === '') {
+      const company = await prisma.company.findUnique({
+        where: { id: companyId },
+        select: { currency: true },
+      });
+      // Only set currency if it wasn't explicitly provided
+      if (company?.currency) {
+        data.currency = company.currency;
+      }
+    }
+
     return await prisma.account.update({
       where: { id },
       data,
@@ -369,9 +414,19 @@ export class CRMService {
 
   // ==================== DEALS ====================
   async createDeal(data: any, companyId: string, userId: string) {
+    // Get company to get default currency
+    const company = await prisma.company.findUnique({
+      where: { id: companyId },
+      select: { currency: true },
+    });
+
+    // Use company's default currency if currency not provided
+    const currency = data.currency || company?.currency || 'AED';
+
     return await prisma.deal.create({
       data: {
         ...data,
+        currency, // Always set currency from company default
         companyId,
         createdById: userId,
       },
@@ -458,6 +513,19 @@ export class CRMService {
 
   async updateDeal(id: string, data: any, companyId: string) {
     await this.getDealById(id, companyId);
+
+    // Get company to get default currency if currency is being updated
+    if (data.currency === undefined || data.currency === null || data.currency === '') {
+      const company = await prisma.company.findUnique({
+        where: { id: companyId },
+        select: { currency: true },
+      });
+      // Only set currency if it wasn't explicitly provided
+      if (company?.currency) {
+        data.currency = company.currency;
+      }
+    }
+
     return await prisma.deal.update({
       where: { id },
       data,

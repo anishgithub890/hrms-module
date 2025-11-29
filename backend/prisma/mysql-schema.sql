@@ -157,6 +157,7 @@ CREATE TABLE IF NOT EXISTS `leads` (
   `source` VARCHAR(191) NULL,
   `status` VARCHAR(191) NOT NULL DEFAULT 'new',
   `value` DECIMAL(10,2) NULL DEFAULT 0,
+  `currency` VARCHAR(191) NOT NULL DEFAULT 'AED',
   `notes` TEXT NULL,
   `score` INT NULL DEFAULT 0,
   `budget` DECIMAL(15,2) NULL,
@@ -240,6 +241,7 @@ CREATE TABLE IF NOT EXISTS `accounts` (
   `industry` VARCHAR(191) NULL,
   `type` VARCHAR(191) NULL,
   `annualRevenue` DECIMAL(15,2) NULL,
+  `currency` VARCHAR(191) NOT NULL DEFAULT 'AED',
   `employees` INT NULL,
   `address` VARCHAR(191) NULL,
   `city` VARCHAR(191) NULL,
@@ -1822,6 +1824,33 @@ DEALLOCATE PREPARE stmt;
 -- Add new columns to leads table
 SET @tablename = 'leads';
 
+-- Add currency
+SET @columnname = 'currency';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND COLUMN_NAME = @columnname) > 0,
+  'SELECT 1;',
+  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(191) NOT NULL DEFAULT ''AED'' AFTER `value`;')
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+-- Update existing leads to use company's default currency
+-- Temporarily disable safe update mode for this migration
+SET @old_safe_updates = @@SQL_SAFE_UPDATES;
+SET SQL_SAFE_UPDATES = 0;
+
+UPDATE `leads` l
+INNER JOIN `companies` c ON l.companyId = c.id
+SET l.currency = COALESCE(c.currency, 'AED')
+WHERE (l.currency IS NULL OR l.currency = '');
+
+-- Re-enable safe update mode
+SET SQL_SAFE_UPDATES = @old_safe_updates;
+
 -- Add score
 SET @columnname = 'score';
 SET @preparedStatement = (SELECT IF(
@@ -2259,6 +2288,33 @@ DEALLOCATE PREPARE stmt;
 
 -- Add new columns to accounts table
 SET @tablename = 'accounts';
+
+-- Add currency
+SET @columnname = 'currency';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND COLUMN_NAME = @columnname) > 0,
+  'SELECT 1;',
+  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(191) NOT NULL DEFAULT ''AED'' AFTER `annualRevenue`;')
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+-- Update existing accounts to use company's default currency
+-- Temporarily disable safe update mode for this migration
+SET @old_safe_updates = @@SQL_SAFE_UPDATES;
+SET SQL_SAFE_UPDATES = 0;
+
+UPDATE `accounts` a
+INNER JOIN `companies` c ON a.companyId = c.id
+SET a.currency = COALESCE(c.currency, 'AED')
+WHERE (a.currency IS NULL OR a.currency = '');
+
+-- Re-enable safe update mode
+SET SQL_SAFE_UPDATES = @old_safe_updates;
 
 -- Add parentAccountId
 SET @columnname = 'parentAccountId';

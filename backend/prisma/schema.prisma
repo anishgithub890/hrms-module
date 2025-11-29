@@ -244,6 +244,7 @@ model Lead {
   source               String? // Referral, Website, Social Media, etc.
   status               String    @default("new") // new, contacted, qualified, converted, lost
   value                Decimal?  @default(0) @db.Decimal(10, 2)
+  currency             String    @default("AED") // Currency for the lead value
   notes                String?   @db.Text
   // Enterprise CRM fields
   score                Int?      @default(0) // Lead scoring (0-100)
@@ -354,6 +355,7 @@ model Account {
   industry         String?
   type             String? // Customer, Partner, Competitor, etc.
   annualRevenue    Decimal?  @db.Decimal(15, 2)
+  currency         String    @default("AED") // Currency for annual revenue
   employees        Int?
   address          String?
   city             String?

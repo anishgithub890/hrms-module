@@ -246,9 +246,13 @@ export class CompanyController {
         return sendError(res, 'Unauthorized', 401);
       }
 
-      // Only company admin can update company details
+      if (!req.user.companyId) {
+        return sendError(res, 'Company information not available', 400);
+      }
+
+      // Allow company admin or super admin to update company details
       if (!req.user.isSuperAdmin && !req.user.isCompanyAdmin) {
-        return sendError(res, 'Only company admin can update company details', 403);
+        return sendError(res, 'Only company administrators can update company settings', 403);
       }
 
       const company = await companyService.updateMyCompany(req.user.companyId, req.body);

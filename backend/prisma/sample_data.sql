@@ -103,34 +103,135 @@ LIMIT 999999;
 
 -- ==================== CLEANUP EXISTING SAMPLE DATA ====================
 -- Delete in reverse order of dependencies to avoid foreign key constraints
+-- Must delete all records that reference users BEFORE deleting users
+
+-- Temporarily disable safe update mode for cleanup
+SET @old_safe_updates = @@SQL_SAFE_UPDATES;
+SET SQL_SAFE_UPDATES = 0;
+
+-- Delete records that reference users through foreign keys (using JOINs to avoid subquery issues)
+DELETE s FROM `sessions` s
+INNER JOIN `users` u ON s.`userId` = u.`id`
+WHERE u.`id` LIKE 'user_%' OR u.`id` LIKE 'super_admin_%';
+
+DELETE up FROM `user_permissions` up
+INNER JOIN `users` u ON up.`userId` = u.`id`
+WHERE u.`id` LIKE 'user_%' OR u.`id` LIKE 'super_admin_%';
+
+DELETE dw FROM `dashboard_widgets` dw
+INNER JOIN `users` u ON dw.`userId` = u.`id`
+WHERE u.`id` LIKE 'user_%' OR u.`id` LIKE 'super_admin_%';
+
+DELETE el FROM `edit_logs` el
+INNER JOIN `users` u ON el.`userId` = u.`id`
+WHERE u.`id` LIKE 'user_%' OR u.`id` LIKE 'super_admin_%';
+
+DELETE il FROM `import_logs` il
+INNER JOIN `users` u ON il.`userId` = u.`id`
+WHERE u.`id` LIKE 'user_%' OR u.`id` LIKE 'super_admin_%';
+
+DELETE exl FROM `export_logs` exl
+INNER JOIN `users` u ON exl.`userId` = u.`id`
+WHERE u.`id` LIKE 'user_%' OR u.`id` LIKE 'super_admin_%';
+
+DELETE p FROM `payments` p
+INNER JOIN `users` u ON p.`userId` = u.`id`
+WHERE u.`id` LIKE 'user_%' OR u.`id` LIKE 'super_admin_%';
 
 DELETE FROM `deal_products` WHERE `id` LIKE 'deal_prod_%';
+
+-- Delete products by pattern first, then by createdBy
 DELETE FROM `products` WHERE `id` LIKE 'prod_%';
+DELETE pr FROM `products` pr
+INNER JOIN `users` u ON pr.`createdById` = u.`id`
+WHERE u.`id` LIKE 'user_%' OR u.`id` LIKE 'super_admin_%';
+
+-- Delete email templates by pattern first, then by createdBy
 DELETE FROM `email_templates` WHERE `id` LIKE 'template_%';
+DELETE et FROM `email_templates` et
+INNER JOIN `users` u ON et.`createdById` = u.`id`
+WHERE u.`id` LIKE 'user_%' OR u.`id` LIKE 'super_admin_%';
+
+-- Delete notifications by pattern first, then by createdBy
 DELETE FROM `notifications` WHERE `id` LIKE 'notif_%';
+DELETE n FROM `notifications` n
+INNER JOIN `users` u ON n.`createdById` = u.`id`
+WHERE u.`id` LIKE 'user_%' OR u.`id` LIKE 'super_admin_%';
+
+-- Delete notes by pattern first, then by createdBy
 DELETE FROM `notes` WHERE `id` LIKE 'note_%';
+DELETE nt FROM `notes` nt
+INNER JOIN `users` u ON nt.`createdById` = u.`id`
+WHERE u.`id` LIKE 'user_%' OR u.`id` LIKE 'super_admin_%';
+
 DELETE FROM `attachments` WHERE `id` LIKE 'attach_%';
+
+DELETE kc FROM `kanban_cards` kc
+INNER JOIN `users` u ON kc.`createdById` = u.`id`
+WHERE u.`id` LIKE 'user_%' OR u.`id` LIKE 'super_admin_%';
+
 DELETE FROM `deal_tags` WHERE `id` LIKE 'deal_tag_%';
 DELETE FROM `account_tags` WHERE `id` LIKE 'account_tag_%';
 DELETE FROM `contact_tags` WHERE `id` LIKE 'contact_tag_%';
 DELETE FROM `lead_tags` WHERE `id` LIKE 'lead_tag_%';
 DELETE FROM `tags` WHERE `id` LIKE 'tag_%';
+
+-- Delete leave requests by pattern first, then by approvedBy
 DELETE FROM `leave_requests` WHERE `id` LIKE 'leave_%';
+DELETE lr FROM `leave_requests` lr
+INNER JOIN `users` u ON lr.`approvedBy` = u.`id`
+WHERE u.`id` LIKE 'user_%' OR u.`id` LIKE 'super_admin_%';
+
 DELETE FROM `leave_types` WHERE `id` LIKE 'leave_type_%';
 DELETE FROM `leave_configurations` WHERE `id` LIKE 'leave_config_%';
+
+-- Delete activities by pattern first, then by userId
 DELETE FROM `activities` WHERE `id` LIKE 'act_%';
+DELETE a FROM `activities` a
+INNER JOIN `users` u ON a.`userId` = u.`id`
+WHERE u.`id` LIKE 'user_%' OR u.`id` LIKE 'super_admin_%';
+
+DELETE inv FROM `invoices` inv
+INNER JOIN `users` u ON inv.`createdById` = u.`id`
+WHERE u.`id` LIKE 'user_%' OR u.`id` LIKE 'super_admin_%';
+
+-- Delete deals by pattern first, then by createdBy
 DELETE FROM `deals` WHERE `id` LIKE 'deal_%';
+DELETE d FROM `deals` d
+INNER JOIN `users` u ON d.`createdById` = u.`id`
+WHERE u.`id` LIKE 'user_%' OR u.`id` LIKE 'super_admin_%';
+
+-- Delete accounts by pattern first, then by createdBy
 DELETE FROM `accounts` WHERE `id` LIKE 'account_%';
+DELETE acc FROM `accounts` acc
+INNER JOIN `users` u ON acc.`createdById` = u.`id`
+WHERE u.`id` LIKE 'user_%' OR u.`id` LIKE 'super_admin_%';
+
+-- Delete contacts by pattern first, then by createdBy
 DELETE FROM `contacts` WHERE `id` LIKE 'contact_%';
+DELETE c FROM `contacts` c
+INNER JOIN `users` u ON c.`createdById` = u.`id`
+WHERE u.`id` LIKE 'user_%' OR u.`id` LIKE 'super_admin_%';
+
+-- Delete leads by pattern first, then by createdBy
 DELETE FROM `leads` WHERE `id` LIKE 'lead_%';
+DELETE l FROM `leads` l
+INNER JOIN `users` u ON l.`createdById` = u.`id`
+WHERE u.`id` LIKE 'user_%' OR u.`id` LIKE 'super_admin_%';
+
 DELETE FROM `employees` WHERE `id` LIKE 'emp_%';
 DELETE FROM `statuses` WHERE `id` LIKE 'status_%';
 DELETE FROM `activity_sources` WHERE `id` LIKE 'source_%';
 DELETE FROM `designations` WHERE `id` LIKE 'desig_%';
 DELETE FROM `departments` WHERE `id` LIKE 'dept_%';
+
+-- Now safe to delete users
 DELETE FROM `users` WHERE `id` LIKE 'user_%' OR `id` LIKE 'super_admin_%';
 DELETE FROM `roles` WHERE `id` LIKE 'role_%' OR `id` LIKE 'super_admin_%';
 DELETE FROM `companies` WHERE `id` LIKE 'comp_sample_%' OR `slug` = 'super-admin';
+
+-- Re-enable safe update mode
+SET SQL_SAFE_UPDATES = @old_safe_updates;
 
 -- ==================== SAMPLE COMPANIES ====================
 
@@ -210,9 +311,9 @@ INSERT INTO `employees` (`id`, `employeeId`, `firstName`, `lastName`, `email`, `
 
 -- ==================== SAMPLE LEADS ====================
 
-INSERT INTO `leads` (`id`, `firstName`, `lastName`, `email`, `phone`, `companyName`, `jobTitle`, `source`, `status`, `value`, `score`, `budget`, `authority`, `need`, `timeline`, `linkedinUrl`, `twitterUrl`, `facebookUrl`, `website`, `leadSource`, `campaignId`, `lastContactedAt`, `nextFollowUpDate`, `isDuplicate`, `duplicateOfId`, `convertedAt`, `companyId`, `createdById`, `createdAt`, `updatedAt`) VALUES
-('lead_acme_001', 'Michael', 'Smith', 'michael.smith@prospect.com', '+1-555-3001', 'Prospect Corp', 'CEO', 'Website', 'new', 50000.00, 75, 100000.00, TRUE, 'Looking for enterprise CRM solution', 'Q2 2024', 'https://linkedin.com/in/michaelsmith', 'https://twitter.com/michaelsmith', 'https://facebook.com/michaelsmith', 'https://prospectcorp.com', 'Website Form', NULL, DATE_SUB(NOW(), INTERVAL 2 DAY), DATE_ADD(NOW(), INTERVAL 3 DAY), FALSE, NULL, NULL, 'comp_sample_1', 'user_acme_manager', NOW(), NOW()),
-('lead_acme_002', 'Sarah', 'Davis', 'sarah.davis@client.com', '+1-555-3002', 'Client Inc', 'CTO', 'Referral', 'contacted', 75000.00, 85, 150000.00, TRUE, 'Need to replace legacy system', 'Within 30 days', 'https://linkedin.com/in/sarahdavis', NULL, NULL, 'https://clientinc.com', 'Customer Referral', NULL, DATE_SUB(NOW(), INTERVAL 1 DAY), DATE_ADD(NOW(), INTERVAL 2 DAY), FALSE, NULL, NULL, 'comp_sample_1', 'user_acme_manager', NOW(), NOW());
+INSERT INTO `leads` (`id`, `firstName`, `lastName`, `email`, `phone`, `companyName`, `jobTitle`, `source`, `status`, `value`, `currency`, `score`, `budget`, `authority`, `need`, `timeline`, `linkedinUrl`, `twitterUrl`, `facebookUrl`, `website`, `leadSource`, `campaignId`, `lastContactedAt`, `nextFollowUpDate`, `isDuplicate`, `duplicateOfId`, `convertedAt`, `companyId`, `createdById`, `createdAt`, `updatedAt`) VALUES
+('lead_acme_001', 'Michael', 'Smith', 'michael.smith@prospect.com', '+1-555-3001', 'Prospect Corp', 'CEO', 'Website', 'new', 50000.00, 'USD', 75, 100000.00, TRUE, 'Looking for enterprise CRM solution', 'Q2 2024', 'https://linkedin.com/in/michaelsmith', 'https://twitter.com/michaelsmith', 'https://facebook.com/michaelsmith', 'https://prospectcorp.com', 'Website Form', NULL, DATE_SUB(NOW(), INTERVAL 2 DAY), DATE_ADD(NOW(), INTERVAL 3 DAY), FALSE, NULL, NULL, 'comp_sample_1', 'user_acme_manager', NOW(), NOW()),
+('lead_acme_002', 'Sarah', 'Davis', 'sarah.davis@client.com', '+1-555-3002', 'Client Inc', 'CTO', 'Referral', 'contacted', 75000.00, 'USD', 85, 150000.00, TRUE, 'Need to replace legacy system', 'Within 30 days', 'https://linkedin.com/in/sarahdavis', NULL, NULL, 'https://clientinc.com', 'Customer Referral', NULL, DATE_SUB(NOW(), INTERVAL 1 DAY), DATE_ADD(NOW(), INTERVAL 2 DAY), FALSE, NULL, NULL, 'comp_sample_1', 'user_acme_manager', NOW(), NOW());
 
 -- ==================== SAMPLE CONTACTS ====================
 
@@ -222,9 +323,9 @@ INSERT INTO `contacts` (`id`, `firstName`, `lastName`, `email`, `phone`, `compan
 
 -- ==================== SAMPLE ACCOUNTS ====================
 
-INSERT INTO `accounts` (`id`, `name`, `email`, `phone`, `website`, `industry`, `type`, `annualRevenue`, `employees`, `parentAccountId`, `ownership`, `tickerSymbol`, `description`, `sicCode`, `naicsCode`, `billingAddress`, `billingCity`, `billingState`, `billingCountry`, `billingZipCode`, `shippingAddress`, `shippingCity`, `shippingState`, `shippingCountry`, `shippingZipCode`, `lastContactedAt`, `nextFollowUpDate`, `isDuplicate`, `duplicateOfId`, `companyId`, `createdById`, `createdAt`, `updatedAt`) VALUES
-('account_acme_001', 'Customer Co', 'info@customer.com', '+1-555-5001', 'https://customer.com', 'Technology', 'Customer', 5000000.00, 150, NULL, 'Private', 'CUST', 'Leading technology company specializing in enterprise software solutions', '7372', '541511', '123 Tech Street', 'San Francisco', 'CA', 'USA', '94102', '123 Tech Street', 'San Francisco', 'CA', 'USA', '94102', DATE_SUB(NOW(), INTERVAL 5 DAY), DATE_ADD(NOW(), INTERVAL 7 DAY), FALSE, NULL, 'comp_sample_1', 'user_acme_manager', NOW(), NOW()),
-('account_acme_002', 'Partner LLC', 'contact@partner.com', '+1-555-5002', 'https://partner.com', 'Services', 'Partner', 2000000.00, 50, NULL, 'Private', NULL, 'Strategic partner providing consulting and integration services', '8742', '541611', '456 Business Ave', 'New York', 'NY', 'USA', '10001', '456 Business Ave', 'New York', 'NY', 'USA', '10001', DATE_SUB(NOW(), INTERVAL 3 DAY), DATE_ADD(NOW(), INTERVAL 5 DAY), FALSE, NULL, 'comp_sample_1', 'user_acme_manager', NOW(), NOW());
+INSERT INTO `accounts` (`id`, `name`, `email`, `phone`, `website`, `industry`, `type`, `annualRevenue`, `currency`, `employees`, `parentAccountId`, `ownership`, `tickerSymbol`, `description`, `sicCode`, `naicsCode`, `billingAddress`, `billingCity`, `billingState`, `billingCountry`, `billingZipCode`, `shippingAddress`, `shippingCity`, `shippingState`, `shippingCountry`, `shippingZipCode`, `lastContactedAt`, `nextFollowUpDate`, `isDuplicate`, `duplicateOfId`, `companyId`, `createdById`, `createdAt`, `updatedAt`) VALUES
+('account_acme_001', 'Customer Co', 'info@customer.com', '+1-555-5001', 'https://customer.com', 'Technology', 'Customer', 5000000.00, 'USD', 150, NULL, 'Private', 'CUST', 'Leading technology company specializing in enterprise software solutions', '7372', '541511', '123 Tech Street', 'San Francisco', 'CA', 'USA', '94102', '123 Tech Street', 'San Francisco', 'CA', 'USA', '94102', DATE_SUB(NOW(), INTERVAL 5 DAY), DATE_ADD(NOW(), INTERVAL 7 DAY), FALSE, NULL, 'comp_sample_1', 'user_acme_manager', NOW(), NOW()),
+('account_acme_002', 'Partner LLC', 'contact@partner.com', '+1-555-5002', 'https://partner.com', 'Services', 'Partner', 2000000.00, 'USD', 50, NULL, 'Private', NULL, 'Strategic partner providing consulting and integration services', '8742', '541611', '456 Business Ave', 'New York', 'NY', 'USA', '10001', '456 Business Ave', 'New York', 'NY', 'USA', '10001', DATE_SUB(NOW(), INTERVAL 3 DAY), DATE_ADD(NOW(), INTERVAL 5 DAY), FALSE, NULL, 'comp_sample_1', 'user_acme_manager', NOW(), NOW());
 
 -- ==================== SAMPLE DEALS ====================
 
@@ -290,21 +391,160 @@ INSERT INTO `currencies` (`id`, `code`, `name`, `symbol`, `country`, `countryCod
 ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `symbol` = VALUES(`symbol`), `country` = VALUES(`country`), `countryCode` = VALUES(`countryCode`);
 
 -- ==================== SAMPLE CURRENCY EXCHANGE RATES ====================
--- Sample exchange rates (AED as base currency)
+-- Comprehensive exchange rates for all currency pairs
 -- Note: These are example rates. In production, fetch from external API
+-- Rates are approximate and should be updated regularly
 
 INSERT INTO `currency_exchange_rates` (`id`, `fromCurrency`, `toCurrency`, `rate`, `effectiveDate`, `source`, `companyId`, `isActive`, `createdAt`, `updatedAt`) VALUES
+-- AED to all currencies
 ('rate_aed_usd', 'AED', 'USD', 0.2723, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
 ('rate_aed_eur', 'AED', 'EUR', 0.2512, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
 ('rate_aed_gbp', 'AED', 'GBP', 0.2145, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
 ('rate_aed_inr', 'AED', 'INR', 22.65, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
 ('rate_aed_npr', 'AED', 'NPR', 36.25, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
 ('rate_aed_sar', 'AED', 'SAR', 1.02, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_aed_kwd', 'AED', 'KWD', 0.0823, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_aed_bhd', 'AED', 'BHD', 0.1026, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_aed_omr', 'AED', 'OMR', 0.1046, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_aed_qar', 'AED', 'QAR', 1.00, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_aed_pkr', 'AED', 'PKR', 75.50, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_aed_bdt', 'AED', 'BDT', 29.85, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_aed_cny', 'AED', 'CNY', 1.97, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_aed_jpy', 'AED', 'JPY', 40.25, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_aed_sgd', 'AED', 'SGD', 0.3675, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_aed_myr', 'AED', 'MYR', 1.28, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_aed_thb', 'AED', 'THB', 9.85, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_aed_aud', 'AED', 'AUD', 0.4125, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_aed_cad', 'AED', 'CAD', 0.3675, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+
+-- All currencies to AED (reverse rates)
 ('rate_usd_aed', 'USD', 'AED', 3.673, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
 ('rate_eur_aed', 'EUR', 'AED', 3.981, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
 ('rate_gbp_aed', 'GBP', 'AED', 4.662, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
 ('rate_inr_aed', 'INR', 'AED', 0.0441, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
-('rate_npr_aed', 'NPR', 'AED', 0.0276, NOW(), 'manual', NULL, TRUE, NOW(), NOW())
+('rate_npr_aed', 'NPR', 'AED', 0.0276, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_sar_aed', 'SAR', 'AED', 0.9804, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_kwd_aed', 'KWD', 'AED', 12.15, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_bhd_aed', 'BHD', 'AED', 9.75, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_omr_aed', 'OMR', 'AED', 9.56, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_qar_aed', 'QAR', 'AED', 1.00, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_pkr_aed', 'PKR', 'AED', 0.0132, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_bdt_aed', 'BDT', 'AED', 0.0335, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_cny_aed', 'CNY', 'AED', 0.5076, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_jpy_aed', 'JPY', 'AED', 0.0248, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_sgd_aed', 'SGD', 'AED', 2.721, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_myr_aed', 'MYR', 'AED', 0.7813, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_thb_aed', 'THB', 'AED', 0.1015, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_aud_aed', 'AUD', 'AED', 2.424, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_cad_aed', 'CAD', 'AED', 2.721, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+
+-- USD to major currencies
+('rate_usd_eur', 'USD', 'EUR', 0.9225, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_usd_gbp', 'USD', 'GBP', 0.7875, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_usd_inr', 'USD', 'INR', 83.15, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_usd_sar', 'USD', 'SAR', 3.75, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_usd_cny', 'USD', 'CNY', 7.25, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_usd_jpy', 'USD', 'JPY', 147.85, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_usd_sgd', 'USD', 'SGD', 1.35, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_usd_aud', 'USD', 'AUD', 1.515, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_usd_cad', 'USD', 'CAD', 1.35, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+
+-- EUR to major currencies
+('rate_eur_usd', 'EUR', 'USD', 1.084, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_eur_gbp', 'EUR', 'GBP', 0.8535, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_eur_inr', 'EUR', 'INR', 90.15, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_eur_sar', 'EUR', 'SAR', 4.065, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_eur_cny', 'EUR', 'CNY', 7.86, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_eur_jpy', 'EUR', 'JPY', 160.25, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+
+-- GBP to major currencies
+('rate_gbp_usd', 'GBP', 'USD', 1.27, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_gbp_eur', 'GBP', 'EUR', 1.1715, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_gbp_inr', 'GBP', 'INR', 105.65, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_gbp_sar', 'GBP', 'SAR', 4.7625, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_gbp_cny', 'GBP', 'CNY', 9.20, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_gbp_jpy', 'GBP', 'JPY', 187.75, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+
+-- INR to major currencies
+('rate_inr_usd', 'INR', 'USD', 0.0120, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_inr_eur', 'INR', 'EUR', 0.0111, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_inr_gbp', 'INR', 'GBP', 0.0095, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_inr_sar', 'INR', 'SAR', 0.0451, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_inr_pkr', 'INR', 'PKR', 3.33, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_inr_bdt', 'INR', 'BDT', 1.32, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_inr_npr', 'INR', 'NPR', 1.60, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+
+-- SAR to GCC currencies
+('rate_sar_usd', 'SAR', 'USD', 0.2667, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_sar_kwd', 'SAR', 'KWD', 0.0806, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_sar_bhd', 'SAR', 'BHD', 0.1006, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_sar_omr', 'SAR', 'OMR', 0.1026, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_sar_qar', 'SAR', 'QAR', 0.9804, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+
+-- PKR to regional currencies
+('rate_pkr_usd', 'PKR', 'USD', 0.0036, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_pkr_inr', 'PKR', 'INR', 0.30, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_pkr_bdt', 'PKR', 'BDT', 0.395, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+
+-- BDT to regional currencies
+('rate_bdt_usd', 'BDT', 'USD', 0.0091, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_bdt_inr', 'BDT', 'INR', 0.7576, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_bdt_pkr', 'BDT', 'PKR', 2.53, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+
+-- NPR to regional currencies
+('rate_npr_usd', 'NPR', 'USD', 0.0075, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_npr_inr', 'NPR', 'INR', 0.625, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+
+-- CNY to major currencies
+('rate_cny_usd', 'CNY', 'USD', 0.1379, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_cny_eur', 'CNY', 'EUR', 0.1272, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_cny_gbp', 'CNY', 'GBP', 0.1087, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_cny_jpy', 'CNY', 'JPY', 20.39, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+
+-- JPY to major currencies
+('rate_jpy_usd', 'JPY', 'USD', 0.0068, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_jpy_eur', 'JPY', 'EUR', 0.0062, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_jpy_gbp', 'JPY', 'GBP', 0.0053, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_jpy_cny', 'JPY', 'CNY', 0.0491, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+
+-- SGD to major currencies
+('rate_sgd_usd', 'SGD', 'USD', 0.7407, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_sgd_eur', 'SGD', 'EUR', 0.6833, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_sgd_gbp', 'SGD', 'GBP', 0.5833, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_sgd_myr', 'SGD', 'MYR', 3.48, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_sgd_thb', 'SGD', 'THB', 26.80, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+
+-- MYR to regional currencies
+('rate_myr_usd', 'MYR', 'USD', 0.2128, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_myr_sgd', 'MYR', 'SGD', 0.2874, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_myr_thb', 'MYR', 'THB', 7.70, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+
+-- THB to regional currencies
+('rate_thb_usd', 'THB', 'USD', 0.0276, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_thb_sgd', 'THB', 'SGD', 0.0373, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_thb_myr', 'THB', 'MYR', 0.1299, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+
+-- AUD to major currencies
+('rate_aud_usd', 'AUD', 'USD', 0.6601, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_aud_eur', 'AUD', 'EUR', 0.6088, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_aud_gbp', 'AUD', 'GBP', 0.5198, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_aud_cad', 'AUD', 'CAD', 0.8911, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+
+-- CAD to major currencies
+('rate_cad_usd', 'CAD', 'USD', 0.7407, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_cad_eur', 'CAD', 'EUR', 0.6833, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_cad_gbp', 'CAD', 'GBP', 0.5833, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_cad_aud', 'CAD', 'AUD', 1.1222, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+
+-- GCC currencies cross-rates
+('rate_kwd_usd', 'KWD', 'USD', 3.25, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_kwd_eur', 'KWD', 'EUR', 3.00, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_bhd_usd', 'BHD', 'USD', 2.65, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_bhd_eur', 'BHD', 'EUR', 2.445, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_omr_usd', 'OMR', 'USD', 2.60, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_omr_eur', 'OMR', 'EUR', 2.40, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_qar_usd', 'QAR', 'USD', 0.2747, NOW(), 'manual', NULL, TRUE, NOW(), NOW()),
+('rate_qar_eur', 'QAR', 'EUR', 0.2534, NOW(), 'manual', NULL, TRUE, NOW(), NOW())
 ON DUPLICATE KEY UPDATE `rate` = VALUES(`rate`), `updatedAt` = NOW();
 
 -- ==================== SAMPLE PAYROLL CONFIGURATIONS ====================
