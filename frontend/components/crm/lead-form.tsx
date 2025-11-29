@@ -291,8 +291,11 @@ export function LeadForm({ lead, onSuccess }: LeadFormProps) {
                 </SelectTrigger>
                 <SelectContent>
                   {lead ? (
-                    // When updating existing lead: show converted and lost
+                    // When updating existing lead: show all statuses
                     <>
+                      <SelectItem value="new">New</SelectItem>
+                      <SelectItem value="contacted">Contacted</SelectItem>
+                      <SelectItem value="qualified">Qualified</SelectItem>
                       <SelectItem value="converted">Converted</SelectItem>
                       <SelectItem value="lost">Lost</SelectItem>
                     </>
