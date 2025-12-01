@@ -136,6 +136,26 @@ export interface Lead {
   attachments?: Attachment[];
   tags?: { tag: Tag }[];
   noteEntries?: Note[];
+  followups?: LeadFollowup[];
+}
+
+export interface LeadFollowup {
+  id: string;
+  leadId: string;
+  type: string;
+  status: string;
+  subject?: string;
+  description?: string;
+  scheduledAt?: string;
+  completedAt?: string;
+  outcome?: string;
+  nextAction?: string;
+  companyId: string;
+  createdById: string;
+  createdAt: string;
+  updatedAt: string;
+  createdBy?: User;
+  lead?: Lead;
 }
 
 export interface Contact {

@@ -164,6 +164,9 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
       'lead.updated',
       'lead.deleted',
       'lead.converted',
+      'lead_followup.created',
+      'lead_followup.updated',
+      'lead_followup.deleted',
       // CRM Contact events
       'contact.created',
       'contact.updated',

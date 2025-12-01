@@ -762,5 +762,129 @@ export class CRMController {
       next(error);
     }
   }
+
+  // ==================== LEAD FOLLOW-UPS ====================
+  async createLeadFollowup(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        return sendError(res, 'Unauthorized', 401);
+      }
+
+      const followup = await crmService.createLeadFollowup(
+        req.params.leadId,
+        req.body,
+        req.user.companyId,
+        req.user.id
+      );
+
+      // Log creation
+      await logCreate(req, 'lead_followup', followup.id, followup);
+
+      sendSuccess(res, followup, 'Follow-up created successfully', 201);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getLeadFollowups(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        return sendError(res, 'Unauthorized', 401);
+      }
+
+      const followups = await crmService.getLeadFollowups(
+        req.params.leadId,
+        req.user.companyId
+      );
+      sendSuccess(res, followups);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getLatestLeadFollowup(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        return sendError(res, 'Unauthorized', 401);
+      }
+
+      const followup = await crmService.getLatestLeadFollowup(
+        req.params.leadId,
+        req.user.companyId
+      );
+      sendSuccess(res, followup);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getFollowupById(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        return sendError(res, 'Unauthorized', 401);
+      }
+
+      const followup = await crmService.getLeadFollowupById(
+        req.params.id,
+        req.user.companyId
+      );
+      sendSuccess(res, followup);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async updateFollowup(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        return sendError(res, 'Unauthorized', 401);
+      }
+
+      const oldFollowup = await crmService.getLeadFollowupById(
+        req.params.id,
+        req.user.companyId
+      );
+
+      const followup = await crmService.updateLeadFollowup(
+        req.params.id,
+        req.body,
+        req.user.companyId,
+        req.user.id
+      );
+
+      // Log changes
+      await logEditChanges(req, res, next, 'lead_followup', followup.id, oldFollowup, followup);
+
+      sendSuccess(res, followup, 'Follow-up updated successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async deleteFollowup(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        return sendError(res, 'Unauthorized', 401);
+      }
+
+      const followup = await crmService.getLeadFollowupById(
+        req.params.id,
+        req.user.companyId
+      );
+
+      await crmService.deleteLeadFollowup(
+        req.params.id,
+        req.user.companyId,
+        req.user.id
+      );
+
+      // Log deletion
+      await logDelete(req, 'lead_followup', followup.id, followup);
+
+      sendSuccess(res, null, 'Follow-up deleted successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
 }
 

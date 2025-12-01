@@ -64,6 +64,7 @@ model User {
   createdEmailTemplates EmailTemplate[]   @relation("EmailTemplateCreator")
   createdProducts       Product[]         @relation("ProductCreator")
   createdNotifications  Notification[]    @relation("NotificationCreator")
+  createdFollowups      LeadFollowup[]    @relation("FollowupCreator")
 
   @@index([companyId])
   @@index([email])
@@ -158,6 +159,7 @@ model Company {
   emailTemplates        EmailTemplate[]
   products              Product[]
   notifications         Notification[]
+  leadFollowups         LeadFollowup[]
 
   @@index([slug])
   @@index([email])
@@ -282,6 +284,7 @@ model Lead {
   tags         LeadTag[]
   noteEntries  Note[]            @relation("LeadNotes")
   customFields LeadCustomField[]
+  followups    LeadFollowup[]    // All follow-ups for this lead
 
   @@index([companyId])
   @@index([status])
@@ -290,6 +293,35 @@ model Lead {
   @@index([email])
   @@index([nextFollowUpDate])
   @@map("leads")
+}
+
+model LeadFollowup {
+  id          String   @id @default(cuid())
+  leadId      String
+  type        String   // call, email, meeting, note, task, etc.
+  status      String   // scheduled, completed, cancelled, missed
+  subject     String?
+  description String?  @db.Text
+  scheduledAt DateTime? // When the follow-up is scheduled
+  completedAt DateTime? // When the follow-up was completed
+  outcome     String?  // positive, negative, neutral, no_answer, etc.
+  nextAction  String?  @db.Text // What to do next
+  companyId   String
+  createdById String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  lead      Lead   @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  company   Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdBy User    @relation("FollowupCreator", fields: [createdById], references: [id])
+
+  @@index([leadId])
+  @@index([companyId])
+  @@index([status])
+  @@index([scheduledAt])
+  @@index([createdById])
+  @@map("lead_followups")
 }
 
 model Contact {

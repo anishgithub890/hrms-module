@@ -33,9 +33,11 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { LeadForm } from '@/components/crm/lead-form';
+import { LeadFollowupList } from '@/components/crm/lead-followup-list';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useAuth } from '@/hooks/use-auth';
 import { useRealtime } from '@/lib/contexts/realtime-context';
+import { LeadFollowup } from '@/lib/types';
 
 export default function LeadsPage() {
   const { formatCurrency, currency: defaultCurrency, currencies, convertCurrency, getExchangeRate, isLoading: currencyLoading, reloadCurrency } = useCurrency();
@@ -55,6 +57,8 @@ export default function LeadsPage() {
   const [users, setUsers] = useState<User[]>([]);
   const [selectedUserId, setSelectedUserId] = useState<string>('unassigned');
   const [loadingUsers, setLoadingUsers] = useState(false);
+  const [latestFollowups, setLatestFollowups] = useState<Record<string, LeadFollowup>>({});
+  const [leadFollowups, setLeadFollowups] = useState<Record<string, LeadFollowup[]>>({});
   
   // Display currency should always match company's currency setting from Settings page
   // Use defaultCurrency from context, which should be the company's currency setting
@@ -142,6 +146,72 @@ export default function LeadsPage() {
     };
   }, [reloadCurrency]); // Removed defaultCurrency from dependencies to prevent re-subscription
 
+  const fetchLatestFollowups = async (leadIds: string[]) => {
+    try {
+      const followupsMap: Record<string, LeadFollowup> = {};
+      await Promise.all(
+        leadIds.map(async (leadId) => {
+          try {
+            const response = await crmApi.getLatestLeadFollowup(leadId);
+            // API client returns ApiResponse, so access response.data
+            if (response?.data) {
+              followupsMap[leadId] = response.data;
+            }
+          } catch (error: any) {
+            // Follow-up might not exist (404) or network error - ignore silently
+            if (error?.response?.status !== 404) {
+              console.warn(`Failed to fetch latest follow-up for lead ${leadId}:`, error?.message);
+            }
+          }
+        })
+      );
+      setLatestFollowups(followupsMap);
+    } catch (error) {
+      console.error('Error fetching latest follow-ups:', error);
+    }
+  };
+
+  const fetchLeadFollowups = async (leadId: string) => {
+    try {
+      const response = await crmApi.getLeadFollowups(leadId);
+      // API client returns ApiResponse, so access response.data
+      if (response?.data) {
+        setLeadFollowups((prev) => ({
+          ...prev,
+          [leadId]: response.data || [],
+        }));
+      } else {
+        // No data in response, set empty array
+        setLeadFollowups((prev) => ({
+          ...prev,
+          [leadId]: [],
+        }));
+      }
+    } catch (error: any) {
+      // If 404, it means no follow-ups exist yet - that's okay
+      if (error?.response?.status === 404) {
+        setLeadFollowups((prev) => ({
+          ...prev,
+          [leadId]: [],
+        }));
+      } else if (error?.code === 'ERR_NETWORK' || error?.message === 'Network Error') {
+        // Network error - might be backend not running or Prisma client not generated
+        console.warn('Network error fetching follow-ups. Make sure backend is running and Prisma client is generated.');
+        setLeadFollowups((prev) => ({
+          ...prev,
+          [leadId]: [],
+        }));
+      } else {
+        console.error('Error fetching follow-ups:', error);
+        // Set empty array on error to prevent UI issues
+        setLeadFollowups((prev) => ({
+          ...prev,
+          [leadId]: [],
+        }));
+      }
+    }
+  };
+
   const fetchLeads = async () => {
     setLoading(true);
     try {
@@ -150,8 +220,14 @@ export default function LeadsPage() {
         limit: 10,
         search,
       });
-      setLeads(response.data || []);
+      const leadsData = response.data || [];
+      setLeads(leadsData);
       setTotal(response.pagination?.total || 0);
+      
+      // Fetch latest follow-ups for all leads
+      if (leadsData.length > 0) {
+        fetchLatestFollowups(leadsData.map((l: Lead) => l.id));
+      }
     } catch (error: any) {
       toast.error(error.response?.data?.message || 'Failed to fetch leads');
     } finally {
@@ -393,11 +469,46 @@ export default function LeadsPage() {
       }
     });
 
+    const unsubscribeFollowupCreated = subscribe('lead_followup.created', (event) => {
+      if (event.companyId === currentUser?.companyId) {
+        const leadId = event.data.leadId;
+        fetchLatestFollowups([leadId]);
+        if (selectedLead?.id === leadId) {
+          fetchLeadFollowups(leadId);
+        }
+        toast.success('New follow-up added');
+      }
+    });
+
+    const unsubscribeFollowupUpdated = subscribe('lead_followup.updated', (event) => {
+      if (event.companyId === currentUser?.companyId) {
+        const leadId = event.data.leadId;
+        fetchLatestFollowups([leadId]);
+        if (selectedLead?.id === leadId) {
+          fetchLeadFollowups(leadId);
+        }
+      }
+    });
+
+    const unsubscribeFollowupDeleted = subscribe('lead_followup.deleted', (event) => {
+      if (event.companyId === currentUser?.companyId) {
+        const leadId = event.data.leadId;
+        fetchLatestFollowups([leadId]);
+        if (selectedLead?.id === leadId) {
+          fetchLeadFollowups(leadId);
+        }
+        toast.success('Follow-up deleted');
+      }
+    });
+
     return () => {
       unsubscribeCreated();
       unsubscribeUpdated();
       unsubscribeDeleted();
       unsubscribeConverted();
+      unsubscribeFollowupCreated();
+      unsubscribeFollowupUpdated();
+      unsubscribeFollowupDeleted();
     };
   }, [isConnected, subscribe, currentUser?.companyId, selectedLead]);
 
@@ -455,9 +566,13 @@ export default function LeadsPage() {
     }
   };
 
-  const handleEdit = (lead: Lead) => {
+  const handleEdit = async (lead: Lead) => {
     setSelectedLead(lead);
     setIsDialogOpen(true);
+    // Fetch follow-ups for this lead (don't await to prevent blocking UI)
+    fetchLeadFollowups(lead.id).catch((error) => {
+      console.error('Failed to fetch follow-ups:', error);
+    });
   };
 
   const handleCreate = () => {
@@ -568,6 +683,40 @@ export default function LeadsPage() {
                 {exchangeRate !== 1 && (
                   <span className="ml-1">(Rate: {exchangeRate.toFixed(4)})</span>
                 )}
+              </div>
+            )}
+          </div>
+        );
+      },
+    },
+    {
+      key: 'latestFollowup',
+      header: 'Latest Follow-up',
+      render: (row: Lead) => {
+        const latest = latestFollowups[row.id];
+        if (!latest) return <span className="text-muted-foreground text-sm">-</span>;
+        
+        const getStatusColor = (status: string) => {
+          switch (status) {
+            case 'completed': return 'bg-green-100 text-green-800';
+            case 'scheduled': return 'bg-blue-100 text-blue-800';
+            case 'cancelled': return 'bg-gray-100 text-gray-800';
+            case 'missed': return 'bg-red-100 text-red-800';
+            default: return 'bg-gray-100 text-gray-800';
+          }
+        };
+        
+        return (
+          <div className="space-y-1">
+            <Badge className={getStatusColor(latest.status)}>
+              {latest.status}
+            </Badge>
+            <div className="text-xs text-muted-foreground">
+              {latest.type} • {latest.subject || 'No subject'}
+            </div>
+            {latest.scheduledAt && (
+              <div className="text-xs text-muted-foreground">
+                {format(new Date(latest.scheduledAt), 'MMM dd, yyyy')}
               </div>
             )}
           </div>
@@ -772,7 +921,13 @@ export default function LeadsPage() {
                 {selectedLead ? 'Update lead information' : 'Add a new lead to your pipeline'}
               </DialogDescription>
             </DialogHeader>
-            <LeadForm lead={selectedLead} onSuccess={handleDialogClose} />
+            <LeadForm 
+              lead={selectedLead ? {
+                ...selectedLead,
+                followups: leadFollowups[selectedLead.id] || []
+              } : null} 
+              onSuccess={handleDialogClose} 
+            />
           </DialogContent>
         </Dialog>
 

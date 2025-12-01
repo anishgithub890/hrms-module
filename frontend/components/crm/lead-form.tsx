@@ -16,6 +16,7 @@ import toast from 'react-hot-toast';
 import { useState } from 'react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useCurrency } from '@/lib/contexts/currency-context';
+import { LeadFollowupList } from './lead-followup-list';
 
 // Helper to validate URL only if not empty
 const optionalUrl = z
@@ -485,7 +486,7 @@ export function LeadForm({ lead, onSuccess }: LeadFormProps) {
         </TabsContent>
 
         <TabsContent value="followup" className="space-y-4 mt-6">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
             <div className="space-y-2">
               <Label htmlFor="lastContactedAt">Last Contacted</Label>
               <DatePicker
@@ -501,6 +502,15 @@ export function LeadForm({ lead, onSuccess }: LeadFormProps) {
               />
             </div>
           </div>
+          {lead && (
+            <div className="border-t pt-4">
+              <LeadFollowupList
+                leadId={lead.id}
+                followups={lead.followups || []}
+                onUpdate={onSuccess}
+              />
+            </div>
+          )}
         </TabsContent>
       </Tabs>
 

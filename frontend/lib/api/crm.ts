@@ -1,5 +1,5 @@
 import { apiClient } from '../api-client';
-import { ApiResponse, Lead, Contact, Deal, Account, Activity, PaginationParams, FilterParams } from '../types';
+import { ApiResponse, Lead, Contact, Deal, Account, Activity, LeadFollowup, PaginationParams, FilterParams } from '../types';
 
 export const crmApi = {
   // Leads
@@ -20,6 +20,26 @@ export const crmApi = {
   },
   convertLead: async (id: string, data: any) => {
     return apiClient.post<ApiResponse>(`/crm/leads/${id}/convert`, data);
+  },
+
+  // Lead Follow-ups
+  getLeadFollowups: async (leadId: string) => {
+    return apiClient.get<ApiResponse<LeadFollowup[]>>(`/crm/leads/${leadId}/followups`);
+  },
+  getLatestLeadFollowup: async (leadId: string) => {
+    return apiClient.get<ApiResponse<LeadFollowup>>(`/crm/leads/${leadId}/followups/latest`);
+  },
+  getFollowup: async (id: string) => {
+    return apiClient.get<ApiResponse<LeadFollowup>>(`/crm/followups/${id}`);
+  },
+  createLeadFollowup: async (leadId: string, data: Partial<LeadFollowup>) => {
+    return apiClient.post<ApiResponse<LeadFollowup>>(`/crm/leads/${leadId}/followups`, data);
+  },
+  updateFollowup: async (id: string, data: Partial<LeadFollowup>) => {
+    return apiClient.put<ApiResponse<LeadFollowup>>(`/crm/followups/${id}`, data);
+  },
+  deleteFollowup: async (id: string) => {
+    return apiClient.delete<ApiResponse>(`/crm/followups/${id}`);
   },
 
   // Contacts

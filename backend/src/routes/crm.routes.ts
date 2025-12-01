@@ -69,5 +69,13 @@ router.get('/notes', checkPermission('crm.notes.read'), crmController.getNotes.b
 router.put('/notes/:id', checkPermission('crm.notes.update'), crmController.updateNote.bind(crmController) as any);
 router.delete('/notes/:id', checkPermission('crm.notes.delete'), crmController.deleteNote.bind(crmController) as any);
 
+// ==================== LEAD FOLLOW-UPS ====================
+router.post('/leads/:leadId/followups', checkPermission('crm.leads.update'), crmController.createLeadFollowup.bind(crmController) as any);
+router.get('/leads/:leadId/followups', checkPermission('crm.leads.read'), crmController.getLeadFollowups.bind(crmController) as any);
+router.get('/leads/:leadId/followups/latest', checkPermission('crm.leads.read'), crmController.getLatestLeadFollowup.bind(crmController) as any);
+router.get('/followups/:id', checkPermission('crm.leads.read'), crmController.getFollowupById.bind(crmController) as any);
+router.put('/followups/:id', checkPermission('crm.leads.update'), crmController.updateFollowup.bind(crmController) as any);
+router.delete('/followups/:id', checkPermission('crm.leads.update'), crmController.deleteFollowup.bind(crmController) as any);
+
 export default router;
 

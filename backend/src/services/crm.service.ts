@@ -1,6 +1,7 @@
 import prisma from '../config/database';
 import { AppError } from '../utils/errorHandler';
 import { PaginationParams } from '../types';
+import { WebhookService } from './webhook.service';
 
 export class CRMService {
   // ==================== LEADS ====================
@@ -964,6 +965,206 @@ export class CRMService {
     }
 
     await prisma.note.delete({ where: { id } });
+  }
+
+  // ==================== LEAD FOLLOW-UPS ====================
+  async createLeadFollowup(leadId: string, data: any, companyId: string, userId: string) {
+    // Verify lead exists and belongs to company
+    await this.getLeadById(leadId, companyId);
+
+    const followup = await prisma.leadFollowup.create({
+      data: {
+        ...data,
+        leadId,
+        companyId,
+        createdById: userId,
+      },
+      include: {
+        createdBy: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            email: true,
+          },
+        },
+        lead: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            email: true,
+          },
+        },
+      },
+    });
+
+    // Update lead's lastContactedAt and nextFollowUpDate if provided
+    if (data.completedAt || data.scheduledAt) {
+      const updateData: any = {};
+      if (data.completedAt) {
+        updateData.lastContactedAt = new Date(data.completedAt);
+      }
+      if (data.scheduledAt && data.status === 'scheduled') {
+        updateData.nextFollowUpDate = new Date(data.scheduledAt);
+      }
+      
+      if (Object.keys(updateData).length > 0) {
+        await prisma.lead.update({
+          where: { id: leadId },
+          data: updateData,
+        });
+      }
+    }
+
+    // Emit webhook
+    WebhookService.emit('lead_followup.created', 'lead_followup', followup.id, companyId, followup, userId);
+
+    return followup;
+  }
+
+  async getLeadFollowups(leadId: string, companyId: string) {
+    // Verify lead exists and belongs to company
+    await this.getLeadById(leadId, companyId);
+
+    return await prisma.leadFollowup.findMany({
+      where: {
+        leadId,
+        companyId,
+      },
+      include: {
+        createdBy: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            email: true,
+          },
+        },
+      },
+      orderBy: {
+        createdAt: 'desc',
+      },
+    });
+  }
+
+  async getLeadFollowupById(id: string, companyId: string) {
+    const followup = await prisma.leadFollowup.findFirst({
+      where: { id, companyId },
+      include: {
+        createdBy: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            email: true,
+          },
+        },
+        lead: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            email: true,
+          },
+        },
+      },
+    });
+
+    if (!followup) {
+      throw new AppError('Follow-up not found', 404);
+    }
+
+    return followup;
+  }
+
+  async updateLeadFollowup(id: string, data: any, companyId: string, userId: string) {
+    const followup = await this.getLeadFollowupById(id, companyId);
+
+    // Only creator can update
+    if (followup.createdById !== userId) {
+      throw new AppError('You can only update your own follow-ups', 403);
+    }
+
+    const updated = await prisma.leadFollowup.update({
+      where: { id },
+      data: {
+        ...data,
+        updatedAt: new Date(),
+      },
+      include: {
+        createdBy: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            email: true,
+          },
+        },
+        lead: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            email: true,
+          },
+        },
+      },
+    });
+
+    // Update lead's lastContactedAt and nextFollowUpDate if status changed
+    if (data.status === 'completed' && data.completedAt) {
+      await prisma.lead.update({
+        where: { id: followup.leadId },
+        data: {
+          lastContactedAt: new Date(data.completedAt),
+        },
+      });
+    }
+
+    // Emit webhook
+    WebhookService.emit('lead_followup.updated', 'lead_followup', updated.id, companyId, updated, userId);
+
+    return updated;
+  }
+
+  async deleteLeadFollowup(id: string, companyId: string, userId: string) {
+    const followup = await this.getLeadFollowupById(id, companyId);
+
+    // Only creator can delete
+    if (followup.createdById !== userId) {
+      throw new AppError('You can only delete your own follow-ups', 403);
+    }
+
+    await prisma.leadFollowup.delete({ where: { id } });
+
+    // Emit webhook
+    WebhookService.emit('lead_followup.deleted', 'lead_followup', followup.id, companyId, followup, userId);
+  }
+
+  async getLatestLeadFollowup(leadId: string, companyId: string) {
+    // Verify lead exists and belongs to company
+    await this.getLeadById(leadId, companyId);
+
+    return await prisma.leadFollowup.findFirst({
+      where: {
+        leadId,
+        companyId,
+      },
+      include: {
+        createdBy: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            email: true,
+          },
+        },
+      },
+      orderBy: {
+        createdAt: 'desc',
+      },
+    });
   }
 }
 
