@@ -424,7 +424,7 @@ export class CRMService {
     // Use company's default currency if currency not provided
     const currency = data.currency || company?.currency || 'AED';
 
-    return await prisma.deal.create({
+    const deal = await prisma.deal.create({
       data: {
         ...data,
         currency, // Always set currency from company default
@@ -438,6 +438,11 @@ export class CRMService {
         contact: true,
       },
     });
+
+    // Emit webhook for deal creation
+    WebhookService.emit('deal.created', 'deal', deal.id, companyId, deal, userId);
+
+    return deal;
   }
 
   async getDeals(companyId: string, pagination: PaginationParams, filters: any = {}) {
@@ -527,7 +532,7 @@ export class CRMService {
       }
     }
 
-    return await prisma.deal.update({
+    const deal = await prisma.deal.update({
       where: { id },
       data,
       include: {
@@ -537,11 +542,26 @@ export class CRMService {
         contact: true,
       },
     });
+
+    // Emit webhook for deal update
+    WebhookService.emit('deal.updated', 'deal', deal.id, companyId, deal);
+
+    // Emit specific webhooks for stage changes
+    if (data.stage === 'closed-won') {
+      WebhookService.emit('deal.won', 'deal', deal.id, companyId, deal);
+    } else if (data.stage === 'closed-lost') {
+      WebhookService.emit('deal.lost', 'deal', deal.id, companyId, deal);
+    }
+
+    return deal;
   }
 
   async deleteDeal(id: string, companyId: string) {
-    await this.getDealById(id, companyId);
+    const deal = await this.getDealById(id, companyId);
     await prisma.deal.delete({ where: { id } });
+    
+    // Emit webhook for deal deletion
+    WebhookService.emit('deal.deleted', 'deal', id, companyId, deal);
   }
 
   // ==================== ACTIVITIES ====================

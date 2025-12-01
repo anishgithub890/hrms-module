@@ -53,13 +53,21 @@ export function TableWidget({ widget }: TableWidgetProps) {
     fetchData();
   }, [widget.id, widget.config?.dataSource, widget.config?.columns]);
 
-  const formatValue = (value: any): string => {
+  const formatValue = (value: any, column: string): string => {
     if (value === null || value === undefined) return '-';
     if (typeof value === 'object') {
       if (value instanceof Date) {
         return new Date(value).toLocaleDateString();
       }
       return JSON.stringify(value);
+    }
+    // Format currency amounts
+    if (column === 'amount' && typeof value === 'number') {
+      return value.toLocaleString();
+    }
+    // Format month/year
+    if (column === 'monthYear') {
+      return String(value);
     }
     return String(value);
   };
@@ -114,11 +122,15 @@ export function TableWidget({ widget }: TableWidgetProps) {
             <TableBody>
               {data.map((row, index) => (
                 <TableRow key={row.id || index}>
-                  {columns.map((col) => (
-                    <TableCell key={col} className="text-sm">
-                      {formatValue(row[col])}
-                    </TableCell>
-                  ))}
+                  {columns.map((col) => {
+                    // Handle case-insensitive column matching
+                    const value = row[col] || row[col.toLowerCase()] || row[col.charAt(0).toUpperCase() + col.slice(1)];
+                    return (
+                      <TableCell key={col} className="text-sm">
+                        {formatValue(value, col)}
+                      </TableCell>
+                    );
+                  })}
                 </TableRow>
               ))}
             </TableBody>

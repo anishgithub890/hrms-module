@@ -450,6 +450,17 @@ export class DashboardService {
     const dataSource = config?.dataSource || config?.source;
     const widgetType = widget.type;
 
+    // Debug logging for deals widget
+    if (dataSource === 'deals' && (widgetType === 'metric' || widgetType === 'kpi')) {
+      console.log('[Dashboard] Widget Data Request:', {
+        widgetId,
+        widgetTitle: widget.title,
+        widgetType,
+        config,
+        companyId,
+      });
+    }
+
     switch (dataSource) {
       case 'leads':
         return await this.getLeadsData(companyId, widgetType, config);
@@ -485,10 +496,12 @@ export class DashboardService {
         firstName: true,
         lastName: true,
         email: true,
+        companyName: true,
         status: true,
         value: true,
         currency: true,
         createdAt: true,
+        updatedAt: true,
       },
       orderBy: { createdAt: 'desc' },
       take: config?.maxRows || 10,
@@ -511,12 +524,171 @@ export class DashboardService {
       };
     }
 
+    // For metric/kpi widgets, return count
+    if (widgetType === 'metric' || widgetType === 'kpi') {
+      // Check if it's conversion rate calculation
+      if (config?.title?.toLowerCase().includes('conversion')) {
+        // Get total leads and total deals
+        const [totalLeads, totalDeals] = await Promise.all([
+          prisma.lead.count({ where: { companyId } }),
+          prisma.deal.count({ where: { companyId, stage: { not: 'closed-lost' } } }),
+        ]);
+        const conversionRate = totalLeads > 0 ? Math.round((totalDeals / totalLeads) * 100) : 0;
+        return conversionRate;
+      }
+      return leads.length;
+    }
+
     return leads;
   }
 
   private async getDealsData(companyId: string, widgetType: string, config: any) {
+    // ============================================================
+    // STEP 1: Build base where clause with company filter
+    // ============================================================
+    const where: any = { companyId };
+    
+    // ============================================================
+    // STEP 2: Detect widget type and determine filtering requirements
+    // ============================================================
+    
+    // Check if widget should show only active deals (excludes both closed-lost and closed-won)
+    // Active deals include: prospecting, qualification, proposal, negotiation
+    // Active deals exclude: closed-lost, closed-won
+    const isActiveDeals = 
+      config?.title?.toLowerCase().includes('active') ||      // ✅ Matches "Active Deals"
+      config?.title?.toLowerCase().includes('pipeline') ||    // ✅ Matches "Pipeline Value"
+      config?.filterActive === true;                           // ✅ Explicit flag from config
+    
+    // Check if widget should show only won deals
+    const isWonDeals = 
+      config?.title?.toLowerCase().includes('won') ||
+      config?.filterStage === 'closed-won';
+    
+    // ============================================================
+    // STEP 3: Apply stage filtering based on widget requirements
+    // ============================================================
+    
+    if (isActiveDeals) {
+      // Filter: Exclude both closed-lost AND closed-won deals
+      // This includes all active/in-progress stages:
+      //   - prospecting (default stage for new deals)
+      //   - qualification
+      //   - proposal
+      //   - negotiation
+      // This excludes:
+      //   - closed-lost
+      //   - closed-won
+      where.stage = { 
+        notIn: ['closed-lost', 'closed-won'] 
+      };
+      
+      // Debug logging
+      console.log('[Dashboard] Active Deals Filter:', {
+        companyId,
+        isActiveDeals,
+        filterStage: where.stage,
+        widgetTitle: config?.title,
+      });
+      
+      // Alternative explicit approach (commented out for flexibility):
+      // where.stage = { in: ['prospecting', 'qualification', 'proposal', 'negotiation'] };
+      // Using { notIn: ['closed-lost', 'closed-won'] } is better because it automatically includes any new stages added in the future
+    } else if (isWonDeals) {
+      // Filter: Only show closed-won deals
+      where.stage = 'closed-won';
+    }
+    // If neither condition is met, show all deals (no stage filter)
+
+    // For metric/kpi widgets, we need to count ALL deals, not just limited results
+    if (widgetType === 'metric' || widgetType === 'kpi') {
+      // Check for growth rate calculation
+      if (config?.title?.toLowerCase().includes('growth')) {
+        // Calculate growth: compare current month deals vs previous month
+        const now = new Date();
+        const currentMonthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+        const previousMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+        const previousMonthEnd = new Date(now.getFullYear(), now.getMonth(), 0);
+
+        const [currentMonthDeals, previousMonthDeals] = await Promise.all([
+          prisma.deal.count({
+            where: {
+              companyId,
+              stage: 'closed-won',
+              actualCloseDate: { gte: currentMonthStart },
+            },
+          }),
+          prisma.deal.count({
+            where: {
+              companyId,
+              stage: 'closed-won',
+              actualCloseDate: {
+                gte: previousMonthStart,
+                lte: previousMonthEnd,
+              },
+            },
+          }),
+        ]);
+
+        if (previousMonthDeals === 0) {
+          return currentMonthDeals > 0 ? 100 : 0;
+        }
+        const growthRate = Math.round(((currentMonthDeals - previousMonthDeals) / previousMonthDeals) * 100);
+        return growthRate;
+      }
+
+      // For value/revenue/pipeline widgets, we need to aggregate all deals
+      if (config?.title?.toLowerCase().includes('value') || 
+          config?.title?.toLowerCase().includes('revenue') ||
+          config?.title?.toLowerCase().includes('pipeline')) {
+        const result = await prisma.deal.aggregate({
+          where,
+          _sum: { value: true },
+        });
+        return Number(result._sum.value || 0);
+      }
+
+      // For average deal size, we need all deals
+      if (config?.title?.toLowerCase().includes('average')) {
+        const [sumResult, count] = await Promise.all([
+          prisma.deal.aggregate({
+            where,
+            _sum: { value: true },
+          }),
+          prisma.deal.count({ where }),
+        ]);
+        const totalValue = Number(sumResult._sum.value || 0);
+        return count > 0 ? Math.round(totalValue / count) : 0;
+      }
+
+      // ============================================================
+      // STEP 4: For count widgets (like Active Deals), count ALL matching deals
+      // ============================================================
+      // This ensures we get the accurate total count, not limited by maxRows
+      // Example: If there are 25 active deals, this returns 25 (not 10)
+      const count = await prisma.deal.count({ where });
+      
+      // Debug logging
+      if (isActiveDeals) {
+        // Also get all deals to see what stages exist
+        const allDeals = await prisma.deal.findMany({
+          where: { companyId },
+          select: { id: true, title: true, stage: true },
+        });
+        console.log('[Dashboard] Active Deals Count:', {
+          activeCount: count,
+          totalDeals: allDeals.length,
+          deals: allDeals.map(d => ({ title: d.title, stage: d.stage })),
+          filter: where,
+        });
+      }
+      
+      return count;
+    }
+
+    // For chart, table, and list widgets, fetch limited results
     const deals = await prisma.deal.findMany({
-      where: { companyId },
+      where,
       select: {
         id: true,
         title: true,
@@ -524,7 +696,9 @@ export class DashboardService {
         currency: true,
         stage: true,
         expectedCloseDate: true,
+        actualCloseDate: true,
         createdAt: true,
+        updatedAt: true,
       },
       orderBy: { value: 'desc' },
       take: config?.maxRows || 10,
@@ -568,7 +742,7 @@ export class DashboardService {
     return contacts;
   }
 
-  private async getAccountsData(companyId: string, _widgetType: string, config: any) {
+  private async getAccountsData(companyId: string, widgetType: string, config: any) {
     const accounts = await prisma.account.findMany({
       where: { companyId },
       select: {
@@ -584,10 +758,15 @@ export class DashboardService {
       take: config?.maxRows || 10,
     });
 
+    // For metric/kpi widgets, return count
+    if (widgetType === 'metric' || widgetType === 'kpi') {
+      return accounts.length;
+    }
+
     return accounts;
   }
 
-  private async getEmployeesData(companyId: string, _widgetType: string, config: any) {
+  private async getEmployeesData(companyId: string, widgetType: string, config: any) {
     const employees = await prisma.employee.findMany({
       where: { companyId, status: 'active' },
       select: {
@@ -606,6 +785,11 @@ export class DashboardService {
       },
       take: config?.maxRows || 10,
     });
+
+    // For metric/kpi widgets, return count
+    if (widgetType === 'metric' || widgetType === 'kpi') {
+      return employees.length;
+    }
 
     return employees;
   }
@@ -638,7 +822,7 @@ export class DashboardService {
     }));
   }
 
-  private async getPayrollsData(companyId: string, _widgetType: string, config: any) {
+  private async getPayrollsData(companyId: string, widgetType: string, config: any) {
     const payrolls = await prisma.payroll.findMany({
       where: { companyId },
       include: {
@@ -655,20 +839,45 @@ export class DashboardService {
       take: config?.maxRows || 10,
     });
 
-    return payrolls.map((p) => ({
+    const formatted = payrolls.map((p) => ({
       id: p.id,
       employee: `${p.employee.firstName} ${p.employee.lastName}`,
       month: p.month,
       year: p.year,
+      monthYear: `${p.month}/${p.year}`, // Combined month/year for display
       amount: p.netSalary,
-      currency: p.currency,
+      currency: p.currency || 'AED',
       status: p.status,
+      formattedAmount: `${Number(p.netSalary || 0).toLocaleString()} ${p.currency || 'AED'}`,
     }));
+
+    // For metric/kpi widgets, return count or total amount
+    if (widgetType === 'metric' || widgetType === 'kpi') {
+      if (config?.title?.toLowerCase().includes('total') || config?.title?.toLowerCase().includes('amount')) {
+        const totalAmount = formatted.reduce((sum, p) => sum + Number(p.amount || 0), 0);
+        return totalAmount;
+      }
+      return formatted.length;
+    }
+
+    return formatted;
   }
 
-  private async getLeaveRequestsData(companyId: string, _widgetType: string, config: any) {
+  private async getLeaveRequestsData(companyId: string, widgetType: string, config: any) {
+    // Check if widget should show only pending requests
+    const isPendingWidget = 
+      config?.title?.toLowerCase().includes('pending') ||
+      config?.dataSource === 'leave_requests_pending' ||
+      config?.filterStatus === 'pending';
+
+    // Build where clause - filter by status if it's a pending widget
+    const where: any = { companyId };
+    if (isPendingWidget) {
+      where.status = 'pending';
+    }
+
     const leaveRequests = await prisma.leaveRequest.findMany({
-      where: { companyId },
+      where,
       include: {
         employee: {
           select: {
@@ -682,7 +891,7 @@ export class DashboardService {
       take: config?.maxRows || 10,
     });
 
-    return leaveRequests.map((lr) => ({
+    const formatted = leaveRequests.map((lr) => ({
       id: lr.id,
       employee: `${lr.employee.firstName} ${lr.employee.lastName}`,
       type: lr.type,
@@ -691,9 +900,21 @@ export class DashboardService {
       startDate: lr.startDate,
       endDate: lr.endDate,
     }));
+
+    // For metric/kpi widgets, return pending count or total
+    if (widgetType === 'metric' || widgetType === 'kpi') {
+      if (isPendingWidget) {
+        // Return count of pending requests (already filtered in query)
+        return formatted.length;
+      }
+      // For other widgets, return total count
+      return formatted.length;
+    }
+
+    return formatted;
   }
 
-  private async getAttendancesData(companyId: string, _widgetType: string, _config: any) {
+  private async getAttendancesData(companyId: string, widgetType: string, config: any) {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
@@ -715,15 +936,25 @@ export class DashboardService {
       },
     });
 
-    return {
+    const attendanceData = {
       total: attendances.length,
       present: attendances.filter((a) => a.status === 'present').length,
       absent: attendances.filter((a) => a.status === 'absent').length,
       late: attendances.filter((a) => a.status === 'late').length,
     };
+
+    // For metric/kpi widgets, return present count or total
+    if (widgetType === 'metric' || widgetType === 'kpi') {
+      if (config?.title?.toLowerCase().includes('attendance')) {
+        return attendanceData.present;
+      }
+      return attendanceData.total;
+    }
+
+    return attendanceData;
   }
 
-  private async getRevenueData(companyId: string, widgetType: string, _config: any) {
+  private async getRevenueData(companyId: string, widgetType: string, config: any) {
     // Get revenue from deals for last 6 months
     const sixMonthsAgo = new Date();
     sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 6);
@@ -743,6 +974,12 @@ export class DashboardService {
       },
       orderBy: { actualCloseDate: 'asc' },
     });
+
+    // For metric/kpi widgets, return total revenue
+    if (widgetType === 'metric' || widgetType === 'kpi') {
+      const totalRevenue = deals.reduce((sum, deal) => sum + Number(deal.value || 0), 0);
+      return totalRevenue;
+    }
 
     if (widgetType === 'chart') {
       // Group by month
