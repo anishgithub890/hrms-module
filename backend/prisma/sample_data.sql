@@ -48,6 +48,52 @@ PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
+-- ==================== ADD DASHBOARD COLUMNS IF NOT EXISTS ====================
+-- Add isTemplate column and make companyId nullable for dashboards table
+
+SET @tablename = 'dashboards';
+SET @columnname = 'isTemplate';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND COLUMN_NAME = @columnname) > 0,
+  'SELECT 1;',
+  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` BOOLEAN NOT NULL DEFAULT FALSE AFTER `isDefault`;')
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+-- Make companyId nullable for templates
+SET @columnname = 'companyId';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND COLUMN_NAME = @columnname
+   AND IS_NULLABLE = 'YES') > 0,
+  'SELECT 1;',
+  CONCAT('ALTER TABLE `', @tablename, '` MODIFY COLUMN `', @columnname, '` VARCHAR(191) NULL;')
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+-- Add index for isTemplate if it doesn't exist
+SET @indexname = 'dashboards_isTemplate_idx';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.STATISTICS 
+   WHERE TABLE_SCHEMA = @dbname 
+   AND TABLE_NAME = @tablename 
+   AND INDEX_NAME = @indexname) > 0,
+  'SELECT 1;',
+  CONCAT('ALTER TABLE `', @tablename, '` ADD INDEX `', @indexname, '` (`isTemplate`);')
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
 -- ==================== ADD ADMIN FLAGS COLUMNS IF NOT EXISTS ====================
 -- Add isCompanyAdmin and isSuperAdmin columns if they don't exist
 
@@ -118,9 +164,14 @@ DELETE up FROM `user_permissions` up
 INNER JOIN `users` u ON up.`userId` = u.`id`
 WHERE u.`id` LIKE 'user_%' OR u.`id` LIKE 'super_admin_%';
 
+-- Delete dashboard widgets (by pattern first, then by user)
+DELETE FROM `dashboard_widgets` WHERE `id` LIKE 'widget_%';
 DELETE dw FROM `dashboard_widgets` dw
 INNER JOIN `users` u ON dw.`userId` = u.`id`
 WHERE u.`id` LIKE 'user_%' OR u.`id` LIKE 'super_admin_%';
+
+-- Delete dashboards (by pattern)
+DELETE FROM `dashboards` WHERE `id` LIKE 'dashboard_%';
 
 DELETE el FROM `edit_logs` el
 INNER JOIN `users` u ON el.`userId` = u.`id`
@@ -711,4 +762,356 @@ INSERT INTO `notifications` (`id`, `title`, `message`, `type`, `category`, `prio
 ('notif_003', 'New Feature: Auto Payroll Scheduling', 'You can now schedule payrolls to be processed automatically at a specific date and time. Check out the payroll form to schedule your next payroll!', 'success', 'system_update', 'normal', TRUE, TRUE, NOW(), DATE_ADD(NOW(), INTERVAL 14 DAY), NULL, 'super_admin_user', NOW(), NOW()),
 ('notif_004', 'Company-Specific Announcement', 'This is a company-specific notification for Acme Corporation. Only users from this company will see this message.', 'info', 'general', 'normal', TRUE, FALSE, NOW(), DATE_ADD(NOW(), INTERVAL 5 DAY), 'comp_sample_1', 'super_admin_user', NOW(), NOW())
 ON DUPLICATE KEY UPDATE `title` = VALUES(`title`), `message` = VALUES(`message`), `updatedAt` = NOW();
+
+-- ==================== SAMPLE DASHBOARD TEMPLATES ====================
+-- Dashboard templates created by super admin (isTemplate = true, companyId = NULL)
+-- Company admins can select these templates to create their dashboards
+
+INSERT INTO `dashboards` (`id`, `name`, `description`, `companyId`, `isDefault`, `isTemplate`, `layout`, `createdAt`, `updatedAt`) VALUES
+('dashboard_template_crm', 'CRM Executive Dashboard', 'Comprehensive CRM dashboard with leads, deals, contacts, and revenue metrics. Perfect for sales teams and managers.', NULL, FALSE, TRUE, 
+ JSON_OBJECT(
+   'gridColumns', 3,
+   'gridRows', 4,
+   'gap', 16
+ ), NOW(), NOW()),
+('dashboard_template_hrms', 'HRMS Overview Dashboard', 'Complete HRMS dashboard showing employees, attendance, leave requests, and payroll overview. Ideal for HR managers.', NULL, FALSE, TRUE,
+ JSON_OBJECT(
+   'gridColumns', 3,
+   'gridRows', 4,
+   'gap', 16
+ ), NOW(), NOW()),
+('dashboard_template_executive', 'Executive Summary Dashboard', 'High-level executive dashboard with key business metrics, revenue, and performance indicators.', NULL, FALSE, TRUE,
+ JSON_OBJECT(
+   'gridColumns', 4,
+   'gridRows', 3,
+   'gap', 16
+ ), NOW(), NOW()),
+('dashboard_template_sales', 'Sales Performance Dashboard', 'Sales-focused dashboard with pipeline metrics, conversion rates, and team performance tracking.', NULL, FALSE, TRUE,
+ JSON_OBJECT(
+   'gridColumns', 3,
+   'gridRows', 4,
+   'gap', 16
+ ), NOW(), NOW())
+ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `description` = VALUES(`description`), `updatedAt` = NOW();
+
+-- ==================== SAMPLE DASHBOARD WIDGETS FOR TEMPLATES ====================
+
+-- CRM Executive Dashboard Template Widgets
+INSERT INTO `dashboard_widgets` (`id`, `dashboardId`, `userId`, `type`, `title`, `config`, `position`, `size`, `createdAt`, `updatedAt`) VALUES
+('widget_template_crm_001', 'dashboard_template_crm', NULL, 'metric', 'Total Leads', 
+ JSON_OBJECT('value', '0', 'description', 'Active leads in pipeline', 'color', '#3B82F6'), 
+ JSON_OBJECT('x', 0, 'y', 0, 'w', 1, 'h', 1), 
+ JSON_OBJECT('width', 1, 'height', 1), NOW(), NOW()),
+('widget_template_crm_002', 'dashboard_template_crm', NULL, 'metric', 'Active Deals', 
+ JSON_OBJECT('value', '0', 'description', 'Deals in progress', 'color', '#10B981'), 
+ JSON_OBJECT('x', 1, 'y', 0, 'w', 1, 'h', 1), 
+ JSON_OBJECT('width', 1, 'height', 1), NOW(), NOW()),
+('widget_template_crm_003', 'dashboard_template_crm', NULL, 'metric', 'Total Revenue', 
+ JSON_OBJECT('value', '0', 'description', 'Revenue from closed deals', 'color', '#F59E0B'), 
+ JSON_OBJECT('x', 2, 'y', 0, 'w', 1, 'h', 1), 
+ JSON_OBJECT('width', 1, 'height', 1), NOW(), NOW()),
+('widget_template_crm_004', 'dashboard_template_crm', NULL, 'kpi', 'Conversion Rate', 
+ JSON_OBJECT('value', '0', 'change', 0, 'description', 'Lead to deal conversion'), 
+ JSON_OBJECT('x', 0, 'y', 1, 'w', 1, 'h', 1), 
+ JSON_OBJECT('width', 1, 'height', 1), NOW(), NOW()),
+('widget_template_crm_005', 'dashboard_template_crm', NULL, 'chart', 'Deal Pipeline', 
+ JSON_OBJECT('chartType', 'bar', 'dataSource', 'deals', 'description', 'Deals by stage'), 
+ JSON_OBJECT('x', 1, 'y', 1, 'w', 2, 'h', 2), 
+ JSON_OBJECT('width', 2, 'height', 2), NOW(), NOW()),
+('widget_template_crm_006', 'dashboard_template_crm', NULL, 'list', 'Recent Activities', 
+ JSON_OBJECT('items', JSON_ARRAY('Follow up with lead', 'Schedule demo', 'Send proposal'), 'maxItems', 5), 
+ JSON_OBJECT('x', 0, 'y', 2, 'w', 1, 'h', 2), 
+ JSON_OBJECT('width', 1, 'height', 2), NOW(), NOW()),
+('widget_template_crm_007', 'dashboard_template_crm', NULL, 'activity', 'Activity Feed', 
+ JSON_OBJECT('activities', JSON_ARRAY(
+   JSON_OBJECT('title', 'New lead added', 'time', '2 hours ago'),
+   JSON_OBJECT('title', 'Deal updated', 'time', '5 hours ago')
+ )), 
+ JSON_OBJECT('x', 0, 'y', 3, 'w', 3, 'h', 1), 
+ JSON_OBJECT('width', 3, 'height', 1), NOW(), NOW())
+ON DUPLICATE KEY UPDATE `title` = VALUES(`title`), `config` = VALUES(`config`), `updatedAt` = NOW();
+
+-- HRMS Overview Dashboard Template Widgets
+INSERT INTO `dashboard_widgets` (`id`, `dashboardId`, `userId`, `type`, `title`, `config`, `position`, `size`, `createdAt`, `updatedAt`) VALUES
+('widget_template_hrms_001', 'dashboard_template_hrms', NULL, 'metric', 'Total Employees', 
+ JSON_OBJECT('value', '0', 'description', 'Active employees', 'color', '#8B5CF6'), 
+ JSON_OBJECT('x', 0, 'y', 0, 'w', 1, 'h', 1), 
+ JSON_OBJECT('width', 1, 'height', 1), NOW(), NOW()),
+('widget_template_hrms_002', 'dashboard_template_hrms', NULL, 'metric', 'Attendance Today', 
+ JSON_OBJECT('value', '0', 'description', 'Employees present today', 'color', '#10B981'), 
+ JSON_OBJECT('x', 1, 'y', 0, 'w', 1, 'h', 1), 
+ JSON_OBJECT('width', 1, 'height', 1), NOW(), NOW()),
+('widget_template_hrms_003', 'dashboard_template_hrms', NULL, 'metric', 'Pending Leave Requests', 
+ JSON_OBJECT('value', '0', 'description', 'Leave requests awaiting approval', 'color', '#F59E0B'), 
+ JSON_OBJECT('x', 2, 'y', 0, 'w', 1, 'h', 1), 
+ JSON_OBJECT('width', 1, 'height', 1), NOW(), NOW()),
+('widget_template_hrms_004', 'dashboard_template_hrms', NULL, 'kpi', 'Attendance Rate', 
+ JSON_OBJECT('value', '0', 'change', 0, 'description', 'Monthly attendance percentage'), 
+ JSON_OBJECT('x', 0, 'y', 1, 'w', 1, 'h', 1), 
+ JSON_OBJECT('width', 1, 'height', 1), NOW(), NOW()),
+('widget_template_hrms_005', 'dashboard_template_hrms', NULL, 'chart', 'Department Distribution', 
+ JSON_OBJECT('chartType', 'pie', 'dataSource', 'departments', 'description', 'Employees by department'), 
+ JSON_OBJECT('x', 1, 'y', 1, 'w', 2, 'h', 2), 
+ JSON_OBJECT('width', 2, 'height', 2), NOW(), NOW()),
+('widget_template_hrms_006', 'dashboard_template_hrms', NULL, 'table', 'Recent Payrolls', 
+ JSON_OBJECT('columns', JSON_ARRAY('Employee', 'Month', 'Amount', 'Status'), 'dataSource', 'payrolls'), 
+ JSON_OBJECT('x', 0, 'y', 2, 'w', 1, 'h', 2), 
+ JSON_OBJECT('width', 1, 'height', 2), NOW(), NOW()),
+('widget_template_hrms_007', 'dashboard_template_hrms', NULL, 'activity', 'HR Activity Feed', 
+ JSON_OBJECT('activities', JSON_ARRAY(
+   JSON_OBJECT('title', 'New employee onboarded', 'time', '1 day ago'),
+   JSON_OBJECT('title', 'Leave request approved', 'time', '2 days ago')
+ )), 
+ JSON_OBJECT('x', 0, 'y', 3, 'w', 3, 'h', 1), 
+ JSON_OBJECT('width', 3, 'height', 1), NOW(), NOW())
+ON DUPLICATE KEY UPDATE `title` = VALUES(`title`), `config` = VALUES(`config`), `updatedAt` = NOW();
+
+-- Executive Summary Dashboard Template Widgets
+INSERT INTO `dashboard_widgets` (`id`, `dashboardId`, `userId`, `type`, `title`, `config`, `position`, `size`, `createdAt`, `updatedAt`) VALUES
+('widget_template_exec_001', 'dashboard_template_executive', NULL, 'kpi', 'Total Revenue', 
+ JSON_OBJECT('value', '0', 'change', 0, 'description', 'Monthly revenue'), 
+ JSON_OBJECT('x', 0, 'y', 0, 'w', 1, 'h', 1), 
+ JSON_OBJECT('width', 1, 'height', 1), NOW(), NOW()),
+('widget_template_exec_002', 'dashboard_template_executive', NULL, 'kpi', 'Active Customers', 
+ JSON_OBJECT('value', '0', 'change', 0, 'description', 'Total active accounts'), 
+ JSON_OBJECT('x', 1, 'y', 0, 'w', 1, 'h', 1), 
+ JSON_OBJECT('width', 1, 'height', 1), NOW(), NOW()),
+('widget_template_exec_003', 'dashboard_template_executive', NULL, 'kpi', 'Employee Count', 
+ JSON_OBJECT('value', '0', 'change', 0, 'description', 'Total active employees'), 
+ JSON_OBJECT('x', 2, 'y', 0, 'w', 1, 'h', 1), 
+ JSON_OBJECT('width', 1, 'height', 1), NOW(), NOW()),
+('widget_template_exec_004', 'dashboard_template_executive', NULL, 'kpi', 'Growth Rate', 
+ JSON_OBJECT('value', '0', 'change', 0, 'description', 'Monthly growth percentage'), 
+ JSON_OBJECT('x', 3, 'y', 0, 'w', 1, 'h', 1), 
+ JSON_OBJECT('width', 1, 'height', 1), NOW(), NOW()),
+('widget_template_exec_005', 'dashboard_template_executive', NULL, 'chart', 'Revenue Trend', 
+ JSON_OBJECT('chartType', 'line', 'dataSource', 'revenue', 'description', 'Revenue over time'), 
+ JSON_OBJECT('x', 0, 'y', 1, 'w', 2, 'h', 2), 
+ JSON_OBJECT('width', 2, 'height', 2), NOW(), NOW()),
+('widget_template_exec_006', 'dashboard_template_executive', NULL, 'chart', 'Sales Pipeline', 
+ JSON_OBJECT('chartType', 'bar', 'dataSource', 'deals', 'description', 'Deals by stage'), 
+ JSON_OBJECT('x', 2, 'y', 1, 'w', 2, 'h', 2), 
+ JSON_OBJECT('width', 2, 'height', 2), NOW(), NOW()),
+('widget_template_exec_007', 'dashboard_template_executive', NULL, 'activity', 'Recent Updates', 
+ JSON_OBJECT('activities', JSON_ARRAY(
+   JSON_OBJECT('title', 'New deal closed', 'time', '3 hours ago'),
+   JSON_OBJECT('title', 'Major client signed', 'time', '1 day ago'),
+   JSON_OBJECT('title', 'Team milestone achieved', 'time', '2 days ago')
+ )), 
+ JSON_OBJECT('x', 0, 'y', 2, 'w', 4, 'h', 1), 
+ JSON_OBJECT('width', 4, 'height', 1), NOW(), NOW())
+ON DUPLICATE KEY UPDATE `title` = VALUES(`title`), `config` = VALUES(`config`), `updatedAt` = NOW();
+
+-- Sales Performance Dashboard Template Widgets
+INSERT INTO `dashboard_widgets` (`id`, `dashboardId`, `userId`, `type`, `title`, `config`, `position`, `size`, `createdAt`, `updatedAt`) VALUES
+('widget_template_sales_001', 'dashboard_template_sales', NULL, 'metric', 'Pipeline Value', 
+ JSON_OBJECT('value', '0', 'description', 'Total value of active deals', 'color', '#3B82F6'), 
+ JSON_OBJECT('x', 0, 'y', 0, 'w', 1, 'h', 1), 
+ JSON_OBJECT('width', 1, 'height', 1), NOW(), NOW()),
+('widget_template_sales_002', 'dashboard_template_sales', NULL, 'metric', 'Won Deals', 
+ JSON_OBJECT('value', '0', 'description', 'Deals closed this month', 'color', '#10B981'), 
+ JSON_OBJECT('x', 1, 'y', 0, 'w', 1, 'h', 1), 
+ JSON_OBJECT('width', 1, 'height', 1), NOW(), NOW()),
+('widget_template_sales_003', 'dashboard_template_sales', NULL, 'metric', 'Average Deal Size', 
+ JSON_OBJECT('value', '0', 'description', 'Average value per deal', 'color', '#F59E0B'), 
+ JSON_OBJECT('x', 2, 'y', 0, 'w', 1, 'h', 1), 
+ JSON_OBJECT('width', 1, 'height', 1), NOW(), NOW()),
+('widget_template_sales_004', 'dashboard_template_sales', NULL, 'kpi', 'Win Rate', 
+ JSON_OBJECT('value', '0', 'change', 0, 'description', 'Deal conversion rate'), 
+ JSON_OBJECT('x', 0, 'y', 1, 'w', 1, 'h', 1), 
+ JSON_OBJECT('width', 1, 'height', 1), NOW(), NOW()),
+('widget_template_sales_005', 'dashboard_template_sales', NULL, 'chart', 'Sales Funnel', 
+ JSON_OBJECT('chartType', 'area', 'dataSource', 'leads', 'description', 'Lead to deal conversion'), 
+ JSON_OBJECT('x', 1, 'y', 1, 'w', 2, 'h', 2), 
+ JSON_OBJECT('width', 2, 'height', 2), NOW(), NOW()),
+('widget_template_sales_006', 'dashboard_template_sales', NULL, 'table', 'Top Deals', 
+ JSON_OBJECT('columns', JSON_ARRAY('Deal', 'Value', 'Stage', 'Expected Close'), 'dataSource', 'deals', 'maxRows', 5), 
+ JSON_OBJECT('x', 0, 'y', 2, 'w', 1, 'h', 2), 
+ JSON_OBJECT('width', 1, 'height', 2), NOW(), NOW()),
+('widget_template_sales_007', 'dashboard_template_sales', NULL, 'activity', 'Sales Activity', 
+ JSON_OBJECT('activities', JSON_ARRAY(
+   JSON_OBJECT('title', 'New lead qualified', 'time', '1 hour ago'),
+   JSON_OBJECT('title', 'Proposal sent', 'time', '4 hours ago'),
+   JSON_OBJECT('title', 'Deal moved to negotiation', 'time', '1 day ago')
+ )), 
+ JSON_OBJECT('x', 0, 'y', 3, 'w', 3, 'h', 1), 
+ JSON_OBJECT('width', 3, 'height', 1), NOW(), NOW())
+ON DUPLICATE KEY UPDATE `title` = VALUES(`title`), `config` = VALUES(`config`), `updatedAt` = NOW();
+
+-- ==================== SAMPLE COMPANY DASHBOARDS ====================
+-- Company dashboards created by company admins (isTemplate = false, companyId set)
+-- These can be created from templates or custom-built
+
+-- Acme Corporation Dashboards
+INSERT INTO `dashboards` (`id`, `name`, `description`, `companyId`, `isDefault`, `isTemplate`, `layout`, `createdAt`, `updatedAt`) VALUES
+('dashboard_acme_crm', 'CRM Dashboard', 'Acme Corporation CRM dashboard with sales metrics and pipeline overview', 'comp_sample_1', TRUE, FALSE,
+ JSON_OBJECT(
+   'gridColumns', 3,
+   'gridRows', 4,
+   'gap', 16
+ ), NOW(), NOW()),
+('dashboard_acme_hrms', 'HRMS Dashboard', 'Acme Corporation HRMS dashboard for employee and attendance management', 'comp_sample_1', FALSE, FALSE,
+ JSON_OBJECT(
+   'gridColumns', 3,
+   'gridRows', 4,
+   'gap', 16
+ ), NOW(), NOW()),
+('dashboard_acme_executive', 'Executive Dashboard', 'Acme Corporation executive summary dashboard', 'comp_sample_1', FALSE, FALSE,
+ JSON_OBJECT(
+   'gridColumns', 4,
+   'gridRows', 3,
+   'gap', 16
+ ), NOW(), NOW())
+ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `description` = VALUES(`description`), `updatedAt` = NOW();
+
+-- TechStart Inc Dashboards
+INSERT INTO `dashboards` (`id`, `name`, `description`, `companyId`, `isDefault`, `isTemplate`, `layout`, `createdAt`, `updatedAt`) VALUES
+('dashboard_techstart_main', 'Main Dashboard', 'TechStart Inc main business dashboard', 'comp_sample_2', TRUE, FALSE,
+ JSON_OBJECT(
+   'gridColumns', 3,
+   'gridRows', 4,
+   'gap', 16
+ ), NOW(), NOW())
+ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `description` = VALUES(`description`), `updatedAt` = NOW();
+
+-- ==================== SAMPLE DASHBOARD WIDGETS FOR COMPANY DASHBOARDS ====================
+
+-- Acme Corporation CRM Dashboard Widgets
+INSERT INTO `dashboard_widgets` (`id`, `dashboardId`, `userId`, `type`, `title`, `config`, `position`, `size`, `createdAt`, `updatedAt`) VALUES
+('widget_acme_crm_001', 'dashboard_acme_crm', NULL, 'metric', 'Total Leads', 
+ JSON_OBJECT('value', '2', 'description', 'Active leads in pipeline', 'color', '#3B82F6'), 
+ JSON_OBJECT('x', 0, 'y', 0, 'w', 1, 'h', 1), 
+ JSON_OBJECT('width', 1, 'height', 1), NOW(), NOW()),
+('widget_acme_crm_002', 'dashboard_acme_crm', NULL, 'metric', 'Active Deals', 
+ JSON_OBJECT('value', '2', 'description', 'Deals in progress', 'color', '#10B981'), 
+ JSON_OBJECT('x', 1, 'y', 0, 'w', 1, 'h', 1), 
+ JSON_OBJECT('width', 1, 'height', 1), NOW(), NOW()),
+('widget_acme_crm_003', 'dashboard_acme_crm', NULL, 'metric', 'Total Accounts', 
+ JSON_OBJECT('value', '2', 'description', 'Total customer accounts', 'color', '#8B5CF6'), 
+ JSON_OBJECT('x', 2, 'y', 0, 'w', 1, 'h', 1), 
+ JSON_OBJECT('width', 1, 'height', 1), NOW(), NOW()),
+('widget_acme_crm_004', 'dashboard_acme_crm', NULL, 'kpi', 'Pipeline Value', 
+ JSON_OBJECT('value', '150000', 'change', 15, 'description', 'Total pipeline value in AED'), 
+ JSON_OBJECT('x', 0, 'y', 1, 'w', 1, 'h', 1), 
+ JSON_OBJECT('width', 1, 'height', 1), NOW(), NOW()),
+('widget_acme_crm_005', 'dashboard_acme_crm', NULL, 'chart', 'Deal Stages', 
+ JSON_OBJECT('chartType', 'bar', 'dataSource', 'deals', 'description', 'Deals by stage'), 
+ JSON_OBJECT('x', 1, 'y', 1, 'w', 2, 'h', 2), 
+ JSON_OBJECT('width', 2, 'height', 2), NOW(), NOW()),
+('widget_acme_crm_006', 'dashboard_acme_crm', NULL, 'list', 'Recent Leads', 
+ JSON_OBJECT('items', JSON_ARRAY('Michael Smith - Prospect Corp', 'Sarah Davis - Client Inc'), 'maxItems', 5), 
+ JSON_OBJECT('x', 0, 'y', 2, 'w', 1, 'h', 2), 
+ JSON_OBJECT('width', 1, 'height', 2), NOW(), NOW()),
+('widget_acme_crm_007', 'dashboard_acme_crm', NULL, 'activity', 'CRM Activity Feed', 
+ JSON_OBJECT('activities', JSON_ARRAY(
+   JSON_OBJECT('title', 'New lead added: Michael Smith', 'time', '2 days ago'),
+   JSON_OBJECT('title', 'Deal updated: Enterprise Software License', 'time', '1 day ago'),
+   JSON_OBJECT('title', 'Follow-up scheduled for Sarah Davis', 'time', '3 hours ago')
+ )), 
+ JSON_OBJECT('x', 0, 'y', 3, 'w', 3, 'h', 1), 
+ JSON_OBJECT('width', 3, 'height', 1), NOW(), NOW())
+ON DUPLICATE KEY UPDATE `title` = VALUES(`title`), `config` = VALUES(`config`), `updatedAt` = NOW();
+
+-- Acme Corporation HRMS Dashboard Widgets
+INSERT INTO `dashboard_widgets` (`id`, `dashboardId`, `userId`, `type`, `title`, `config`, `position`, `size`, `createdAt`, `updatedAt`) VALUES
+('widget_acme_hrms_001', 'dashboard_acme_hrms', NULL, 'metric', 'Total Employees', 
+ JSON_OBJECT('value', '2', 'description', 'Active employees', 'color', '#8B5CF6'), 
+ JSON_OBJECT('x', 0, 'y', 0, 'w', 1, 'h', 1), 
+ JSON_OBJECT('width', 1, 'height', 1), NOW(), NOW()),
+('widget_acme_hrms_002', 'dashboard_acme_hrms', NULL, 'metric', 'Attendance Today', 
+ JSON_OBJECT('value', '2', 'description', 'Employees present today', 'color', '#10B981'), 
+ JSON_OBJECT('x', 1, 'y', 0, 'w', 1, 'h', 1), 
+ JSON_OBJECT('width', 1, 'height', 1), NOW(), NOW()),
+('widget_acme_hrms_003', 'dashboard_acme_hrms', NULL, 'metric', 'Pending Leaves', 
+ JSON_OBJECT('value', '3', 'description', 'Leave requests pending approval', 'color', '#F59E0B'), 
+ JSON_OBJECT('x', 2, 'y', 0, 'w', 1, 'h', 1), 
+ JSON_OBJECT('width', 1, 'height', 1), NOW(), NOW()),
+('widget_acme_hrms_004', 'dashboard_acme_hrms', NULL, 'kpi', 'Attendance Rate', 
+ JSON_OBJECT('value', '95', 'change', 2, 'description', 'Monthly attendance percentage'), 
+ JSON_OBJECT('x', 0, 'y', 1, 'w', 1, 'h', 1), 
+ JSON_OBJECT('width', 1, 'height', 1), NOW(), NOW()),
+('widget_acme_hrms_005', 'dashboard_acme_hrms', NULL, 'chart', 'Department Overview', 
+ JSON_OBJECT('chartType', 'pie', 'dataSource', 'departments', 'description', 'Employees by department'), 
+ JSON_OBJECT('x', 1, 'y', 1, 'w', 2, 'h', 2), 
+ JSON_OBJECT('width', 2, 'height', 2), NOW(), NOW()),
+('widget_acme_hrms_006', 'dashboard_acme_hrms', NULL, 'table', 'Recent Leave Requests', 
+ JSON_OBJECT('columns', JSON_ARRAY('Employee', 'Type', 'Days', 'Status'), 'dataSource', 'leave_requests', 'maxRows', 5), 
+ JSON_OBJECT('x', 0, 'y', 2, 'w', 1, 'h', 2), 
+ JSON_OBJECT('width', 1, 'height', 2), NOW(), NOW()),
+('widget_acme_hrms_007', 'dashboard_acme_hrms', NULL, 'activity', 'HR Activity Feed', 
+ JSON_OBJECT('activities', JSON_ARRAY(
+   JSON_OBJECT('title', 'Leave request approved for Alice Johnson', 'time', '4 days ago'),
+   JSON_OBJECT('title', 'New leave request submitted', 'time', '1 day ago'),
+   JSON_OBJECT('title', 'Attendance marked for all employees', 'time', '2 hours ago')
+ )), 
+ JSON_OBJECT('x', 0, 'y', 3, 'w', 3, 'h', 1), 
+ JSON_OBJECT('width', 3, 'height', 1), NOW(), NOW())
+ON DUPLICATE KEY UPDATE `title` = VALUES(`title`), `config` = VALUES(`config`), `updatedAt` = NOW();
+
+-- Acme Corporation Executive Dashboard Widgets
+INSERT INTO `dashboard_widgets` (`id`, `dashboardId`, `userId`, `type`, `title`, `config`, `position`, `size`, `createdAt`, `updatedAt`) VALUES
+('widget_acme_exec_001', 'dashboard_acme_executive', NULL, 'kpi', 'Total Revenue', 
+ JSON_OBJECT('value', '150000', 'change', 12, 'description', 'Monthly revenue in AED'), 
+ JSON_OBJECT('x', 0, 'y', 0, 'w', 1, 'h', 1), 
+ JSON_OBJECT('width', 1, 'height', 1), NOW(), NOW()),
+('widget_acme_exec_002', 'dashboard_acme_executive', NULL, 'kpi', 'Active Customers', 
+ JSON_OBJECT('value', '2', 'change', 0, 'description', 'Total active accounts'), 
+ JSON_OBJECT('x', 1, 'y', 0, 'w', 1, 'h', 1), 
+ JSON_OBJECT('width', 1, 'height', 1), NOW(), NOW()),
+('widget_acme_exec_003', 'dashboard_acme_executive', NULL, 'kpi', 'Employee Count', 
+ JSON_OBJECT('value', '2', 'change', 0, 'description', 'Total active employees'), 
+ JSON_OBJECT('x', 2, 'y', 0, 'w', 1, 'h', 1), 
+ JSON_OBJECT('width', 1, 'height', 1), NOW(), NOW()),
+('widget_acme_exec_004', 'dashboard_acme_executive', NULL, 'kpi', 'Pipeline Value', 
+ JSON_OBJECT('value', '150000', 'change', 15, 'description', 'Total pipeline value'), 
+ JSON_OBJECT('x', 3, 'y', 0, 'w', 1, 'h', 1), 
+ JSON_OBJECT('width', 1, 'height', 1), NOW(), NOW()),
+('widget_acme_exec_005', 'dashboard_acme_executive', NULL, 'chart', 'Revenue Trend', 
+ JSON_OBJECT('chartType', 'line', 'dataSource', 'revenue', 'description', 'Revenue over last 6 months'), 
+ JSON_OBJECT('x', 0, 'y', 1, 'w', 2, 'h', 2), 
+ JSON_OBJECT('width', 2, 'height', 2), NOW(), NOW()),
+('widget_acme_exec_006', 'dashboard_acme_executive', NULL, 'chart', 'Sales Pipeline', 
+ JSON_OBJECT('chartType', 'bar', 'dataSource', 'deals', 'description', 'Deals by stage'), 
+ JSON_OBJECT('x', 2, 'y', 1, 'w', 2, 'h', 2), 
+ JSON_OBJECT('width', 2, 'height', 2), NOW(), NOW()),
+('widget_acme_exec_007', 'dashboard_acme_executive', NULL, 'activity', 'Business Updates', 
+ JSON_OBJECT('activities', JSON_ARRAY(
+   JSON_OBJECT('title', 'New deal in pipeline', 'time', '1 day ago'),
+   JSON_OBJECT('title', 'Customer account created', 'time', '2 days ago'),
+   JSON_OBJECT('title', 'Employee onboarded', 'time', '3 days ago')
+ )), 
+ JSON_OBJECT('x', 0, 'y', 2, 'w', 4, 'h', 1), 
+ JSON_OBJECT('width', 4, 'height', 1), NOW(), NOW())
+ON DUPLICATE KEY UPDATE `title` = VALUES(`title`), `config` = VALUES(`config`), `updatedAt` = NOW();
+
+-- TechStart Inc Main Dashboard Widgets
+INSERT INTO `dashboard_widgets` (`id`, `dashboardId`, `userId`, `type`, `title`, `config`, `position`, `size`, `createdAt`, `updatedAt`) VALUES
+('widget_techstart_001', 'dashboard_techstart_main', NULL, 'metric', 'Total Employees', 
+ JSON_OBJECT('value', '1', 'description', 'Active employees', 'color', '#8B5CF6'), 
+ JSON_OBJECT('x', 0, 'y', 0, 'w', 1, 'h', 1), 
+ JSON_OBJECT('width', 1, 'height', 1), NOW(), NOW()),
+('widget_techstart_002', 'dashboard_techstart_main', NULL, 'metric', 'Pending Leaves', 
+ JSON_OBJECT('value', '1', 'description', 'Leave requests pending', 'color', '#F59E0B'), 
+ JSON_OBJECT('x', 1, 'y', 0, 'w', 1, 'h', 1), 
+ JSON_OBJECT('width', 1, 'height', 1), NOW(), NOW()),
+('widget_techstart_003', 'dashboard_techstart_main', NULL, 'kpi', 'Team Performance', 
+ JSON_OBJECT('value', '85', 'change', 5, 'description', 'Overall team performance score'), 
+ JSON_OBJECT('x', 2, 'y', 0, 'w', 1, 'h', 1), 
+ JSON_OBJECT('width', 1, 'height', 1), NOW(), NOW()),
+('widget_techstart_004', 'dashboard_techstart_main', NULL, 'chart', 'Department Overview', 
+ JSON_OBJECT('chartType', 'pie', 'dataSource', 'departments', 'description', 'Employees by department'), 
+ JSON_OBJECT('x', 0, 'y', 1, 'w', 2, 'h', 2), 
+ JSON_OBJECT('width', 2, 'height', 2), NOW(), NOW()),
+('widget_techstart_005', 'dashboard_techstart_main', NULL, 'list', 'Upcoming Tasks', 
+ JSON_OBJECT('items', JSON_ARRAY('Review leave requests', 'Process payroll', 'Update employee records'), 'maxItems', 5), 
+ JSON_OBJECT('x', 2, 'y', 1, 'w', 1, 'h', 2), 
+ JSON_OBJECT('width', 1, 'height', 2), NOW(), NOW()),
+('widget_techstart_006', 'dashboard_techstart_main', NULL, 'activity', 'Recent Activity', 
+ JSON_OBJECT('activities', JSON_ARRAY(
+   JSON_OBJECT('title', 'Leave request submitted', 'time', '3 days ago'),
+   JSON_OBJECT('title', 'Employee profile updated', 'time', '5 days ago')
+ )), 
+ JSON_OBJECT('x', 0, 'y', 3, 'w', 3, 'h', 1), 
+ JSON_OBJECT('width', 3, 'height', 1), NOW(), NOW())
+ON DUPLICATE KEY UPDATE `title` = VALUES(`title`), `config` = VALUES(`config`), `updatedAt` = NOW();
 

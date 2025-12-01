@@ -973,13 +973,15 @@ CREATE TABLE IF NOT EXISTS `dashboards` (
   `id` VARCHAR(191) NOT NULL,
   `name` VARCHAR(191) NOT NULL,
   `description` TEXT NULL,
-  `companyId` VARCHAR(191) NOT NULL,
+  `companyId` VARCHAR(191) NULL,
   `isDefault` BOOLEAN NOT NULL DEFAULT FALSE,
+  `isTemplate` BOOLEAN NOT NULL DEFAULT FALSE,
   `layout` JSON NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   `updatedAt` DATETIME(3) NOT NULL,
   PRIMARY KEY (`id`),
-  KEY `dashboards_companyId_idx` (`companyId`)
+  KEY `dashboards_companyId_idx` (`companyId`),
+  KEY `dashboards_isTemplate_idx` (`isTemplate`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `dashboard_widgets` (
@@ -3989,6 +3991,43 @@ SET @preparedStatement = (SELECT IF(
 PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
+
+-- ==================== DASHBOARD FOREIGN KEYS ====================
+
+-- Note: Dashboards table has optional companyId (NULL for templates)
+-- Foreign key constraint cannot be added directly since templates have NULL companyId
+-- Application logic should handle referential integrity for company dashboards
+
+-- Dashboard Widgets
+SET @tablename = 'dashboard_widgets';
+SET @constraintname = 'dashboard_widgets_dashboardId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
+   WHERE TABLE_SCHEMA = @dbname 
+   AND TABLE_NAME = @tablename 
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+SET @constraintname = 'dashboard_widgets_userId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
+   WHERE TABLE_SCHEMA = @dbname 
+   AND TABLE_NAME = @tablename 
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `dashboard_widgets` ADD CONSTRAINT `dashboard_widgets_dashboardId_fkey` FOREIGN KEY (`dashboardId`) REFERENCES `dashboards`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE `dashboard_widgets` ADD CONSTRAINT `dashboard_widgets_userId_fkey` FOREIGN KEY (`userId`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- Add more foreign keys as needed for other tables...
 -- (Due to length, I'll add the most critical ones. You can add the rest following the same pattern)

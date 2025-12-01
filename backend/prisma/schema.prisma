@@ -1282,17 +1282,19 @@ model Dashboard {
   id          String   @id @default(cuid())
   name        String
   description String?
-  companyId   String
+  companyId   String?  // Null for templates
   isDefault   Boolean  @default(false)
+  isTemplate  Boolean  @default(false) // True for super admin templates
   layout      Json? // Dashboard layout configuration
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
   // Relations
-  company Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  company Company?          @relation(fields: [companyId], references: [id], onDelete: Cascade)
   widgets DashboardWidget[]
 
   @@index([companyId])
+  @@index([isTemplate])
   @@map("dashboards")
 }
 

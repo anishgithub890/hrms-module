@@ -749,6 +749,38 @@ export interface KanbanCard {
   };
 }
 
+// Dashboard Types
+export interface Dashboard {
+  id: string;
+  name: string;
+  description?: string;
+  companyId?: string;
+  isDefault: boolean;
+  isTemplate?: boolean;
+  layout?: any;
+  createdAt: string;
+  updatedAt: string;
+  widgets?: DashboardWidget[];
+}
+
+export interface DashboardWidget {
+  id: string;
+  dashboardId: string;
+  userId?: string;
+  type: 'chart' | 'table' | 'metric' | 'list' | 'kpi' | 'activity';
+  title: string;
+  config: any;
+  position?: { x: number; y: number; w: number; h: number };
+  size?: { width: number; height: number };
+  createdAt: string;
+  updatedAt: string;
+  user?: {
+    id: string;
+    firstName: string;
+    lastName: string;
+  };
+}
+
 // Webhook Event Types
 export interface WebhookEvent {
   type: string;
