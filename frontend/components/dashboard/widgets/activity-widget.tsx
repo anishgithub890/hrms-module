@@ -28,8 +28,9 @@ export function ActivityWidget({ widget }: ActivityWidgetProps) {
         try {
           const response = await dashboardApi.getWidgetData(widget.id);
           if (response.data && Array.isArray(response.data)) {
-            const maxItems = widget.config?.maxItems || 5;
-            const formatted = response.data.slice(0, maxItems).map((item: any) => {
+            // Don't limit items - show all and allow scrolling
+            // maxItems is used for backend query limit, not frontend display limit
+            const formatted = response.data.map((item: any) => {
               // Format based on dataSource
               if (widget.config.dataSource === 'leads') {
                 return {
@@ -49,8 +50,53 @@ export function ActivityWidget({ widget }: ActivityWidgetProps) {
                   time: item.dueDate ? format(new Date(item.dueDate), 'MMM dd, yyyy') : 'Recently',
                   type: item.type,
                 };
+              } else if (widget.config.dataSource === 'hr_activities' || widget.config.dataSource === 'leave_requests') {
+                // Handle HR activities (leave requests, attendance, etc.)
+                if (item.title) {
+                  // Already formatted by backend
+                  const time = item.time instanceof Date 
+                    ? format(item.time, 'MMM dd, yyyy')
+                    : item.time 
+                    ? format(new Date(item.time), 'MMM dd, yyyy')
+                    : 'Recently';
+                  return {
+                    title: item.title,
+                    time: time,
+                    type: item.type || 'hr',
+                  };
+                }
+                // Fallback for leave request objects
+                if (item.employee && item.type) {
+                  const leaveTypeMap: Record<string, string> = {
+                    annual: 'Annual Leave',
+                    medical_cert: 'Medical Leave (Certified)',
+                    medical_non_cert: 'Medical Leave (Non-Certified)',
+                    comp_off: 'Compensatory Off',
+                    sick: 'Sick Leave',
+                    casual: 'Casual Leave',
+                    maternity: 'Maternity Leave',
+                    paternity: 'Paternity Leave',
+                    unpaid: 'Unpaid Leave',
+                  };
+                  const leaveType = leaveTypeMap[item.type] || item.type;
+                  const statusText = item.status === 'pending' ? 'submitted' : item.status || 'submitted';
+                  const time = item.startDate 
+                    ? format(new Date(item.startDate), 'MMM dd, yyyy')
+                    : 'Recently';
+                  return {
+                    title: `${item.employee} ${statusText} ${leaveType} (${item.days} day${item.days > 1 ? 's' : ''})`,
+                    time: time,
+                    type: 'leave_request',
+                  };
+                }
               } else if (item.title && item.time) {
-                return item;
+                return {
+                  title: item.title,
+                  time: item.time instanceof Date 
+                    ? format(item.time, 'MMM dd, yyyy')
+                    : item.time,
+                  type: item.type,
+                };
               }
               return {
                 title: JSON.stringify(item),
@@ -82,13 +128,13 @@ export function ActivityWidget({ widget }: ActivityWidgetProps) {
             <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
           </div>
         ) : activities.length > 0 ? (
-          <div className="space-y-3">
+          <div className="max-h-[400px] overflow-y-auto space-y-3 pr-2 scrollbar-thin scrollbar-thumb-gray-300 scrollbar-track-gray-100">
             {activities.map((activity, index) => (
-              <div key={index} className="flex gap-3 text-sm">
-                <div className="w-1 h-full bg-primary rounded shrink-0" />
+              <div key={index} className="flex gap-3 text-sm pb-2 border-b border-border/40 last:border-0">
+                <div className="w-1 h-auto bg-primary rounded shrink-0 min-h-[40px]" />
                 <div className="flex-1 min-w-0">
-                  <p className="font-medium truncate">{activity.title}</p>
-                  <p className="text-xs text-muted-foreground">{activity.time}</p>
+                  <p className="font-medium wrap-break-word">{activity.title}</p>
+                  <p className="text-xs text-muted-foreground mt-1">{activity.time}</p>
                 </div>
               </div>
             ))}

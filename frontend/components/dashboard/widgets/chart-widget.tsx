@@ -105,10 +105,10 @@ export function ChartWidget({ widget }: ChartWidgetProps) {
     switch (chartType) {
       case 'bar':
         return (
-          <ResponsiveContainer width="100%" height={250}>
+          <ResponsiveContainer width="100%" height={Math.min(250, Math.max(200, chartData.length * 40))}>
             <BarChart data={chartData}>
               <CartesianGrid strokeDasharray="3 3" />
-              <XAxis dataKey="name" />
+              <XAxis dataKey="name" angle={-45} textAnchor="end" height={80} />
               <YAxis />
               <Tooltip />
               <Legend />
@@ -119,10 +119,10 @@ export function ChartWidget({ widget }: ChartWidgetProps) {
 
       case 'line':
         return (
-          <ResponsiveContainer width="100%" height={250}>
+          <ResponsiveContainer width="100%" height={Math.min(250, Math.max(200, chartData.length * 40))}>
             <LineChart data={chartData}>
               <CartesianGrid strokeDasharray="3 3" />
-              <XAxis dataKey="name" />
+              <XAxis dataKey="name" angle={-45} textAnchor="end" height={80} />
               <YAxis />
               <Tooltip />
               <Legend />
@@ -133,10 +133,10 @@ export function ChartWidget({ widget }: ChartWidgetProps) {
 
       case 'area':
         return (
-          <ResponsiveContainer width="100%" height={250}>
+          <ResponsiveContainer width="100%" height={Math.min(250, Math.max(200, chartData.length * 40))}>
             <AreaChart data={chartData}>
               <CartesianGrid strokeDasharray="3 3" />
-              <XAxis dataKey="name" />
+              <XAxis dataKey="name" angle={-45} textAnchor="end" height={80} />
               <YAxis />
               <Tooltip />
               <Legend />
@@ -147,7 +147,7 @@ export function ChartWidget({ widget }: ChartWidgetProps) {
 
       case 'pie':
         return (
-          <ResponsiveContainer width="100%" height={250}>
+          <ResponsiveContainer width="100%" height={Math.min(250, Math.max(200, chartData.length * 30))}>
             <PieChart>
               <Pie
                 data={chartData}
@@ -189,7 +189,11 @@ export function ChartWidget({ widget }: ChartWidgetProps) {
           <p className="text-xs text-muted-foreground mt-1">{widget.config.description}</p>
         )}
       </CardHeader>
-      <CardContent>{renderChart()}</CardContent>
+      <CardContent>
+        <div className="max-h-[400px] overflow-y-auto overflow-x-auto -mx-1 px-1">
+          {renderChart()}
+        </div>
+      </CardContent>
     </Card>
   );
 }

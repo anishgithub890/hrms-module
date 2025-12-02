@@ -5,6 +5,7 @@ import { DashboardWidget } from '@/lib/types';
 import { dashboardApi } from '@/lib/api/dashboard';
 import { useEffect, useState } from 'react';
 import { Loader2 } from 'lucide-react';
+import { format } from 'date-fns';
 import {
   Table,
   TableBody,
@@ -55,20 +56,51 @@ export function TableWidget({ widget }: TableWidgetProps) {
 
   const formatValue = (value: any, column: string): string => {
     if (value === null || value === undefined) return '-';
+    
+    // Check if column is a date field
+    const dateColumns = [
+      'expectedCloseDate', 'actualCloseDate', 'createdAt', 'updatedAt',
+      'startDate', 'endDate', 'date', 'dueDate', 'checkIn', 'checkOut',
+      'approvedAt', 'renewalDate', 'contractStartDate', 'contractEndDate'
+    ];
+    const isDateColumn = dateColumns.some(dc => 
+      column.toLowerCase().includes(dc.toLowerCase()) || 
+      column.toLowerCase() === dc.toLowerCase()
+    );
+    
+    if (isDateColumn && value) {
+      try {
+        const date = value instanceof Date ? value : new Date(value);
+        if (!isNaN(date.getTime())) {
+          return format(date, 'MMM dd, yyyy');
+        }
+      } catch (e) {
+        // If date parsing fails, fall through to default formatting
+      }
+    }
+    
     if (typeof value === 'object') {
       if (value instanceof Date) {
-        return new Date(value).toLocaleDateString();
+        return format(value, 'MMM dd, yyyy');
       }
       return JSON.stringify(value);
     }
+    
     // Format currency amounts
     if (column === 'amount' && typeof value === 'number') {
       return value.toLocaleString();
     }
+    
+    // Format value column (deal value)
+    if (column === 'value' && typeof value === 'number') {
+      return value.toLocaleString();
+    }
+    
     // Format month/year
     if (column === 'monthYear') {
       return String(value);
     }
+    
     return String(value);
   };
 
@@ -108,9 +140,9 @@ export function TableWidget({ widget }: TableWidgetProps) {
         <CardTitle className="text-base">{widget.title}</CardTitle>
       </CardHeader>
       <CardContent>
-        <div className="overflow-x-auto">
+        <div className="max-h-[400px] overflow-y-auto overflow-x-auto">
           <Table>
-            <TableHeader>
+            <TableHeader className="sticky top-0 bg-background z-10">
               <TableRow>
                 {columns.map((col) => (
                   <TableHead key={col} className="capitalize">

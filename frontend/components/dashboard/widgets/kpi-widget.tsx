@@ -58,7 +58,13 @@ export function KPIWidget({ widget }: KPIWidgetProps) {
           </div>
         ) : (
           <>
-            <div className="text-3xl font-bold">{typeof value === 'number' ? value.toLocaleString() : value}</div>
+            <div className="text-3xl font-bold">
+              {typeof value === 'number' 
+                ? (widget.title?.toLowerCase().includes('rate') || widget.title?.toLowerCase().includes('percentage'))
+                  ? `${value}%`
+                  : value.toLocaleString()
+                : value}
+            </div>
             {change !== 0 && (
               <div className={`flex items-center gap-1 mt-2 text-sm ${isPositive ? 'text-green-600' : 'text-red-600'}`}>
                 {isPositive ? (

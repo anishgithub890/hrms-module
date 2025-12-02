@@ -861,7 +861,7 @@ INSERT INTO `dashboard_widgets` (`id`, `dashboardId`, `userId`, `type`, `title`,
  JSON_OBJECT('activities', JSON_ARRAY(
    JSON_OBJECT('title', 'New employee onboarded', 'time', '1 day ago'),
    JSON_OBJECT('title', 'Leave request approved', 'time', '2 days ago')
- ), 'dataSource', 'leave_requests'), 
+ ), 'dataSource', 'hr_activities', 'maxItems', 10), 
  JSON_OBJECT('x', 0, 'y', 3, 'w', 3, 'h', 1), 
  JSON_OBJECT('width', 3, 'height', 1), NOW(), NOW())
 ON DUPLICATE KEY UPDATE `title` = VALUES(`title`), `config` = VALUES(`config`), `updatedAt` = NOW();

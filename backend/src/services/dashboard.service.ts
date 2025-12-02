@@ -480,6 +480,20 @@ export class DashboardService {
         return await this.getLeaveRequestsData(companyId, widgetType, config);
       case 'attendances':
         return await this.getAttendancesData(companyId, widgetType, config);
+      case 'hr_activities':
+        // For activity widgets, return formatted HR activities
+        if (widgetType === 'activity') {
+          return await this.getHRActivityData(companyId, widgetType, config);
+        }
+        // For other widget types, return leave requests data
+        return await this.getLeaveRequestsData(companyId, widgetType, config);
+      case 'leave_requests':
+        // For activity widgets, return formatted HR activities
+        if (widgetType === 'activity') {
+          return await this.getHRActivityData(companyId, widgetType, config);
+        }
+        // For other widget types, return leave requests data
+        return await this.getLeaveRequestsData(companyId, widgetType, config);
       case 'revenue':
         return await this.getRevenueData(companyId, widgetType, config);
       default:
@@ -915,6 +929,60 @@ export class DashboardService {
   }
 
   private async getAttendancesData(companyId: string, widgetType: string, config: any) {
+    // Check if this is an Attendance Rate widget (needs percentage calculation)
+    const isAttendanceRate = config?.title?.toLowerCase().includes('attendance rate') ||
+                           config?.title?.toLowerCase().includes('attendance percentage');
+
+    if (isAttendanceRate && (widgetType === 'metric' || widgetType === 'kpi')) {
+      // Calculate monthly attendance percentage
+      const now = new Date();
+      const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+      const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+
+      // Get all employees in the company
+      const totalEmployees = await prisma.employee.count({
+        where: { companyId },
+      });
+
+      if (totalEmployees === 0) {
+        return 0;
+      }
+
+      // Get all attendance records for the current month
+      const attendances = await prisma.attendance.findMany({
+        where: {
+          companyId,
+          date: {
+            gte: monthStart,
+            lte: monthEnd,
+          },
+        },
+      });
+
+      // Count present days (present, half-day counts as 0.5)
+      let totalPresentDays = 0;
+      attendances.forEach((att) => {
+        if (att.status === 'present') {
+          totalPresentDays += 1;
+        } else if (att.status === 'half-day') {
+          totalPresentDays += 0.5;
+        }
+      });
+
+      // Calculate expected attendance days (working days in month * number of employees)
+      // For simplicity, we'll use actual days in month (can be refined to exclude weekends/holidays)
+      const daysInMonth = monthEnd.getDate();
+      const expectedAttendanceDays = daysInMonth * totalEmployees;
+
+      // Calculate percentage
+      const attendanceRate = expectedAttendanceDays > 0
+        ? Math.round((totalPresentDays / expectedAttendanceDays) * 100)
+        : 0;
+
+      return attendanceRate;
+    }
+
+    // For other attendance widgets, use existing logic
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
@@ -954,39 +1022,218 @@ export class DashboardService {
     return attendanceData;
   }
 
-  private async getRevenueData(companyId: string, widgetType: string, config: any) {
-    // Get revenue from deals for last 6 months
-    const sixMonthsAgo = new Date();
-    sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 6);
+  private async getHRActivityData(companyId: string, _widgetType: string, config: any) {
+    const maxItems = config?.maxItems || 10;
+    const activities: any[] = [];
 
-    const deals = await prisma.deal.findMany({
-      where: {
-        companyId,
-        stage: 'closed-won',
-        actualCloseDate: {
-          gte: sixMonthsAgo,
+    // Get recent leave requests
+    const leaveRequests = await prisma.leaveRequest.findMany({
+      where: { companyId },
+      include: {
+        employee: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+          },
         },
       },
+      orderBy: { createdAt: 'desc' },
+      take: Math.ceil(maxItems * 0.6), // 60% leave requests
+    });
+
+    // Format leave requests as activities
+    leaveRequests.forEach((lr) => {
+      const leaveTypeMap: Record<string, string> = {
+        annual: 'Annual Leave',
+        medical_cert: 'Medical Leave (Certified)',
+        medical_non_cert: 'Medical Leave (Non-Certified)',
+        comp_off: 'Compensatory Off',
+        sick: 'Sick Leave',
+        casual: 'Casual Leave',
+        maternity: 'Maternity Leave',
+        paternity: 'Paternity Leave',
+        unpaid: 'Unpaid Leave',
+      };
+
+      const leaveType = leaveTypeMap[lr.type] || lr.type;
+      const statusMap: Record<string, string> = {
+        pending: 'submitted',
+        approved: 'approved',
+        rejected: 'rejected',
+        cancelled: 'cancelled',
+      };
+
+      activities.push({
+        id: lr.id,
+        title: `${lr.employee.firstName} ${lr.employee.lastName} ${statusMap[lr.status] || lr.status} ${leaveType} (${lr.days} day${lr.days > 1 ? 's' : ''})`,
+        time: lr.createdAt,
+        type: 'leave_request',
+        status: lr.status,
+        employee: `${lr.employee.firstName} ${lr.employee.lastName}`,
+        leaveType: leaveType,
+        days: lr.days,
+      });
+    });
+
+    // Get recent attendance records (check-ins, check-outs)
+    const recentAttendances = await prisma.attendance.findMany({
+      where: {
+        companyId,
+        date: {
+          gte: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000), // Last 7 days
+        },
+      },
+      include: {
+        employee: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+          },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: Math.ceil(maxItems * 0.3), // 30% attendance
+    });
+
+    // Format attendance as activities
+    recentAttendances.forEach((att) => {
+      if (att.status === 'present' && att.checkIn) {
+        activities.push({
+          id: att.id,
+          title: `${att.employee.firstName} ${att.employee.lastName} checked in`,
+          time: att.checkIn,
+          type: 'attendance',
+          employee: `${att.employee.firstName} ${att.employee.lastName}`,
+        });
+      }
+    });
+
+    // Get recent employee additions
+    const recentEmployees = await prisma.employee.findMany({
+      where: { companyId },
+      orderBy: { createdAt: 'desc' },
+      take: Math.ceil(maxItems * 0.1), // 10% new employees
+    });
+
+    // Format employee additions as activities
+    recentEmployees.forEach((emp) => {
+      activities.push({
+        id: emp.id,
+        title: `New employee onboarded: ${emp.firstName} ${emp.lastName}`,
+        time: emp.createdAt,
+        type: 'employee',
+        employee: `${emp.firstName} ${emp.lastName}`,
+      });
+    });
+
+    // Sort all activities by time (most recent first) and limit
+    activities.sort((a, b) => {
+      const timeA = a.time instanceof Date ? a.time.getTime() : new Date(a.time).getTime();
+      const timeB = b.time instanceof Date ? b.time.getTime() : new Date(b.time).getTime();
+      return timeB - timeA;
+    });
+
+    return activities.slice(0, maxItems);
+  }
+
+  private async getRevenueData(companyId: string, widgetType: string, config: any) {
+    // Check if this is a "Monthly Revenue" widget (current month only)
+    const isMonthlyRevenue = config?.title?.toLowerCase().includes('monthly') ||
+                            config?.description?.toLowerCase().includes('monthly');
+
+    // Build where clause
+    const where: any = {
+      companyId,
+      stage: 'closed-won',
+    };
+
+    if (isMonthlyRevenue) {
+      // For monthly revenue, filter by current month
+      const now = new Date();
+      const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+      const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+      monthEnd.setHours(23, 59, 59, 999);
+
+      where.OR = [
+        // Deal closed this month (has actualCloseDate)
+        {
+          actualCloseDate: {
+            gte: monthStart,
+            lte: monthEnd,
+          },
+        },
+        // Or deal updated this month (fallback if no actualCloseDate)
+        {
+          AND: [
+            { actualCloseDate: null },
+            {
+              updatedAt: {
+                gte: monthStart,
+                lte: monthEnd,
+              },
+            },
+          ],
+        },
+      ];
+    }
+    // For "Total Revenue", show all closed-won deals (no date filter)
+
+    const deals = await prisma.deal.findMany({
+      where,
       select: {
         value: true,
         currency: true,
         actualCloseDate: true,
+        updatedAt: true,
       },
-      orderBy: { actualCloseDate: 'asc' },
+      orderBy: [
+        { actualCloseDate: 'asc' },
+        { updatedAt: 'desc' },
+      ],
     });
 
     // For metric/kpi widgets, return total revenue
     if (widgetType === 'metric' || widgetType === 'kpi') {
       const totalRevenue = deals.reduce((sum, deal) => sum + Number(deal.value || 0), 0);
+      
+      // Debug logging for revenue widgets
+      if (config?.title?.toLowerCase().includes('revenue')) {
+        console.log('[Dashboard] Revenue Calculation:', {
+          companyId,
+          widgetTitle: config?.title,
+          isMonthlyRevenue,
+          totalDeals: deals.length,
+          totalRevenue,
+          deals: deals.map(d => ({
+            value: d.value,
+            actualCloseDate: d.actualCloseDate,
+            updatedAt: d.updatedAt,
+          })),
+        });
+      }
+      
       return totalRevenue;
     }
 
     if (widgetType === 'chart') {
-      // Group by month
-      const monthlyRevenue = deals.reduce((acc: any, deal) => {
-        if (!deal.actualCloseDate) return acc;
-        const month = new Date(deal.actualCloseDate).toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
-        acc[month] = (acc[month] || 0) + Number(deal.value);
+      // Group by month for revenue trend
+      // For charts, show last 6 months of data
+      const sixMonthsAgo = new Date();
+      sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 6);
+      sixMonthsAgo.setDate(1); // Start of month
+
+      const chartDeals = deals.filter((deal) => {
+        const dealDate = deal.actualCloseDate || deal.updatedAt;
+        return dealDate && new Date(dealDate) >= sixMonthsAgo;
+      });
+
+      const monthlyRevenue = chartDeals.reduce((acc: any, deal) => {
+        const dealDate = deal.actualCloseDate || deal.updatedAt;
+        if (!dealDate) return acc;
+        const month = new Date(dealDate).toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+        acc[month] = (acc[month] || 0) + Number(deal.value || 0);
         return acc;
       }, {});
 

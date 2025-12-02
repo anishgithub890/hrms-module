@@ -66,7 +66,7 @@ export function ListWidget({ widget }: ListWidgetProps) {
             <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
           </div>
         ) : items.length > 0 ? (
-          <div className="space-y-2">
+          <div className="max-h-[400px] overflow-y-auto space-y-2 pr-2">
             {items.map((item, index) => (
               <div key={index} className="flex items-center gap-2 text-sm">
                 <div className="w-2 h-2 rounded-full bg-primary shrink-0" />
