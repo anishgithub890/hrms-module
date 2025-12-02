@@ -4,10 +4,15 @@ import { Sidebar } from './sidebar';
 import { useAuthStore } from '@/lib/store/auth-store';
 import { useEffect, useState } from 'react';
 import { NotificationBanner } from '@/components/notifications/notification-banner';
+import { Button } from '@/components/ui/button';
+import { Menu } from 'lucide-react';
+import { useIsMobile } from '@/hooks/use-mobile';
 
 export function MainLayout({ children }: { children: React.ReactNode }) {
   const { checkAuth, isAuthenticated, isLoading } = useAuthStore();
   const [mounted, setMounted] = useState(false);
+  const isMobile = useIsMobile();
+  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
 
   useEffect(() => {
     setMounted(true);
@@ -46,8 +51,24 @@ export function MainLayout({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex h-screen overflow-hidden">
-      <Sidebar />
+      <Sidebar 
+        isMobileOpen={isMobileSidebarOpen} 
+        onMobileOpenChange={setIsMobileSidebarOpen}
+      />
       <main className="flex-1 overflow-y-auto bg-muted/30">
+        {isMobile && (
+          <div className="sticky top-0 z-40 flex h-16 items-center border-b bg-background px-4 md:hidden">
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => setIsMobileSidebarOpen(true)}
+              className="h-8 w-8"
+            >
+              <Menu className="h-5 w-5" />
+            </Button>
+            <span className="ml-2 text-lg font-semibold">HRMS & CRM</span>
+          </div>
+        )}
         <div className="container mx-auto p-6">
           <NotificationBanner />
           {children}

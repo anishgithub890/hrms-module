@@ -41,7 +41,15 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { authApi } from '@/lib/api/auth';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import * as React from 'react';
+import { useIsMobile } from '@/hooks/use-mobile';
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+} from '@/components/ui/sheet';
 
 const menuItems = [
   {
@@ -115,11 +123,58 @@ const menuItems = [
   },
 ];
 
-export function Sidebar() {
+// Create a context to share mobile sidebar state
+const SidebarContext = React.createContext<{
+  openMobile: () => void;
+} | null>(null);
+
+export function useSidebar() {
+  const context = React.useContext(SidebarContext);
+  if (!context) {
+    return { openMobile: () => {} };
+  }
+  return context;
+}
+
+interface SidebarProps {
+  isMobileOpen?: boolean;
+  onMobileOpenChange?: (open: boolean) => void;
+}
+
+export function Sidebar({ isMobileOpen: externalIsMobileOpen, onMobileOpenChange }: SidebarProps = {}) {
   const pathname = usePathname();
   const { user, logout, isSuperAdmin } = useAuthStore();
+  const isMobile = useIsMobile();
   const [isCollapsed, setIsCollapsed] = useState(false);
+  const [internalIsMobileOpen, setInternalIsMobileOpen] = useState(false);
   const [expandedItems, setExpandedItems] = useState<Set<string>>(new Set());
+
+  // Use external state if provided, otherwise use internal state
+  const isMobileOpen = externalIsMobileOpen !== undefined ? externalIsMobileOpen : internalIsMobileOpen;
+  const setIsMobileOpen = onMobileOpenChange || setInternalIsMobileOpen;
+
+  // Auto-collapse on mobile devices
+  useEffect(() => {
+    if (isMobile) {
+      setIsCollapsed(false); // Always show full content in mobile sheet
+      if (onMobileOpenChange) {
+        onMobileOpenChange(false);
+      } else {
+        setInternalIsMobileOpen(false);
+      }
+    } else {
+      // On desktop, maintain user's preference or default to expanded
+      setIsCollapsed(false);
+    }
+  }, [isMobile, onMobileOpenChange]);
+
+  const openMobile = () => {
+    if (onMobileOpenChange) {
+      onMobileOpenChange(true);
+    } else {
+      setInternalIsMobileOpen(true);
+    }
+  };
 
   const handleLogout = async () => {
     try {
@@ -166,29 +221,27 @@ export function Sidebar() {
     return false;
   };
 
-  return (
-    <div
-      className={cn(
-        'flex h-screen flex-col border-r bg-background transition-all duration-300',
-        isCollapsed ? 'w-16' : 'w-64'
-      )}
-    >
+  // Sidebar content component (reusable for both desktop and mobile)
+  const SidebarContent = ({ onLinkClick }: { onLinkClick?: () => void }) => (
+    <>
       {/* Logo and Toggle */}
       <div className="flex h-16 items-center border-b px-4">
         {!isCollapsed && (
-          <Link href="/dashboard" className="flex items-center gap-2 flex-1">
+          <Link href="/dashboard" className="flex items-center gap-2 flex-1" onClick={onLinkClick}>
             <Building2 className="h-6 w-6" />
             <span className="text-lg font-semibold">HRMS & CRM</span>
           </Link>
         )}
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={() => setIsCollapsed(!isCollapsed)}
-          className={cn('h-8 w-8', isCollapsed && 'mx-auto')}
-        >
-          {isCollapsed ? <Menu className="h-4 w-4" /> : <X className="h-4 w-4" />}
-        </Button>
+        {!isMobile && (
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => setIsCollapsed(!isCollapsed)}
+            className={cn('h-8 w-8', isCollapsed && 'mx-auto')}
+          >
+            {isCollapsed ? <Menu className="h-4 w-4" /> : <X className="h-4 w-4" />}
+          </Button>
+        )}
       </div>
 
       {/* Navigation */}
@@ -227,6 +280,7 @@ export function Sidebar() {
                 ) : (
                   <Link
                     href={item.href}
+                    onClick={onLinkClick}
                     className={cn(
                       'flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
                       isActive
@@ -272,6 +326,7 @@ export function Sidebar() {
                                   <Link
                                     key={grandChild.href}
                                     href={grandChild.href}
+                                    onClick={onLinkClick}
                                     className={cn(
                                       'block rounded-lg px-3 py-2 text-sm transition-colors',
                                       grandChildActive
@@ -288,6 +343,7 @@ export function Sidebar() {
                         ) : (
                           <Link
                             href={child.href}
+                            onClick={onLinkClick}
                             className={cn(
                               'block rounded-lg px-3 py-2 text-sm transition-colors',
                               childActive
@@ -332,32 +388,32 @@ export function Sidebar() {
             <DropdownMenuLabel>My Account</DropdownMenuLabel>
             <DropdownMenuSeparator />
             <DropdownMenuItem asChild>
-              <Link href="/profile">
+              <Link href="/profile" onClick={onLinkClick}>
                 <UserCircle className="mr-2 h-4 w-4" />
                 Profile
               </Link>
             </DropdownMenuItem>
             <DropdownMenuItem asChild>
-              <Link href="/profile/change-password">
+              <Link href="/profile/change-password" onClick={onLinkClick}>
                 <Key className="mr-2 h-4 w-4" />
                 Change Password
               </Link>
             </DropdownMenuItem>
             <DropdownMenuItem asChild>
-              <Link href="/profile/two-factor">
+              <Link href="/profile/two-factor" onClick={onLinkClick}>
                 <Shield className="mr-2 h-4 w-4" />
                 Two-Factor Authentication
               </Link>
             </DropdownMenuItem>
             <DropdownMenuItem asChild>
-              <Link href="/profile/sessions">
+              <Link href="/profile/sessions" onClick={onLinkClick}>
                 <Globe className="mr-2 h-4 w-4" />
                 Session Control
               </Link>
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem asChild>
-              <Link href="/settings">
+              <Link href="/settings" onClick={onLinkClick}>
                 <Settings className="mr-2 h-4 w-4" />
                 Settings
               </Link>
@@ -370,7 +426,39 @@ export function Sidebar() {
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
-    </div>
+    </>
+  );
+
+  // Mobile: Use Sheet component
+  if (isMobile) {
+    return (
+      <SidebarContext.Provider value={{ openMobile }}>
+        <Sheet open={isMobileOpen} onOpenChange={setIsMobileOpen}>
+          <SheetContent side="left" className="w-64 p-0">
+            <SheetHeader className="sr-only">
+              <SheetTitle>Navigation Menu</SheetTitle>
+            </SheetHeader>
+            <div className="flex h-screen flex-col">
+              <SidebarContent onLinkClick={() => setIsMobileOpen(false)} />
+            </div>
+          </SheetContent>
+        </Sheet>
+      </SidebarContext.Provider>
+    );
+  }
+
+  // Desktop: Regular sidebar
+  return (
+    <SidebarContext.Provider value={{ openMobile }}>
+      <div
+        className={cn(
+          'hidden md:flex h-screen flex-col border-r bg-background transition-all duration-300',
+          isCollapsed ? 'w-16' : 'w-64'
+        )}
+      >
+        <SidebarContent />
+      </div>
+    </SidebarContext.Provider>
   );
 }
 
