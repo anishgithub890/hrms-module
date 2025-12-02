@@ -223,7 +223,6 @@ export class DashboardService {
               },
             },
           },
-          orderBy: { createdAt: 'asc' },
         },
       },
     });
@@ -232,7 +231,25 @@ export class DashboardService {
       throw new AppError('Dashboard not found', 404);
     }
 
-    return dashboard;
+    // Sort widgets: those with order first (sorted by order), then those without (sorted by createdAt)
+    const sortedWidgets = [...dashboard.widgets].sort((a, b) => {
+      const aPosition = a.position as any;
+      const bPosition = b.position as any;
+      const aOrder = aPosition?.order;
+      const bOrder = bPosition?.order;
+      
+      if (aOrder !== undefined && bOrder !== undefined) {
+        return aOrder - bOrder;
+      }
+      if (aOrder !== undefined) return -1;
+      if (bOrder !== undefined) return 1;
+      return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+    });
+
+    return {
+      ...dashboard,
+      widgets: sortedWidgets,
+    };
   }
 
   async updateDashboard(id: string, data: any, companyId: string) {
@@ -325,7 +342,6 @@ export class DashboardService {
               },
             },
           },
-          orderBy: { createdAt: 'asc' },
         },
       },
     });
@@ -345,7 +361,6 @@ export class DashboardService {
                 },
               },
             },
-            orderBy: { createdAt: 'asc' },
           },
         },
         orderBy: { createdAt: 'asc' },
@@ -357,30 +372,68 @@ export class DashboardService {
           where: { id: firstDashboard.id },
           data: { isDefault: true },
         });
-        return { ...firstDashboard, isDefault: true };
+        
+        // Sort widgets by order
+        const sortedWidgets = [...firstDashboard.widgets].sort((a, b) => {
+          const aPosition = a.position as any;
+          const bPosition = b.position as any;
+          const aOrder = aPosition?.order;
+          const bOrder = bPosition?.order;
+          if (aOrder !== undefined && bOrder !== undefined) {
+            return aOrder - bOrder;
+          }
+          if (aOrder !== undefined) return -1;
+          if (bOrder !== undefined) return 1;
+          return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+        });
+        
+        return { ...firstDashboard, isDefault: true, widgets: sortedWidgets };
       }
 
       return null;
     }
 
-    return dashboard;
+    // Sort widgets by order
+    const sortedWidgets = [...dashboard.widgets].sort((a, b) => {
+      const aPosition = a.position as any;
+      const bPosition = b.position as any;
+      const aOrder = aPosition?.order;
+      const bOrder = bPosition?.order;
+      if (aOrder !== undefined && bOrder !== undefined) {
+        return aOrder - bOrder;
+      }
+      if (aOrder !== undefined) return -1;
+      if (bOrder !== undefined) return 1;
+      return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+    });
+
+    return {
+      ...dashboard,
+      widgets: sortedWidgets,
+    };
   }
 
   async updateWidgetLayout(dashboardId: string, widgets: Array<{ id: string; position?: any; size?: any }>, companyId: string) {
     // Verify dashboard exists
     await this.getDashboardById(dashboardId, companyId);
 
-    // Update all widgets in batch
+    // Update all widgets in batch with order in position
     await Promise.all(
-      widgets.map((widget) =>
-        prisma.dashboardWidget.update({
+      widgets.map((widget, index) => {
+        const currentPosition = widget.position || {};
+        const updatedPosition = {
+          ...currentPosition,
+          order: index, // Store order in position JSON
+        };
+        
+        return prisma.dashboardWidget.update({
           where: { id: widget.id },
           data: {
-            position: widget.position || undefined,
+            position: updatedPosition,
             size: widget.size || undefined,
           },
-        })
-      )
+        });
+      })
     );
 
     return this.getDashboardById(dashboardId, companyId);

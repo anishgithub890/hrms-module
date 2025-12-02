@@ -23,14 +23,86 @@ import {
 import { Dashboard, DashboardWidget } from '@/lib/types';
 import { dashboardApi } from '@/lib/api/dashboard';
 import toast from 'react-hot-toast';
-import { Library, X, Edit } from 'lucide-react';
+import { Library, X, Edit, GripVertical } from 'lucide-react';
 import { DashboardWidgetRenderer } from './dashboard-widget-renderer';
 import { WidgetLibrary } from './widget-library';
 import { useAuth } from '@/hooks/use-auth';
+import {
+  DndContext,
+  closestCenter,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  DragEndEvent,
+} from '@dnd-kit/core';
+import {
+  arrayMove,
+  SortableContext,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
 
 interface DashboardBuilderProps {
   dashboard: Dashboard | null;
   onSave: () => void;
+}
+
+// Sortable Widget Item Component
+function SortableWidgetItem({
+  widget,
+  isEditMode,
+  isCompanyAdmin,
+  onDeleteClick,
+}: {
+  widget: DashboardWidget;
+  isEditMode: boolean;
+  isCompanyAdmin: boolean;
+  onDeleteClick: (id: string) => void;
+}) {
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: widget.id });
+
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    opacity: isDragging ? 0.5 : 1,
+  };
+
+  return (
+    <div ref={setNodeRef} style={style} className="relative group">
+      <DashboardWidgetRenderer widget={widget} />
+      {isCompanyAdmin && isEditMode && (
+        <>
+          <div
+            {...attributes}
+            {...listeners}
+            className="absolute top-2 left-2 cursor-grab active:cursor-grabbing bg-background/80 hover:bg-background border rounded p-1 opacity-0 group-hover:opacity-100 transition-opacity z-20"
+            title="Drag to reorder"
+          >
+            <GripVertical className="h-4 w-4 text-muted-foreground" />
+          </div>
+          <Button
+            variant="destructive"
+            size="sm"
+            className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity z-20"
+            onClick={() => onDeleteClick(widget.id)}
+            title="Remove widget from dashboard"
+          >
+            <X className="h-4 w-4" />
+          </Button>
+        </>
+      )}
+    </div>
+  );
 }
 
 export function DashboardBuilder({ dashboard, onSave }: DashboardBuilderProps) {
@@ -40,6 +112,14 @@ export function DashboardBuilder({ dashboard, onSave }: DashboardBuilderProps) {
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [widgetToDelete, setWidgetToDelete] = useState<string | null>(null);
   const [isEditMode, setIsEditMode] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+
+  const sensors = useSensors(
+    useSensor(PointerSensor),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    })
+  );
 
   useEffect(() => {
     if (dashboard?.widgets) {
@@ -82,6 +162,57 @@ export function DashboardBuilder({ dashboard, onSave }: DashboardBuilderProps) {
     }
     setIsWidgetLibraryOpen(false);
     onSave();
+  };
+
+  const handleDragEnd = async (event: DragEndEvent) => {
+    const { active, over } = event;
+
+    if (!over || active.id === over.id || !dashboard) {
+      return;
+    }
+
+    const oldIndex = widgets.findIndex((w) => w.id === active.id);
+    const newIndex = widgets.findIndex((w) => w.id === over.id);
+
+    if (oldIndex === -1 || newIndex === -1) {
+      return;
+    }
+
+    // Update local state immediately for responsive UI
+    const newWidgets = arrayMove(widgets, oldIndex, newIndex);
+    setWidgets(newWidgets);
+
+    // Save new order to backend
+    try {
+      setIsSaving(true);
+      const widgetsToUpdate = newWidgets.map((widget, index) => ({
+        id: widget.id,
+        position: {
+          ...(widget.position || {}),
+          order: index, // Ensure order is set
+        },
+        size: widget.size,
+      }));
+
+      const response = await dashboardApi.updateWidgetLayout(dashboard.id, widgetsToUpdate);
+      
+      // Update local state with the response from server to ensure consistency
+      if (response.data?.widgets) {
+        setWidgets(response.data.widgets);
+      }
+      
+      toast.success('Widget order saved successfully');
+      onSave();
+    } catch (error: any) {
+      console.error('Failed to update widget order:', error);
+      toast.error(error.response?.data?.message || 'Failed to update widget order');
+      // Revert to original order on error
+      if (dashboard?.widgets) {
+        setWidgets(dashboard.widgets);
+      }
+    } finally {
+      setIsSaving(false);
+    }
   };
 
 
@@ -132,24 +263,28 @@ export function DashboardBuilder({ dashboard, onSave }: DashboardBuilderProps) {
           </CardContent>
         </Card>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {widgets.map((widget) => (
-            <div key={widget.id} className="relative group">
-              <DashboardWidgetRenderer widget={widget} />
-              {isCompanyAdmin && isEditMode && (
-                <Button
-                  variant="destructive"
-                  size="sm"
-                  className="absolute top-2 right-2 opacity-100"
-                  onClick={() => handleDeleteWidgetClick(widget.id)}
-                  title="Remove widget from dashboard"
-                >
-                  <X className="h-4 w-4" />
-                </Button>
-              )}
+        <DndContext
+          sensors={sensors}
+          collisionDetection={closestCenter}
+          onDragEnd={handleDragEnd}
+        >
+          <SortableContext
+            items={widgets.map((w) => w.id)}
+            strategy={verticalListSortingStrategy}
+          >
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {widgets.map((widget) => (
+                <SortableWidgetItem
+                  key={widget.id}
+                  widget={widget}
+                  isEditMode={isEditMode}
+                  isCompanyAdmin={!!isCompanyAdmin}
+                  onDeleteClick={handleDeleteWidgetClick}
+                />
+              ))}
             </div>
-          ))}
-        </div>
+          </SortableContext>
+        </DndContext>
       )}
 
       {/* Widget Library Dialog */}
