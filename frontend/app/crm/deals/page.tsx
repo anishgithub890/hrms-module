@@ -1,10 +1,10 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { MainLayout } from '@/components/layout/main-layout';
 import { DataTable } from '@/components/ui/data-table';
 import { Button } from '@/components/ui/button';
-import { Plus, TrendingUp, DollarSign, Calendar, Target, Building2, User } from 'lucide-react';
+import { Plus, TrendingUp, DollarSign, Calendar, Target, Building2, User as UserIcon } from 'lucide-react';
 import { crmApi } from '@/lib/api/crm';
 import { Deal } from '@/lib/types';
 import { Badge } from '@/components/ui/badge';
@@ -33,6 +33,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useCurrency } from '@/lib/contexts/currency-context';
 import { useAuth } from '@/hooks/use-auth';
 import { useRealtime } from '@/lib/contexts/realtime-context';
+import { Account } from '@/lib/types';
+import { AdvancedFilter, FilterField, FilterValues } from '@/components/ui/advanced-filter';
 
 const STAGE_COLORS: Record<string, string> = {
   'prospecting': 'bg-blue-100 text-blue-800',
@@ -53,6 +55,9 @@ export default function DealsPage() {
   const [total, setTotal] = useState(0);
   const [search, setSearch] = useState('');
   const [filterStage, setFilterStage] = useState<string>('');
+  const [filters, setFilters] = useState<FilterValues>({});
+  const [appliedFilters, setAppliedFilters] = useState<FilterValues>({});
+  const [accounts, setAccounts] = useState<Account[]>([]);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [selectedDeal, setSelectedDeal] = useState<Deal | null>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -66,7 +71,53 @@ export default function DealsPage() {
         limit: 10,
         search,
       };
-      if (filterStage) params.stage = filterStage;
+      
+      // Apply advanced filters first (they take precedence)
+      // Stage filter from advanced filters overrides basic filterStage
+      if (appliedFilters.stage) {
+        params.stage = appliedFilters.stage;
+      } else if (filterStage) {
+        // Only use basic filterStage if not set in advanced filters
+        params.stage = filterStage;
+      }
+      
+      // Probability range filter
+      if (appliedFilters.probability && typeof appliedFilters.probability === 'object') {
+        const probRange = appliedFilters.probability as { from?: number; to?: number };
+        if (probRange.from !== undefined) params.minProbability = probRange.from;
+        if (probRange.to !== undefined) params.maxProbability = probRange.to;
+      }
+      
+      // Deal value range filter
+      if (appliedFilters.valueRange && typeof appliedFilters.valueRange === 'object') {
+        const range = appliedFilters.valueRange as { from?: number; to?: number };
+        if (range.from !== undefined) params.minValue = range.from;
+        if (range.to !== undefined) params.maxValue = range.to;
+      }
+      
+      // Expected close date (single date)
+      if (appliedFilters.expectedCloseDate && appliedFilters.expectedCloseDate instanceof Date) {
+        params.expectedCloseDate = appliedFilters.expectedCloseDate.toISOString().split('T')[0]; // Format as YYYY-MM-DD
+      }
+      
+      // Expected close date range
+      if (appliedFilters.expectedCloseDateRange && typeof appliedFilters.expectedCloseDateRange === 'object') {
+        const range = appliedFilters.expectedCloseDateRange as { from?: Date; to?: Date };
+        if (range.from) {
+          params.expectedCloseDateFrom = range.from.toISOString().split('T')[0];
+        }
+        if (range.to) {
+          // Set to end of day
+          const endDate = new Date(range.to);
+          endDate.setHours(23, 59, 59, 999);
+          params.expectedCloseDateTo = endDate.toISOString().split('T')[0];
+        }
+      }
+      
+      // Account filter
+      if (appliedFilters.account) {
+        params.accountId = appliedFilters.account;
+      }
 
       const response = await crmApi.getDeals(params);
       setDeals(response.data || []);
@@ -80,7 +131,20 @@ export default function DealsPage() {
 
   useEffect(() => {
     fetchDeals();
-  }, [page, search, filterStage]);
+  }, [page, search, filterStage, appliedFilters]);
+
+  // Fetch accounts for filter options
+  useEffect(() => {
+    const fetchFilterOptions = async () => {
+      try {
+        const accountsResponse = await crmApi.getAccounts({ limit: 1000 });
+        setAccounts(accountsResponse.data || []);
+      } catch (error) {
+        console.error('Failed to fetch filter options:', error);
+      }
+    };
+    fetchFilterOptions();
+  }, []);
 
   // Subscribe to real-time deal updates
   useEffect(() => {
@@ -249,7 +313,7 @@ export default function DealsPage() {
       render: (row: Deal) => (
         row.contact ? (
           <div className="flex items-center gap-2">
-            <User className="h-4 w-4 text-muted-foreground" />
+            <UserIcon className="h-4 w-4 text-muted-foreground" />
             <span className="text-sm">{row.contact.firstName} {row.contact.lastName}</span>
           </div>
         ) : '-'
@@ -330,6 +394,78 @@ export default function DealsPage() {
           </Card>
         </div>
 
+        {/* Advanced Filter */}
+        <AdvancedFilter
+          fields={[
+            {
+              key: 'stage',
+              label: 'Stage',
+              type: 'select',
+              placeholder: 'Select stage',
+              options: [
+                { label: 'Prospecting', value: 'prospecting' },
+                { label: 'Qualification', value: 'qualification' },
+                { label: 'Proposal', value: 'proposal' },
+                { label: 'Negotiation', value: 'negotiation' },
+                { label: 'Closed Won', value: 'closed-won' },
+                { label: 'Closed Lost', value: 'closed-lost' },
+              ],
+            },
+            {
+              key: 'probability',
+              label: 'Probability',
+              type: 'numberrange',
+              placeholder: 'Probability range',
+              min: 0,
+              max: 100,
+              step: 1,
+            },
+            {
+              key: 'valueRange',
+              label: 'Deal Value',
+              type: 'numberrange',
+              placeholder: 'Value range',
+              min: 0,
+              step: 0.01,
+            },
+            {
+              key: 'expectedCloseDate',
+              label: 'Expected Close Date',
+              type: 'date',
+              placeholder: 'Pick a date',
+            },
+            {
+              key: 'expectedCloseDateRange',
+              label: 'Expected Close Date Range',
+              type: 'daterange',
+              placeholder: 'Pick a date range',
+            },
+            {
+              key: 'account',
+              label: 'Account',
+              type: 'select',
+              placeholder: 'Select account',
+              options: accounts.map((a) => ({
+                label: a.name,
+                value: a.id,
+              })),
+            },
+          ]}
+          values={filters}
+          onChange={setFilters}
+          onSubmit={(filterValues) => {
+            setAppliedFilters(filterValues);
+            setPage(1); // Reset to first page when filters are applied
+          }}
+          onClear={() => {
+            setFilters({});
+            setAppliedFilters({});
+            setFilterStage('');
+            setSearch('');
+            setPage(1);
+          }}
+        />
+
         <Card>
           <CardHeader>
             <div className="flex items-center justify-between">
@@ -369,6 +505,7 @@ export default function DealsPage() {
               onEdit={handleEdit}
               onDelete={handleDeleteClick}
               onSearch={setSearch}
+              searchValue={search}
               searchPlaceholder="Search deals by title, account, or contact..."
               pagination={{
                 page,

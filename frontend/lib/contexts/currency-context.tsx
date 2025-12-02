@@ -276,7 +276,12 @@ export function CurrencyProvider({ children }: { children: ReactNode }) {
         return response.data.convertedAmount;
       }
       return amount;
-    } catch (error) {
+    } catch (error: any) {
+      // If exchange rate not found (404), return original amount
+      if (error.response?.status === 404) {
+        console.warn(`Exchange rate not found for ${fromCurrency} to ${toCurrency}. Please add exchange rates in the system. Using original amount.`);
+        return amount;
+      }
       console.error('Failed to convert currency:', error);
       return amount;
     }

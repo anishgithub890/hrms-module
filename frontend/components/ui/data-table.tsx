@@ -10,7 +10,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { DebouncedInput } from '@/components/ui/debounced-input';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -37,6 +37,7 @@ interface DataTableProps<T> {
   onView?: (row: T) => void;
   customActions?: (row: T) => React.ReactNode;
   searchPlaceholder?: string;
+  searchValue?: string;
   onSearch?: (value: string) => void;
   pagination?: {
     page: number;
@@ -56,26 +57,21 @@ export function DataTable<T extends { id: string }>({
   onView,
   customActions,
   searchPlaceholder = 'Search...',
+  searchValue = '',
   onSearch,
   pagination,
 }: DataTableProps<T>) {
-  const [searchValue, setSearchValue] = useState('');
-
-  const handleSearch = (value: string) => {
-    setSearchValue(value);
-    onSearch?.(value);
-  };
-
   return (
     <div className="space-y-4">
       {onSearch && (
         <div className="flex items-center gap-2">
           <div className="relative flex-1 max-w-sm">
-            <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
-            <Input
+            <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground z-10" />
+            <DebouncedInput
               placeholder={searchPlaceholder}
               value={searchValue}
-              onChange={(e) => handleSearch(e.target.value)}
+              onChange={onSearch}
+              debounceMs={500}
               className="pl-8"
             />
           </div>

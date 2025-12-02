@@ -41,10 +41,11 @@ export class CRMController {
       if (req.query.status) filters.status = req.query.status;
       if (req.query.assignedToId) filters.assignedToId = req.query.assignedToId;
       if (req.query.search) {
+        const searchTerm = req.query.search as string;
         filters.OR = [
-          { firstName: { contains: req.query.search as string, mode: 'insensitive' } },
-          { lastName: { contains: req.query.search as string, mode: 'insensitive' } },
-          { email: { contains: req.query.search as string, mode: 'insensitive' } },
+          { firstName: { contains: searchTerm } },
+          { lastName: { contains: searchTerm } },
+          { email: { contains: searchTerm } },
         ];
       }
 
@@ -163,10 +164,11 @@ export class CRMController {
 
       if (req.query.accountId) filters.accountId = req.query.accountId;
       if (req.query.search) {
+        const searchTerm = req.query.search as string;
         filters.OR = [
-          { firstName: { contains: req.query.search as string, mode: 'insensitive' } },
-          { lastName: { contains: req.query.search as string, mode: 'insensitive' } },
-          { email: { contains: req.query.search as string, mode: 'insensitive' } },
+          { firstName: { contains: searchTerm } },
+          { lastName: { contains: searchTerm } },
+          { email: { contains: searchTerm } },
         ];
       }
 
@@ -255,9 +257,10 @@ export class CRMController {
       if (req.query.industry) filters.industry = req.query.industry;
       if (req.query.type) filters.type = req.query.type;
       if (req.query.search) {
+        const searchTerm = req.query.search as string;
         filters.OR = [
-          { name: { contains: req.query.search as string, mode: 'insensitive' } },
-          { email: { contains: req.query.search as string, mode: 'insensitive' } },
+          { name: { contains: searchTerm } },
+          { email: { contains: searchTerm } },
         ];
       }
 
@@ -346,8 +349,62 @@ export class CRMController {
       if (req.query.stage) filters.stage = req.query.stage;
       if (req.query.assignedToId) filters.assignedToId = req.query.assignedToId;
       if (req.query.accountId) filters.accountId = req.query.accountId;
+      
+      // Probability range filters
+      if (req.query.minProbability) {
+        filters.probability = { ...filters.probability, gte: parseFloat(req.query.minProbability as string) };
+      }
+      if (req.query.maxProbability) {
+        filters.probability = { ...filters.probability, lte: parseFloat(req.query.maxProbability as string) };
+      }
+      
+      // Deal value range filters
+      if (req.query.minValue) {
+        filters.value = { ...filters.value, gte: parseFloat(req.query.minValue as string) };
+      }
+      if (req.query.maxValue) {
+        filters.value = { ...filters.value, lte: parseFloat(req.query.maxValue as string) };
+      }
+      
+      // Expected close date filters
+      if (req.query.expectedCloseDate) {
+        const dateStr = req.query.expectedCloseDate as string;
+        const date = new Date(dateStr);
+        const startOfDay = new Date(date);
+        startOfDay.setHours(0, 0, 0, 0);
+        const endOfDay = new Date(date);
+        endOfDay.setHours(23, 59, 59, 999);
+        filters.expectedCloseDate = {
+          gte: startOfDay,
+          lte: endOfDay,
+        };
+      }
+      
+      // Expected close date range filters
+      if (req.query.expectedCloseDateFrom || req.query.expectedCloseDateTo) {
+        filters.expectedCloseDate = filters.expectedCloseDate || {};
+        if (req.query.expectedCloseDateFrom) {
+          const date = new Date(req.query.expectedCloseDateFrom as string);
+          date.setHours(0, 0, 0, 0);
+          filters.expectedCloseDate.gte = date;
+        }
+        if (req.query.expectedCloseDateTo) {
+          const date = new Date(req.query.expectedCloseDateTo as string);
+          date.setHours(23, 59, 59, 999);
+          filters.expectedCloseDate.lte = date;
+        }
+      }
+      
       if (req.query.search) {
-        filters.title = { contains: req.query.search as string, mode: 'insensitive' };
+        const searchTerm = req.query.search as string;
+        // For MySQL, we need to handle case-insensitive search differently
+        // Use LOWER() function or remove mode for nested relations
+        filters.OR = [
+          { title: { contains: searchTerm } },
+          { account: { name: { contains: searchTerm } } },
+          { contact: { firstName: { contains: searchTerm } } },
+          { contact: { lastName: { contains: searchTerm } } },
+        ];
       }
 
       const { deals, total } = await crmService.getDeals(
