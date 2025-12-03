@@ -52,6 +52,7 @@ export default function DealsPage() {
   const [deals, setDeals] = useState<Deal[]>([]);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(10);
   const [total, setTotal] = useState(0);
   const [search, setSearch] = useState('');
   const [filterStage, setFilterStage] = useState<string>('');
@@ -68,7 +69,7 @@ export default function DealsPage() {
     try {
       const params: any = {
         page,
-        limit: 10,
+        limit,
         search,
       };
       
@@ -131,7 +132,7 @@ export default function DealsPage() {
 
   useEffect(() => {
     fetchDeals();
-  }, [page, search, filterStage, appliedFilters]);
+  }, [page, limit, search, filterStage, appliedFilters]);
 
   // Fetch accounts for filter options
   useEffect(() => {
@@ -509,10 +510,14 @@ export default function DealsPage() {
               searchPlaceholder="Search deals by title, account, or contact..."
               pagination={{
                 page,
-                limit: 10,
+                limit,
                 total,
-                totalPages: Math.ceil(total / 10),
+                totalPages: Math.ceil(total / limit),
                 onPageChange: setPage,
+                onLimitChange: (newLimit) => {
+                  setLimit(newLimit);
+                  setPage(1); // Reset to first page when limit changes
+                },
               }}
             />
           </CardContent>

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import * as React from 'react';
 import {
   Table,
   TableBody,
@@ -19,8 +20,28 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { ChevronLeft, ChevronRight, MoreHorizontal, Search } from 'lucide-react';
+import { MoreHorizontal, Search } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import {
+  Pagination,
+  PaginationContent,
+  PaginationEllipsis,
+  PaginationItem,
+  PaginationLink,
+  PaginationNext,
+  PaginationPrevious,
+  PaginationFirst,
+  PaginationLast,
+} from '@/components/ui/pagination';
 
 interface Column<T> {
   key: string;
@@ -45,6 +66,7 @@ interface DataTableProps<T> {
     total: number;
     totalPages: number;
     onPageChange: (page: number) => void;
+    onLimitChange?: (limit: number) => void;
   };
 }
 
@@ -61,6 +83,15 @@ export function DataTable<T extends { id: string }>({
   onSearch,
   pagination,
 }: DataTableProps<T>) {
+  const [pageInput, setPageInput] = useState(pagination?.page.toString() || '1');
+
+  // Sync page input when pagination page changes
+  React.useEffect(() => {
+    if (pagination) {
+      setPageInput(pagination.page.toString());
+    }
+  }, [pagination?.page]);
+
   return (
     <div className="space-y-4">
       {onSearch && (
@@ -150,35 +181,179 @@ export function DataTable<T extends { id: string }>({
         </Table>
       </div>
 
-      {pagination && pagination.totalPages > 1 && (
-        <div className="flex items-center justify-between">
-          <div className="text-sm text-muted-foreground">
-            Showing {((pagination.page - 1) * pagination.limit) + 1} to{' '}
-            {Math.min(pagination.page * pagination.limit, pagination.total)} of{' '}
-            {pagination.total} results
-          </div>
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => pagination.onPageChange(pagination.page - 1)}
-              disabled={pagination.page === 1}
-            >
-              <ChevronLeft className="h-4 w-4" />
-              Previous
-            </Button>
-            <div className="text-sm">
-              Page {pagination.page} of {pagination.totalPages}
+      {pagination && (
+        <div className="flex flex-col gap-4">
+          {/* Top row: Rows per page and showing count */}
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            {/* Left: Rows per page selector */}
+            {pagination.onLimitChange && (
+              <div className="flex items-center gap-2">
+                <Label htmlFor="page-size" className="text-sm font-medium whitespace-nowrap">
+                  Rows per page
+                </Label>
+                <Select
+                  value={pagination.limit.toString()}
+                  onValueChange={(value) => {
+                    pagination.onLimitChange?.(parseInt(value, 10));
+                    pagination.onPageChange(1); // Reset to first page when limit changes
+                  }}
+                >
+                  <SelectTrigger id="page-size" className="w-[80px]">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="1">1</SelectItem>
+                    <SelectItem value="10">10</SelectItem>
+                    <SelectItem value="25">25</SelectItem>
+                    <SelectItem value="50">50</SelectItem>
+                    <SelectItem value="100">100</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+            {/* Right: Showing count */}
+            <div className="text-sm text-muted-foreground whitespace-nowrap">
+              Showing <span className="font-semibold text-foreground">{((pagination.page - 1) * pagination.limit) + 1}</span> to{' '}
+              <span className="font-semibold text-foreground">{Math.min(pagination.page * pagination.limit, pagination.total)}</span> of{' '}
+              <span className="font-semibold text-foreground">{pagination.total}</span> {pagination.total === 1 ? 'result' : 'results'}
             </div>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => pagination.onPageChange(pagination.page + 1)}
-              disabled={pagination.page === pagination.totalPages}
-            >
-              Next
-              <ChevronRight className="h-4 w-4" />
-            </Button>
+          </div>
+          {/* Bottom row: Pagination controls */}
+          <div className="flex items-center justify-center sm:justify-end overflow-x-auto">
+            <Pagination>
+              <PaginationContent>
+                <PaginationItem>
+                  <PaginationFirst
+                    href="#"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      if (pagination.page > 1) {
+                        pagination.onPageChange(1);
+                      }
+                    }}
+                    className={
+                      pagination.page === 1
+                        ? 'pointer-events-none opacity-50'
+                        : 'cursor-pointer'
+                    }
+                  />
+                </PaginationItem>
+                <PaginationItem>
+                  <PaginationPrevious
+                    href="#"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      if (pagination.page > 1) {
+                        pagination.onPageChange(pagination.page - 1);
+                      }
+                    }}
+                    className={
+                      pagination.page === 1
+                        ? 'pointer-events-none opacity-50'
+                        : 'cursor-pointer'
+                    }
+                  />
+                </PaginationItem>
+              {(() => {
+                const pages: (number | 'ellipsis')[] = [];
+                const current = pagination.page;
+                const total = pagination.totalPages;
+
+                // Determine which pages to show
+                if (total <= 7) {
+                  // Show all pages if 7 or fewer
+                  for (let i = 1; i <= total; i++) {
+                    pages.push(i);
+                  }
+                } else {
+                  // Always show first page
+                  pages.push(1);
+
+                  // Show pages with ellipsis
+                  if (current <= 4) {
+                    // Near the start: 1, 2, 3, 4, 5, ..., last
+                    for (let i = 2; i <= 5; i++) {
+                      pages.push(i);
+                    }
+                    pages.push('ellipsis');
+                    pages.push(total);
+                  } else if (current >= total - 3) {
+                    // Near the end: 1, ..., last-4, last-3, last-2, last-1, last
+                    pages.push('ellipsis');
+                    for (let i = total - 4; i <= total; i++) {
+                      pages.push(i);
+                    }
+                  } else {
+                    // In the middle: 1, ..., current-1, current, current+1, ..., last
+                    pages.push('ellipsis');
+                    for (let i = current - 1; i <= current + 1; i++) {
+                      pages.push(i);
+                    }
+                    pages.push('ellipsis');
+                    pages.push(total);
+                  }
+                }
+
+                return pages.map((page, index) => {
+                  if (page === 'ellipsis') {
+                    return (
+                      <PaginationItem key={`ellipsis-${index}`}>
+                        <PaginationEllipsis />
+                      </PaginationItem>
+                    );
+                  }
+
+                  return (
+                    <PaginationItem key={page}>
+                      <PaginationLink
+                        href="#"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          pagination.onPageChange(page);
+                        }}
+                        isActive={page === pagination.page}
+                        className="cursor-pointer"
+                      >
+                        {page}
+                      </PaginationLink>
+                    </PaginationItem>
+                  );
+                });
+              })()}
+                <PaginationItem>
+                  <PaginationNext
+                    href="#"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      if (pagination.page < pagination.totalPages) {
+                        pagination.onPageChange(pagination.page + 1);
+                      }
+                    }}
+                    className={
+                      pagination.page === pagination.totalPages
+                        ? 'pointer-events-none opacity-50'
+                        : 'cursor-pointer'
+                    }
+                  />
+                </PaginationItem>
+                <PaginationItem>
+                  <PaginationLast
+                    href="#"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      if (pagination.page < pagination.totalPages) {
+                        pagination.onPageChange(pagination.totalPages);
+                      }
+                    }}
+                    className={
+                      pagination.page === pagination.totalPages
+                        ? 'pointer-events-none opacity-50'
+                        : 'cursor-pointer'
+                    }
+                  />
+                </PaginationItem>
+              </PaginationContent>
+            </Pagination>
           </div>
         </div>
       )}
