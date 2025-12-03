@@ -15,9 +15,10 @@ interface LeadFollowupListProps {
   leadId: string;
   followups: LeadFollowup[];
   onUpdate: () => void;
+  isCompleted?: boolean; // If true, disable adding new followups
 }
 
-export function LeadFollowupList({ leadId, followups, onUpdate }: LeadFollowupListProps) {
+export function LeadFollowupList({ leadId, followups, onUpdate, isCompleted = false }: LeadFollowupListProps) {
   const [editingFollowup, setEditingFollowup] = useState<LeadFollowup | null>(null);
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState<string | null>(null);
@@ -41,17 +42,24 @@ export function LeadFollowupList({ leadId, followups, onUpdate }: LeadFollowupLi
   };
 
   const getStatusColor = (status: string) => {
-    switch (status) {
+    switch (status?.toLowerCase()) {
       case 'completed':
-        return 'bg-green-100 text-green-800';
+        return 'bg-green-100 text-green-800 border-green-200';
       case 'scheduled':
-        return 'bg-blue-100 text-blue-800';
-      case 'cancelled':
-        return 'bg-gray-100 text-gray-800';
+        return 'bg-blue-100 text-blue-800 border-blue-200';
+      case 'in-progress':
+        return 'bg-indigo-100 text-indigo-800 border-indigo-200';
+      case 'waiting-response':
+        return 'bg-yellow-100 text-yellow-800 border-yellow-200';
+      case 'on-hold':
+        return 'bg-orange-100 text-orange-800 border-orange-200';
       case 'missed':
-        return 'bg-red-100 text-red-800';
+      case 'overdue':
+        return 'bg-red-100 text-red-800 border-red-200';
+      case 'cancelled':
+        return 'bg-gray-100 text-gray-800 border-gray-200';
       default:
-        return 'bg-gray-100 text-gray-800';
+        return 'bg-gray-100 text-gray-800 border-gray-200';
     }
   };
 
@@ -76,16 +84,25 @@ export function LeadFollowupList({ leadId, followups, onUpdate }: LeadFollowupLi
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <h3 className="text-lg font-semibold">Follow-ups ({followups.length})</h3>
-        <Button
-          size="sm"
-          onClick={() => {
-            setEditingFollowup(null);
-            setIsFormOpen(true);
-          }}
-        >
-          <Plus className="h-4 w-4 mr-2" />
-          Add Follow-up
-        </Button>
+        {isCompleted ? (
+          <div className="flex items-center gap-2">
+            <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">
+              Completed
+            </Badge>
+            <span className="text-sm text-muted-foreground">View only</span>
+          </div>
+        ) : (
+          <Button
+            size="sm"
+            onClick={() => {
+              setEditingFollowup(null);
+              setIsFormOpen(true);
+            }}
+          >
+            <Plus className="h-4 w-4 mr-2" />
+            Add Follow-up
+          </Button>
+        )}
       </div>
 
       {followups.length === 0 ? (
@@ -105,8 +122,11 @@ export function LeadFollowupList({ leadId, followups, onUpdate }: LeadFollowupLi
                     <Badge className={getTypeColor(followup.type)}>
                       {followup.type}
                     </Badge>
-                    <Badge className={getStatusColor(followup.status)}>
-                      {followup.status}
+                    <Badge className={`${getStatusColor(followup.status)} font-medium`}>
+                      {followup.status
+                        .split('-')
+                        .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+                        .join(' ')}
                     </Badge>
                     {followup.outcome && (
                       <Badge variant="outline">{followup.outcome}</Badge>
@@ -155,6 +175,8 @@ export function LeadFollowupList({ leadId, followups, onUpdate }: LeadFollowupLi
                       setEditingFollowup(followup);
                       setIsFormOpen(true);
                     }}
+                    disabled={isCompleted}
+                    title={isCompleted ? 'Cannot edit completed follow-ups' : 'Edit follow-up'}
                   >
                     <Pencil className="h-4 w-4" />
                   </Button>
@@ -162,7 +184,8 @@ export function LeadFollowupList({ leadId, followups, onUpdate }: LeadFollowupLi
                     size="sm"
                     variant="ghost"
                     onClick={() => handleDelete(followup.id)}
-                    disabled={isDeleting === followup.id}
+                    disabled={isCompleted || isDeleting === followup.id}
+                    title={isCompleted ? 'Cannot delete completed follow-ups' : 'Delete follow-up'}
                   >
                     <Trash2 className="h-4 w-4 text-red-500" />
                   </Button>

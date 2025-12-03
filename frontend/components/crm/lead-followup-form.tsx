@@ -121,9 +121,13 @@ export function LeadFollowupForm({ leadId, followup, onSuccess, onCancel }: Lead
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="scheduled">Scheduled</SelectItem>
+              <SelectItem value="in-progress">In Progress</SelectItem>
+              <SelectItem value="waiting-response">Waiting Response</SelectItem>
+              <SelectItem value="on-hold">On Hold</SelectItem>
               <SelectItem value="completed">Completed</SelectItem>
               <SelectItem value="cancelled">Cancelled</SelectItem>
               <SelectItem value="missed">Missed</SelectItem>
+              <SelectItem value="overdue">Overdue</SelectItem>
             </SelectContent>
           </Select>
           {errors.status && <p className="text-sm text-red-500">{errors.status.message}</p>}

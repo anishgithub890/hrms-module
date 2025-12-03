@@ -4,7 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { MainLayout } from '@/components/layout/main-layout';
 import { DataTable } from '@/components/ui/data-table';
 import { Button } from '@/components/ui/button';
-import { Plus, User as UserIcon, UserPlus, DollarSign, TrendingUp } from 'lucide-react';
+import { Plus, User as UserIcon, UserPlus, DollarSign, TrendingUp, MessageSquare } from 'lucide-react';
 import { crmApi } from '@/lib/api/crm';
 import { authApi } from '@/lib/api/auth';
 import { Lead, User } from '@/lib/types';
@@ -59,6 +59,8 @@ export default function LeadsPage() {
   const [loadingUsers, setLoadingUsers] = useState(false);
   const [latestFollowups, setLatestFollowups] = useState<Record<string, LeadFollowup>>({});
   const [leadFollowups, setLeadFollowups] = useState<Record<string, LeadFollowup[]>>({});
+  const [followupDialogOpen, setFollowupDialogOpen] = useState(false);
+  const [leadForFollowup, setLeadForFollowup] = useState<Lead | null>(null);
   
   // Display currency should always match company's currency setting from Settings page
   // Use defaultCurrency from context, which should be the company's currency setting
@@ -609,6 +611,30 @@ export default function LeadsPage() {
     }
   };
 
+  const handleFollowupClick = (lead: Lead) => {
+    setLeadForFollowup(lead);
+    setFollowupDialogOpen(true);
+    // Fetch followups for this lead
+    fetchLeadFollowups(lead.id).catch((error) => {
+      console.error('Failed to fetch follow-ups:', error);
+    });
+  };
+
+  const handleFollowupUpdate = () => {
+    if (leadForFollowup) {
+      // Refresh followups for this lead
+      fetchLeadFollowups(leadForFollowup.id).catch((error) => {
+        console.error('Failed to fetch follow-ups:', error);
+      });
+      // Refresh latest followups
+      fetchLatestFollowups([leadForFollowup.id]).catch((error) => {
+        console.error('Failed to fetch latest follow-up:', error);
+      });
+      // Refresh leads list to update latest followup in table
+      fetchLeads();
+    }
+  };
+
   const columns = [
     {
       key: 'firstName',
@@ -635,11 +661,100 @@ export default function LeadsPage() {
     {
       key: 'status',
       header: 'Status',
-      render: (row: Lead) => (
-        <Badge variant={row.status === 'qualified' ? 'default' : row.status === 'converted' ? 'secondary' : 'outline'}>
-          {row.status || 'New'}
-        </Badge>
-      ),
+      render: (row: Lead) => {
+        const latest = latestFollowups[row.id];
+        // If there's a latest followup, show its status, otherwise show lead status
+        const displayStatus = latest?.status || row.status || 'new';
+        
+        // Enterprise status color mapping
+        const getStatusVariant = (status: string) => {
+          switch (status?.toLowerCase()) {
+            case 'completed':
+            case 'converted':
+              return 'default'; // Green
+            case 'scheduled':
+            case 'qualified':
+            case 'in-progress':
+            case 'active':
+              return 'secondary'; // Blue
+            case 'cancelled':
+            case 'lost':
+            case 'closed':
+              return 'outline'; // Gray
+            case 'missed':
+            case 'overdue':
+              return 'destructive'; // Red
+            case 'waiting-response':
+            case 'on-hold':
+            case 'pending':
+              return 'outline'; // Yellow/Gray
+            case 'contacted':
+            case 'new':
+            default:
+              return 'outline';
+          }
+        };
+
+        const getStatusColor = (status: string) => {
+          switch (status?.toLowerCase()) {
+            case 'completed':
+              return 'bg-green-100 text-green-800 border-green-200';
+            case 'scheduled':
+              return 'bg-blue-100 text-blue-800 border-blue-200';
+            case 'in-progress':
+              return 'bg-indigo-100 text-indigo-800 border-indigo-200';
+            case 'waiting-response':
+              return 'bg-yellow-100 text-yellow-800 border-yellow-200';
+            case 'on-hold':
+              return 'bg-orange-100 text-orange-800 border-orange-200';
+            case 'missed':
+            case 'overdue':
+              return 'bg-red-100 text-red-800 border-red-200';
+            case 'cancelled':
+              return 'bg-gray-100 text-gray-800 border-gray-200';
+            case 'qualified':
+              return 'bg-purple-100 text-purple-800 border-purple-200';
+            case 'converted':
+              return 'bg-emerald-100 text-emerald-800 border-emerald-200';
+            case 'lost':
+              return 'bg-slate-100 text-slate-800 border-slate-200';
+            case 'contacted':
+              return 'bg-cyan-100 text-cyan-800 border-cyan-200';
+            case 'new':
+            default:
+              return 'bg-gray-100 text-gray-800 border-gray-200';
+          }
+        };
+
+        // Format status text for display
+        const formatStatus = (status: string) => {
+          return status
+            .split('-')
+            .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+            .join(' ');
+        };
+
+        return (
+          <div className="space-y-1">
+            <Badge 
+              variant={getStatusVariant(displayStatus)}
+              className={`${getStatusColor(displayStatus)} font-medium`}
+            >
+              {formatStatus(displayStatus)}
+            </Badge>
+            {latest && (
+              <div className="text-xs text-muted-foreground">
+                {latest.type} • {format(new Date(latest.createdAt), 'MMM dd')}
+              </div>
+            )}
+            {!latest && row.status && (
+              <div className="text-xs text-muted-foreground">
+                Lead Status
+              </div>
+            )}
+          </div>
+        );
+      },
     },
     {
       key: 'value',
@@ -697,20 +812,39 @@ export default function LeadsPage() {
         if (!latest) return <span className="text-muted-foreground text-sm">-</span>;
         
         const getStatusColor = (status: string) => {
-          switch (status) {
-            case 'completed': return 'bg-green-100 text-green-800';
-            case 'scheduled': return 'bg-blue-100 text-blue-800';
-            case 'cancelled': return 'bg-gray-100 text-gray-800';
-            case 'missed': return 'bg-red-100 text-red-800';
-            default: return 'bg-gray-100 text-gray-800';
+          switch (status?.toLowerCase()) {
+            case 'completed':
+              return 'bg-green-100 text-green-800 border-green-200';
+            case 'scheduled':
+              return 'bg-blue-100 text-blue-800 border-blue-200';
+            case 'in-progress':
+              return 'bg-indigo-100 text-indigo-800 border-indigo-200';
+            case 'waiting-response':
+              return 'bg-yellow-100 text-yellow-800 border-yellow-200';
+            case 'on-hold':
+              return 'bg-orange-100 text-orange-800 border-orange-200';
+            case 'missed':
+            case 'overdue':
+              return 'bg-red-100 text-red-800 border-red-200';
+            case 'cancelled':
+              return 'bg-gray-100 text-gray-800 border-gray-200';
+            default:
+              return 'bg-gray-100 text-gray-800 border-gray-200';
           }
+        };
+        
+        const formatStatus = (status: string) => {
+          return status
+            .split('-')
+            .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+            .join(' ');
         };
         
         return (
           <div className="space-y-1">
-            <Badge className={getStatusColor(latest.status)}>
-              {latest.status}
-            </Badge>
+            {/* <Badge className={`${getStatusColor(latest.status)} font-medium`}>
+              {formatStatus(latest.status)}
+            </Badge> */}
             <div className="text-xs text-muted-foreground">
               {latest.type} • {latest.subject || 'No subject'}
             </div>
@@ -881,15 +1015,26 @@ export default function LeadsPage() {
             onPageChange: setPage,
           }}
           customActions={(row: Lead) => (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => handleAssignClick(row)}
-              className="gap-2"
-            >
-              <UserPlus className="h-4 w-4" />
-              {row.assignedTo ? 'Reassign' : 'Assign'}
-            </Button>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => handleFollowupClick(row)}
+                className="gap-2"
+                title="Lead Follow-up"
+              >
+                <MessageSquare className="h-4 w-4" />
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => handleAssignClick(row)}
+                className="gap-2"
+                title="Assign Lead"
+              >
+                <UserPlus className="h-4 w-4" />
+              </Button>
+            </div>
           )}
         />
 
@@ -1038,6 +1183,28 @@ export default function LeadsPage() {
                 Assign Lead
               </Button>
             </div>
+          </DialogContent>
+        </Dialog>
+
+        {/* Lead Follow-up Dialog */}
+        <Dialog open={followupDialogOpen} onOpenChange={setFollowupDialogOpen}>
+          <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle>
+                {leadForFollowup && `Follow-ups - ${leadForFollowup.firstName} ${leadForFollowup.lastName}`}
+              </DialogTitle>
+              <DialogDescription>
+                Manage follow-ups for this lead
+              </DialogDescription>
+            </DialogHeader>
+            {leadForFollowup && (
+              <LeadFollowupList
+                leadId={leadForFollowup.id}
+                followups={leadFollowups[leadForFollowup.id] || []}
+                onUpdate={handleFollowupUpdate}
+                isCompleted={latestFollowups[leadForFollowup.id]?.status === 'completed'}
+              />
+            )}
           </DialogContent>
         </Dialog>
       </div>
