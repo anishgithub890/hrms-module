@@ -133,6 +133,7 @@ export interface Lead {
   // Relations
   createdBy?: User;
   assignedTo?: User;
+  delegatedUsers?: User[]; // Multiple users can be delegated
   attachments?: Attachment[];
   tags?: { tag: Tag }[];
   noteEntries?: Note[];

@@ -217,6 +217,19 @@ CREATE TABLE IF NOT EXISTS `lead_followups` (
   KEY `lead_followups_createdById_idx` (`createdById`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Lead Delegations table (many-to-many relationship for user delegation)
+CREATE TABLE IF NOT EXISTS `lead_delegations` (
+  `id` VARCHAR(191) NOT NULL,
+  `leadId` VARCHAR(191) NOT NULL,
+  `userId` VARCHAR(191) NOT NULL,
+  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `updatedAt` DATETIME(3) NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `lead_delegations_leadId_userId_key` (`leadId`, `userId`),
+  KEY `lead_delegations_leadId_idx` (`leadId`),
+  KEY `lead_delegations_userId_idx` (`userId`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS `contacts` (
   `id` VARCHAR(191) NOT NULL,
   `firstName` VARCHAR(191) NOT NULL,
@@ -3748,6 +3761,37 @@ DEALLOCATE PREPARE stmt;
 ALTER TABLE `lead_followups` ADD CONSTRAINT `lead_followups_leadId_fkey` FOREIGN KEY (`leadId`) REFERENCES `leads`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 ALTER TABLE `lead_followups` ADD CONSTRAINT `lead_followups_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 ALTER TABLE `lead_followups` ADD CONSTRAINT `lead_followups_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- Lead Delegations foreign keys
+SET @tablename = 'lead_delegations';
+SET @constraintname = 'lead_delegations_leadId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
+   WHERE TABLE_SCHEMA = @dbname 
+   AND TABLE_NAME = @tablename 
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+SET @constraintname = 'lead_delegations_userId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
+   WHERE TABLE_SCHEMA = @dbname 
+   AND TABLE_NAME = @tablename 
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `lead_delegations` ADD CONSTRAINT `lead_delegations_leadId_fkey` FOREIGN KEY (`leadId`) REFERENCES `leads`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE `lead_delegations` ADD CONSTRAINT `lead_delegations_userId_fkey` FOREIGN KEY (`userId`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- Contact duplicate self-reference
 SET @tablename = 'contacts';

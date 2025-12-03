@@ -335,7 +335,12 @@ INSERT INTO `users` (`id`, `email`, `password`, `firstName`, `lastName`, `phone`
 INSERT INTO `users` (`id`, `email`, `password`, `firstName`, `lastName`, `phone`, `isEmailVerified`, `isActive`, `isCompanyAdmin`, `isSuperAdmin`, `companyId`, `roleId`, `createdAt`, `updatedAt`) VALUES
 ('user_acme_admin', 'admin@acme.com', '$2a$12$BPrzAeXNrXag.KOJ0gFCVO0u5Nkn4qWOjBPhZvv5xKgDQl0VHntdG', 'John', 'Admin', '+1-555-1001', TRUE, TRUE, TRUE, FALSE, 'comp_sample_1', 'role_acme_admin', NOW(), NOW()),
 ('user_acme_manager', 'manager@acme.com', '$2a$12$BPrzAeXNrXag.KOJ0gFCVO0u5Nkn4qWOjBPhZvv5xKgDQl0VHntdG', 'Jane', 'Manager', '+1-555-1002', TRUE, TRUE, FALSE, FALSE, 'comp_sample_1', 'role_acme_manager', NOW(), NOW()),
-('user_techstart_admin', 'admin@techstart.com', '$2a$12$BPrzAeXNrXag.KOJ0gFCVO0u5Nkn4qWOjBPhZvv5xKgDQl0VHntdG', 'Bob', 'Admin', '+1-555-2001', TRUE, TRUE, TRUE, FALSE, 'comp_sample_2', 'role_techstart_admin', NOW(), NOW());
+('user_techstart_admin', 'admin@techstart.com', '$2a$12$BPrzAeXNrXag.KOJ0gFCVO0u5Nkn4qWOjBPhZvv5xKgDQl0VHntdG', 'Bob', 'Admin', '+1-555-2001', TRUE, TRUE, TRUE, FALSE, 'comp_sample_2', 'role_techstart_admin', NOW(), NOW()),
+('user_acme_sales1', 'sales1@acme.com', '$2a$12$BPrzAeXNrXag.KOJ0gFCVO0u5Nkn4qWOjBPhZvv5xKgDQl0VHntdG', 'Emily', 'Chen', '+1-555-1003', TRUE, TRUE, FALSE, FALSE, 'comp_sample_1', 'role_acme_manager', NOW(), NOW()),
+('user_acme_sales2', 'sales2@acme.com', '$2a$12$BPrzAeXNrXag.KOJ0gFCVO0u5Nkn4qWOjBPhZvv5xKgDQl0VHntdG', 'Robert', 'Taylor', '+1-555-1004', TRUE, TRUE, FALSE, FALSE, 'comp_sample_1', 'role_acme_manager', NOW(), NOW()),
+('user_acme_sales3', 'sales3@acme.com', '$2a$12$BPrzAeXNrXag.KOJ0gFCVO0u5Nkn4qWOjBPhZvv5xKgDQl0VHntdG', 'Maria', 'Garcia', '+1-555-1005', TRUE, TRUE, FALSE, FALSE, 'comp_sample_1', 'role_acme_manager', NOW(), NOW()),
+('user_acme_sales4', 'sales4@acme.com', '$2a$12$BPrzAeXNrXag.KOJ0gFCVO0u5Nkn4qWOjBPhZvv5xKgDQl0VHntdG', 'James', 'Anderson', '+1-555-1006', TRUE, TRUE, FALSE, FALSE, 'comp_sample_1', 'role_acme_manager', NOW(), NOW()),
+('user_acme_sales5', 'sales5@acme.com', '$2a$12$BPrzAeXNrXag.KOJ0gFCVO0u5Nkn4qWOjBPhZvv5xKgDQl0VHntdG', 'Lisa', 'Martinez', '+1-555-1007', TRUE, TRUE, FALSE, FALSE, 'comp_sample_1', 'role_acme_manager', NOW(), NOW());
 
 -- ==================== SAMPLE DEPARTMENTS ====================
 
@@ -374,6 +379,20 @@ INSERT INTO `lead_followups` (`id`, `leadId`, `type`, `status`, `subject`, `desc
 ('followup_acme_003', 'lead_acme_001', 'meeting', 'scheduled', 'Product demo scheduled', 'Scheduled product demo for next week. Will show key features and discuss implementation timeline.', DATE_ADD(NOW(), INTERVAL 3 DAY), NULL, NULL, 'Prepare demo materials and case studies', 'comp_sample_1', 'user_acme_manager', NOW(), NOW()),
 ('followup_acme_004', 'lead_acme_002', 'call', 'completed', 'Discovery call', 'Had detailed discovery call. They need to replace legacy system within 30 days. Budget confirmed at $150K.', DATE_SUB(NOW(), INTERVAL 1 DAY), DATE_SUB(NOW(), INTERVAL 1 DAY), 'positive', 'Send proposal and implementation plan', 'comp_sample_1', 'user_acme_manager', DATE_SUB(NOW(), INTERVAL 1 DAY), DATE_SUB(NOW(), INTERVAL 1 DAY)),
 ('followup_acme_005', 'lead_acme_002', 'meeting', 'scheduled', 'Proposal review meeting', 'Scheduled meeting to review proposal and discuss implementation details.', DATE_ADD(NOW(), INTERVAL 2 DAY), NULL, NULL, 'Prepare proposal document and implementation timeline', 'comp_sample_1', 'user_acme_manager', NOW(), NOW());
+
+-- ==================== SAMPLE LEAD DELEGATIONS ====================
+-- Multiple users can be delegated to a lead for collaboration
+
+INSERT INTO `lead_delegations` (`id`, `leadId`, `userId`, `createdAt`, `updatedAt`) VALUES
+-- Lead 1 delegated to multiple sales team members
+('delegation_acme_001', 'lead_acme_001', 'user_acme_sales1', NOW(), NOW()),
+('delegation_acme_002', 'lead_acme_001', 'user_acme_sales2', NOW(), NOW()),
+('delegation_acme_003', 'lead_acme_001', 'user_acme_sales3', NOW(), NOW()),
+-- Lead 2 delegated to different team members
+('delegation_acme_004', 'lead_acme_002', 'user_acme_sales4', NOW(), NOW()),
+('delegation_acme_005', 'lead_acme_002', 'user_acme_sales5', NOW(), NOW()),
+('delegation_acme_006', 'lead_acme_002', 'user_acme_manager', NOW(), NOW())
+ON DUPLICATE KEY UPDATE `updatedAt` = NOW();
 
 -- ==================== SAMPLE CONTACTS ====================
 

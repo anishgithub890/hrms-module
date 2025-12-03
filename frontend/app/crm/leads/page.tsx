@@ -4,7 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { MainLayout } from '@/components/layout/main-layout';
 import { DataTable } from '@/components/ui/data-table';
 import { Button } from '@/components/ui/button';
-import { Plus, User as UserIcon, UserPlus, DollarSign, TrendingUp, MessageSquare } from 'lucide-react';
+import { Plus, User as UserIcon, UserPlus, DollarSign, TrendingUp, MessageSquare, Share2 } from 'lucide-react';
 import { crmApi } from '@/lib/api/crm';
 import { authApi } from '@/lib/api/auth';
 import { Lead, User } from '@/lib/types';
@@ -38,6 +38,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useAuth } from '@/hooks/use-auth';
 import { useRealtime } from '@/lib/contexts/realtime-context';
 import { LeadFollowup } from '@/lib/types';
+import { MultiSelect, MultiSelectOption } from '@/components/ui/multi-select';
 
 export default function LeadsPage() {
   const { formatCurrency, currency: defaultCurrency, currencies, convertCurrency, getExchangeRate, isLoading: currencyLoading, reloadCurrency } = useCurrency();
@@ -54,8 +55,11 @@ export default function LeadsPage() {
   const [leadToDelete, setLeadToDelete] = useState<Lead | null>(null);
   const [assignDialogOpen, setAssignDialogOpen] = useState(false);
   const [leadToAssign, setLeadToAssign] = useState<Lead | null>(null);
+  const [delegateDialogOpen, setDelegateDialogOpen] = useState(false);
+  const [leadToDelegate, setLeadToDelegate] = useState<Lead | null>(null);
   const [users, setUsers] = useState<User[]>([]);
   const [selectedUserId, setSelectedUserId] = useState<string>('unassigned');
+  const [delegatedUserIds, setDelegatedUserIds] = useState<string[]>([]);
   const [loadingUsers, setLoadingUsers] = useState(false);
   const [latestFollowups, setLatestFollowups] = useState<Record<string, LeadFollowup>>({});
   const [leadFollowups, setLeadFollowups] = useState<Record<string, LeadFollowup[]>>({});
@@ -223,7 +227,12 @@ export default function LeadsPage() {
         search,
       });
       const leadsData = response.data || [];
-      setLeads(leadsData);
+      // Map delegations to delegatedUsers for frontend
+      const mappedLeads = leadsData.map((lead: any) => ({
+        ...lead,
+        delegatedUsers: lead.delegations?.map((d: any) => d.user) || [],
+      }));
+      setLeads(mappedLeads);
       setTotal(response.pagination?.total || 0);
       
       // Fetch latest follow-ups for all leads
@@ -544,10 +553,10 @@ export default function LeadsPage() {
   };
 
   useEffect(() => {
-    if (assignDialogOpen) {
+    if (assignDialogOpen || delegateDialogOpen) {
       fetchUsers();
     }
-  }, [assignDialogOpen]);
+  }, [assignDialogOpen, delegateDialogOpen]);
 
   const handleDeleteClick = (lead: Lead) => {
     setLeadToDelete(lead);
@@ -608,6 +617,48 @@ export default function LeadsPage() {
       fetchLeads();
     } catch (error: any) {
       toast.error(error.response?.data?.message || 'Failed to assign lead');
+    }
+  };
+
+  const handleDelegateClick = (lead: Lead) => {
+    setLeadToDelegate(lead);
+    // Initialize with existing delegated user IDs
+    const existingDelegatedIds = lead.delegatedUsers?.map(u => u.id) || [];
+    setDelegatedUserIds(existingDelegatedIds);
+    setDelegateDialogOpen(true);
+  };
+
+  // Reset delegatedUserIds when dialog closes
+  React.useEffect(() => {
+    if (!delegateDialogOpen && leadToDelegate) {
+      const existingDelegatedIds = leadToDelegate.delegatedUsers?.map(u => u.id) || [];
+      setDelegatedUserIds(existingDelegatedIds);
+    }
+  }, [delegateDialogOpen, leadToDelegate]);
+
+  // Convert users to MultiSelectOption format
+  const userOptions: MultiSelectOption[] = React.useMemo(() => {
+    return users.map((user) => ({
+      value: user.id,
+      label: `${user.firstName} ${user.lastName}`,
+    }));
+  }, [users]);
+
+  const handleDelegateConfirm = async () => {
+    if (!leadToDelegate) return;
+
+    try {
+      // Update lead with delegated user IDs array
+      await crmApi.updateLead(leadToDelegate.id, {
+        delegatedUserIds: delegatedUserIds,
+      } as any);
+      toast.success('Lead delegated successfully');
+      setDelegateDialogOpen(false);
+      setLeadToDelegate(null);
+      setDelegatedUserIds([]);
+      fetchLeads();
+    } catch (error: any) {
+      toast.error(error.response?.data?.message || 'Failed to delegate lead');
     }
   };
 
@@ -860,8 +911,22 @@ export default function LeadsPage() {
     {
       key: 'assignedTo',
       header: 'Assigned To',
-      render: (row: Lead) => (
-        row.assignedTo ? (
+      render: (row: Lead) => {
+        // Handle deleted users - if assignedToId exists but assignedTo is null, user was deleted
+        if (row.assignedToId && !row.assignedTo) {
+          return (
+            <div className="flex items-center gap-2">
+              <Avatar className="h-6 w-6">
+                <AvatarFallback className="text-xs bg-gray-100 text-gray-500">
+                  ?
+                </AvatarFallback>
+              </Avatar>
+              <span className="text-sm text-muted-foreground italic">Deleted User</span>
+            </div>
+          );
+        }
+        
+        return row.assignedTo ? (
           <div className="flex items-center gap-2">
             <Avatar className="h-6 w-6">
               <AvatarFallback className="text-xs bg-primary/10 text-primary">
@@ -872,8 +937,8 @@ export default function LeadsPage() {
           </div>
         ) : (
           <span className="text-muted-foreground text-sm">Unassigned</span>
-        )
-      ),
+        );
+      },
     },
     {
       key: 'createdAt',
@@ -1034,6 +1099,15 @@ export default function LeadsPage() {
               >
                 <UserPlus className="h-4 w-4" />
               </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => handleDelegateClick(row)}
+                className="gap-2"
+                title="Delegate Lead"
+              >
+                <Share2 className="h-4 w-4" />
+              </Button>
             </div>
           )}
         />
@@ -1181,6 +1255,64 @@ export default function LeadsPage() {
               </Button>
               <Button onClick={handleAssignConfirm}>
                 Assign Lead
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+
+        {/* Delegate Lead Dialog */}
+        <Dialog open={delegateDialogOpen} onOpenChange={setDelegateDialogOpen}>
+          <DialogContent className="max-w-2xl">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <Share2 className="h-5 w-5" />
+                Delegate Lead
+              </DialogTitle>
+              <DialogDescription>
+                {leadToDelegate && `Select multiple team members to delegate "${leadToDelegate.firstName} ${leadToDelegate.lastName}" to`}
+                {leadToDelegate?.assignedToId && !leadToDelegate?.assignedTo && (
+                  <span className="block mt-2 text-amber-600">
+                    Note: Current assignee has been deleted. Please delegate to active team members.
+                  </span>
+                )}
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4 py-4">
+              <div className="space-y-2">
+                <Label>Select Team Members</Label>
+                {loadingUsers ? (
+                  <p className="text-sm text-muted-foreground py-4">Loading users...</p>
+                ) : users.length === 0 ? (
+                  <p className="text-sm text-muted-foreground py-4">No users available for delegation</p>
+                ) : (
+                  <MultiSelect
+                    key={`delegate-${leadToDelegate?.id || 'new'}-${delegatedUserIds.length}`}
+                    options={userOptions}
+                    defaultValue={delegatedUserIds}
+                    onValueChange={(values) => {
+                      console.log('MultiSelect onValueChange called with:', values);
+                      setDelegatedUserIds(values);
+                    }}
+                    placeholder="Search and select team members..."
+                    maxCount={3}
+                    emptyIndicator="No users found"
+                  />
+                )}
+              </div>
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setDelegateDialogOpen(false);
+                  setLeadToDelegate(null);
+                  setDelegatedUserIds([]);
+                }}
+              >
+                Cancel
+              </Button>
+              <Button onClick={handleDelegateConfirm} disabled={delegatedUserIds.length === 0}>
+                Delegate Lead ({delegatedUserIds.length})
               </Button>
             </div>
           </DialogContent>

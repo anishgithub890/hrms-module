@@ -81,6 +81,18 @@ export class CRMService {
               lastName: true,
             },
           },
+          delegations: {
+            include: {
+              user: {
+                select: {
+                  id: true,
+                  firstName: true,
+                  lastName: true,
+                  email: true,
+                },
+              },
+            },
+          },
         },
       }),
       prisma.lead.count({ where }),
@@ -95,6 +107,11 @@ export class CRMService {
       include: {
         createdBy: true,
         assignedTo: true,
+        delegations: {
+          include: {
+            user: true,
+          },
+        },
         activities: true,
         attachments: true,
         tags: {
@@ -133,14 +150,57 @@ export class CRMService {
       }
     }
 
-    return await prisma.lead.update({
+    // Handle delegatedUserIds separately
+    const { delegatedUserIds, ...updateData } = data;
+    
+    // Update lead first
+    const lead = await prisma.lead.update({
       where: { id },
-      data,
+      data: updateData,
       include: {
         createdBy: true,
         assignedTo: true,
+        delegations: {
+          include: {
+            user: true,
+          },
+        },
       },
     });
+
+      // Handle delegation updates if delegatedUserIds is provided
+      if (delegatedUserIds !== undefined) {
+        // Delete existing delegations
+        await prisma.leadDelegation.deleteMany({
+          where: { leadId: id },
+        });
+
+        // Create new delegations
+        if (Array.isArray(delegatedUserIds) && delegatedUserIds.length > 0) {
+          await prisma.leadDelegation.createMany({
+            data: delegatedUserIds.map((userId: string) => ({
+              leadId: id,
+              userId: userId,
+            })),
+          });
+        }
+
+      // Fetch updated lead with delegations
+      return await prisma.lead.findUnique({
+        where: { id },
+        include: {
+          createdBy: true,
+          assignedTo: true,
+          delegations: {
+            include: {
+              user: true,
+            },
+          },
+        },
+      });
+    }
+
+    return lead;
   }
 
   async deleteLead(id: string, companyId: string) {

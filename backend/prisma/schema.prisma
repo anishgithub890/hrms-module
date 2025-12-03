@@ -65,6 +65,7 @@ model User {
   createdProducts       Product[]         @relation("ProductCreator")
   createdNotifications  Notification[]    @relation("NotificationCreator")
   createdFollowups      LeadFollowup[]    @relation("FollowupCreator")
+  delegatedLeads        LeadDelegation[]  @relation("LeadDelegation")
 
   @@index([companyId])
   @@index([email])
@@ -285,6 +286,7 @@ model Lead {
   noteEntries  Note[]            @relation("LeadNotes")
   customFields LeadCustomField[]
   followups    LeadFollowup[]    // All follow-ups for this lead
+  delegations   LeadDelegation[]  @relation("LeadDelegation")
 
   @@index([companyId])
   @@index([status])
@@ -293,6 +295,23 @@ model Lead {
   @@index([email])
   @@index([nextFollowUpDate])
   @@map("leads")
+}
+
+model LeadDelegation {
+  id        String   @id @default(cuid())
+  leadId    String
+  userId    String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  lead Lead @relation("LeadDelegation", fields: [leadId], references: [id], onDelete: Cascade)
+  user User @relation("LeadDelegation", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([leadId, userId])
+  @@index([leadId])
+  @@index([userId])
+  @@map("lead_delegations")
 }
 
 model LeadFollowup {
