@@ -38,7 +38,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useAuth } from '@/hooks/use-auth';
 import { useRealtime } from '@/lib/contexts/realtime-context';
 import { LeadFollowup } from '@/lib/types';
-import { MultiSelect, MultiSelectOption } from '@/components/ui/multi-select';
+import { MultiSelect } from '@/components/ui/multi-select';
 
 export default function LeadsPage() {
   const { formatCurrency, currency: defaultCurrency, currencies, convertCurrency, getExchangeRate, isLoading: currencyLoading, reloadCurrency } = useCurrency();
@@ -636,13 +636,29 @@ export default function LeadsPage() {
     }
   }, [delegateDialogOpen, leadToDelegate]);
 
-  // Convert users to MultiSelectOption format
-  const userOptions: MultiSelectOption[] = React.useMemo(() => {
-    return users.map((user) => ({
-      value: user.id,
-      label: `${user.firstName} ${user.lastName}`,
-    }));
+  // Convert users to string array format for MultiSelect
+  const userOptions: string[] = React.useMemo(() => {
+    return users.map((user) => `${user.firstName} ${user.lastName}`);
   }, [users]);
+
+  // Create a map from user name to user ID for conversion
+  const userNameToIdMap = React.useMemo(() => {
+    const map: Record<string, string> = {};
+    users.forEach((user) => {
+      map[`${user.firstName} ${user.lastName}`] = user.id;
+    });
+    return map;
+  }, [users]);
+
+  // Convert selected user IDs to user names for display
+  const selectedUserNames = React.useMemo(() => {
+    return delegatedUserIds
+      .map((id) => {
+        const user = users.find((u) => u.id === id);
+        return user ? `${user.firstName} ${user.lastName}` : null;
+      })
+      .filter((name): name is string => name !== null);
+  }, [delegatedUserIds, users]);
 
   const handleDelegateConfirm = async () => {
     if (!leadToDelegate) return;
@@ -1286,16 +1302,16 @@ export default function LeadsPage() {
                   <p className="text-sm text-muted-foreground py-4">No users available for delegation</p>
                 ) : (
                   <MultiSelect
-                    key={`delegate-${leadToDelegate?.id || 'new'}-${delegatedUserIds.length}`}
                     options={userOptions}
-                    defaultValue={delegatedUserIds}
-                    onValueChange={(values) => {
-                      console.log('MultiSelect onValueChange called with:', values);
-                      setDelegatedUserIds(values);
+                    selected={selectedUserNames}
+                    onChange={(selectedNames) => {
+                      // Convert selected names back to user IDs
+                      const selectedIds = selectedNames
+                        .map((name) => userNameToIdMap[name])
+                        .filter((id): id is string => id !== undefined);
+                      setDelegatedUserIds(selectedIds);
                     }}
                     placeholder="Search and select team members..."
-                    maxCount={3}
-                    emptyIndicator="No users found"
                   />
                 )}
               </div>
