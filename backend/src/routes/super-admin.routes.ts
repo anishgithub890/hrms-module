@@ -1,9 +1,10 @@
 import { Router } from 'express';
-import { SuperAdminController } from '../controllers/super-admin.controller';
+import { SuperAdminController, SettingsController } from '../controllers/super-admin.controller';
 import { authenticate } from '../middleware/auth';
 
 const router = Router();
 const superAdminController = new SuperAdminController();
+const settingsController = new SettingsController();
 
 router.use(authenticate);
 
@@ -25,6 +26,12 @@ router.get('/permissions', superAdminController.getAllPermissions.bind(superAdmi
 
 // Get roles for a specific company
 router.get('/company-roles', superAdminController.getCompanyRoles.bind(superAdminController) as any);
+
+// Settings Management
+router.get('/settings', settingsController.getSystemSettings.bind(settingsController) as any);
+router.get('/settings/health', settingsController.getSystemHealth.bind(settingsController) as any);
+router.get('/settings/logs', settingsController.getSystemLogsSummary.bind(settingsController) as any);
+router.get('/settings/database-stats', settingsController.getDatabaseStats.bind(settingsController) as any);
 
 export default router;
 

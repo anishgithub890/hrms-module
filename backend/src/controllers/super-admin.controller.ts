@@ -2,8 +2,10 @@ import { Response, NextFunction } from 'express';
 import { AuthRequest } from '../types';
 import { sendSuccess, sendError, sendPaginated, getPaginationParams } from '../utils/response';
 import { SuperAdminService } from '../services/super-admin.service';
+import { SettingsService } from '../services/settings.service';
 
 const superAdminService = new SuperAdminService();
+const settingsService = new SettingsService();
 
 export class SuperAdminController {
   // Get system-wide statistics
@@ -165,6 +167,65 @@ export class SuperAdminController {
 
       const roles = await superAdminService.getCompanyRoles(companyId);
       sendSuccess(res, roles, 'Company roles retrieved successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+}
+
+export class SettingsController {
+  // Get system settings
+  async getSystemSettings(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user || !req.user.isSuperAdmin) {
+        return sendError(res, 'Only super admin can view system settings', 403);
+      }
+
+      const settings = await settingsService.getSystemSettings();
+      sendSuccess(res, settings, 'System settings retrieved successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // Get system health
+  async getSystemHealth(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user || !req.user.isSuperAdmin) {
+        return sendError(res, 'Only super admin can view system health', 403);
+      }
+
+      const health = await settingsService.getSystemHealth();
+      sendSuccess(res, health, 'System health retrieved successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // Get system logs summary
+  async getSystemLogsSummary(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user || !req.user.isSuperAdmin) {
+        return sendError(res, 'Only super admin can view system logs', 403);
+      }
+
+      const limit = req.query.limit ? parseInt(req.query.limit as string) : 50;
+      const logs = await settingsService.getSystemLogsSummary(limit);
+      sendSuccess(res, logs, 'System logs retrieved successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // Get database statistics
+  async getDatabaseStats(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user || !req.user.isSuperAdmin) {
+        return sendError(res, 'Only super admin can view database statistics', 403);
+      }
+
+      const stats = await settingsService.getDatabaseStats();
+      sendSuccess(res, stats, 'Database statistics retrieved successfully');
     } catch (error) {
       next(error);
     }
