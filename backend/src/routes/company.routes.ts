@@ -27,6 +27,11 @@ router.put('/me/company', companyController.updateMyCompany.bind(companyControll
 // Only super admin can manage companies (create, update, delete, view all)
 router.post('/', companyController.createCompany.bind(companyController) as any);
 router.get('/', companyController.getCompanies.bind(companyController) as any);
+// Specific routes must come before generic /:id route to avoid route conflicts
+router.post('/:id/activate', companyController.activateCompany.bind(companyController) as any);
+router.post('/:id/deactivate', companyController.deactivateCompany.bind(companyController) as any);
+router.post('/:id/restore', companyController.restoreCompany.bind(companyController) as any);
+router.delete('/:id/permanent', companyController.permanentlyDeleteCompany.bind(companyController) as any);
 router.get('/:id', companyController.getCompanyById.bind(companyController) as any);
 router.put('/:id', companyController.updateCompany.bind(companyController) as any);
 router.delete('/:id', companyController.deleteCompany.bind(companyController) as any);

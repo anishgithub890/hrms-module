@@ -125,6 +125,7 @@ model Company {
   editLogEnabled    Boolean   @default(false) // Enable/disable edit logging
   currency          String    @default("AED") // Default currency for the company
   employeeUserLinkingEnabled Boolean @default(true) // Enable/disable employee-user linking for transactions
+  deletedAt         DateTime? // Soft delete - company moved to trash
   createdAt         DateTime  @default(now())
   updatedAt         DateTime  @updatedAt
 

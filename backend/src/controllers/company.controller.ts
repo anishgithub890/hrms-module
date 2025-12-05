@@ -207,7 +207,35 @@ export class CompanyController {
     }
   }
 
-  // Super Admin: Delete company
+  // Super Admin: Activate company
+  async activateCompany(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user || !req.user.isSuperAdmin) {
+        return sendError(res, 'Only super admin can activate companies', 403);
+      }
+
+      const result = await companyService.activateCompany(req.params.id);
+      sendSuccess(res, result, 'Company activated successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // Super Admin: Deactivate company
+  async deactivateCompany(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user || !req.user.isSuperAdmin) {
+        return sendError(res, 'Only super admin can deactivate companies', 403);
+      }
+
+      const result = await companyService.deactivateCompany(req.params.id);
+      sendSuccess(res, result, 'Company deactivated successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // Super Admin: Delete company (soft delete - move to trash)
   async deleteCompany(req: AuthRequest, res: Response, next: NextFunction) {
     try {
       if (!req.user || !req.user.isSuperAdmin) {
@@ -215,7 +243,35 @@ export class CompanyController {
       }
 
       const result = await companyService.deleteCompany(req.params.id);
-      sendSuccess(res, result, 'Company deleted successfully');
+      sendSuccess(res, result, 'Company moved to trash successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // Super Admin: Restore company from trash
+  async restoreCompany(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user || !req.user.isSuperAdmin) {
+        return sendError(res, 'Only super admin can restore companies', 403);
+      }
+
+      const result = await companyService.restoreCompany(req.params.id);
+      sendSuccess(res, result, 'Company restored successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // Super Admin: Permanently delete company
+  async permanentlyDeleteCompany(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user || !req.user.isSuperAdmin) {
+        return sendError(res, 'Only super admin can permanently delete companies', 403);
+      }
+
+      const result = await companyService.permanentlyDeleteCompany(req.params.id);
+      sendSuccess(res, result, 'Company permanently deleted');
     } catch (error) {
       next(error);
     }

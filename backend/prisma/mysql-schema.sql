@@ -88,13 +88,30 @@ CREATE TABLE IF NOT EXISTS `companies` (
   `editLogEnabled` BOOLEAN NOT NULL DEFAULT FALSE,
   `currency` VARCHAR(191) NOT NULL DEFAULT 'AED',
   `employeeUserLinkingEnabled` BOOLEAN NOT NULL DEFAULT TRUE,
+  `deletedAt` DATETIME(3) NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   `updatedAt` DATETIME(3) NOT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `companies_slug_key` (`slug`),
   KEY `companies_slug_idx` (`slug`),
-  KEY `companies_email_idx` (`email`)
+  KEY `companies_email_idx` (`email`),
+  KEY `companies_deletedAt_idx` (`deletedAt`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Add deletedAt column to companies table if it doesn't exist
+SET @tablename = 'companies';
+SET @columnname = 'deletedAt';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS 
+   WHERE TABLE_SCHEMA = DATABASE()
+   AND TABLE_NAME = @tablename 
+   AND COLUMN_NAME = @columnname) > 0,
+  'SELECT 1;',
+  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` DATETIME(3) NULL AFTER `employeeUserLinkingEnabled`, ADD KEY `companies_deletedAt_idx` (`', @columnname, '`);')
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
 
 -- ==================== ROLE & PERMISSION MANAGEMENT ====================
 

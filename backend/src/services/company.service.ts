@@ -99,10 +99,15 @@ export class CompanyService {
     return { companies, total };
   }
 
-  // Super Admin: Get company by ID
-  async getCompanyById(id: string) {
+  // Super Admin: Get company by ID (including deleted companies)
+  async getCompanyById(id: string, includeDeleted: boolean = false) {
+    const where: any = { id };
+    if (!includeDeleted) {
+      where.deletedAt = null;
+    }
+
     const company = await prisma.company.findUnique({
-      where: { id },
+      where,
       include: {
         _count: {
           select: {
@@ -167,20 +172,149 @@ export class CompanyService {
     return updatedCompany;
   }
 
-  // Super Admin: Delete company
-  async deleteCompany(id: string) {
+  // Super Admin: Activate company
+  async activateCompany(id: string) {
     const company = await this.getCompanyById(id);
+
+    if (company.isActive) {
+      throw new AppError('Company is already active', 400);
+    }
+
+    const activatedCompany = await prisma.company.update({
+      where: { id },
+      data: { isActive: true },
+      include: {
+        _count: {
+          select: {
+            users: true,
+            employees: true,
+            leads: true,
+            contacts: true,
+            deals: true,
+            accounts: true,
+          },
+        },
+      },
+    });
+
+    return activatedCompany;
+  }
+
+  // Super Admin: Deactivate company
+  async deactivateCompany(id: string) {
+    const company = await this.getCompanyById(id);
+
+    // Check if it's the super admin company
+    if (company.slug === 'super-admin') {
+      throw new AppError('Cannot deactivate super admin company', 403);
+    }
+
+    if (!company.isActive) {
+      throw new AppError('Company is already inactive', 400);
+    }
+
+    const deactivatedCompany = await prisma.company.update({
+      where: { id },
+      data: { isActive: false },
+      include: {
+        _count: {
+          select: {
+            users: true,
+            employees: true,
+            leads: true,
+            contacts: true,
+            deals: true,
+            accounts: true,
+          },
+        },
+      },
+    });
+
+    return deactivatedCompany;
+  }
+
+  // Super Admin: Delete company (soft delete - move to trash)
+  async deleteCompany(id: string) {
+    const company = await this.getCompanyById(id, true); // Include deleted companies
 
     // Check if it's the super admin company
     if (company.slug === 'super-admin') {
       throw new AppError('Cannot delete super admin company', 403);
     }
 
+    // Check if already deleted
+    if (company.deletedAt) {
+      throw new AppError('Company is already deleted', 400);
+    }
+
+    // Soft delete - set deletedAt timestamp
+    const deletedCompany = await prisma.company.update({
+      where: { id },
+      data: {
+        deletedAt: new Date(),
+        isActive: false, // Also deactivate when deleted
+      },
+    });
+
+    return deletedCompany;
+  }
+
+  // Super Admin: Restore company from trash
+  async restoreCompany(id: string) {
+    const company = await prisma.company.findUnique({
+      where: { id },
+    });
+
+    if (!company) {
+      throw new AppError('Company not found', 404);
+    }
+
+    if (!company.deletedAt) {
+      throw new AppError('Company is not deleted', 400);
+    }
+
+    const restoredCompany = await prisma.company.update({
+      where: { id },
+      data: {
+        deletedAt: null,
+        isActive: true, // Reactivate when restored
+      },
+      include: {
+        _count: {
+          select: {
+            users: true,
+            employees: true,
+            leads: true,
+            contacts: true,
+            deals: true,
+            accounts: true,
+          },
+        },
+      },
+    });
+
+    return restoredCompany;
+  }
+
+  // Super Admin: Permanently delete company (hard delete)
+  async permanentlyDeleteCompany(id: string) {
+    const company = await this.getCompanyById(id, true); // Include deleted companies
+
+    // Check if it's the super admin company
+    if (company.slug === 'super-admin') {
+      throw new AppError('Cannot delete super admin company', 403);
+    }
+
+    // Check if company is in trash
+    if (!company.deletedAt) {
+      throw new AppError('Company must be deleted first before permanent deletion', 400);
+    }
+
     await prisma.company.delete({
       where: { id },
     });
 
-    return { message: 'Company deleted successfully' };
+    return { message: 'Company permanently deleted' };
   }
 
   // Company Admin: Get own company details

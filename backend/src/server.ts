@@ -20,8 +20,38 @@ const PORT = process.env.PORT || 3000;
 
 // Security middleware
 app.use(helmet());
+
+// CORS configuration - allow multiple origins (client frontend and super admin frontend)
+const allowedOrigins = [
+  process.env.FRONTEND_URL || 'http://localhost:3001',
+  process.env.SUPER_ADMIN_FRONTEND_URL || 'http://localhost:3016',
+];
+
+// If FRONTEND_URLS is set (comma-separated), use that instead
+const frontendUrls = process.env.FRONTEND_URLS;
+if (frontendUrls) {
+  allowedOrigins.push(...frontendUrls.split(',').map(url => url.trim()));
+}
+
 app.use(cors({
-  origin: process.env.FRONTEND_URL || 'http://localhost:3001',
+  origin: (origin, callback) => {
+    // Allow requests with no origin (like mobile apps or curl requests)
+    if (!origin) {
+      return callback(null, true);
+    }
+    
+    // Check if origin is in allowed list
+    if (allowedOrigins.includes(origin)) {
+      callback(null, true);
+    } else {
+      // In development, allow localhost on any port
+      if (process.env.NODE_ENV !== 'production' && origin.startsWith('http://localhost:')) {
+        callback(null, true);
+      } else {
+        callback(new Error('Not allowed by CORS'));
+      }
+    }
+  },
   credentials: true,
 }));
 

@@ -15,9 +15,31 @@ export function initializeSocket(server: HTTPServer) {
     return io;
   }
 
+  // CORS configuration for Socket.io - allow multiple origins
+  const allowedOrigins = [
+    process.env.FRONTEND_URL || 'http://localhost:3001',
+    process.env.SUPER_ADMIN_FRONTEND_URL || 'http://localhost:3016',
+  ];
+  
+  const frontendUrls = process.env.FRONTEND_URLS;
+  if (frontendUrls) {
+    allowedOrigins.push(...frontendUrls.split(',').map(url => url.trim()));
+  }
+
   io = new SocketIOServer(server, {
     cors: {
-      origin: process.env.FRONTEND_URL || 'http://localhost:3001',
+      origin: (origin, callback) => {
+        if (!origin) {
+          return callback(null, true);
+        }
+        if (allowedOrigins.includes(origin)) {
+          callback(null, true);
+        } else if (process.env.NODE_ENV !== 'production' && origin.startsWith('http://localhost:')) {
+          callback(null, true);
+        } else {
+          callback(new Error('Not allowed by CORS'));
+        }
+      },
       credentials: true,
       methods: ['GET', 'POST'],
     },
