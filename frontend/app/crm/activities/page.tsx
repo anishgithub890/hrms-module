@@ -33,6 +33,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useAuth } from '@/hooks/use-auth';
 import { useRealtime } from '@/lib/contexts/realtime-context';
+import { PermissionGuard } from '@/components/auth/permission-guard';
 
 const TYPE_ICONS: Record<string, any> = {
   call: Phone,
@@ -285,8 +286,9 @@ export default function ActivitiesPage() {
   });
 
   return (
-    <MainLayout>
-      <div className="space-y-6">
+    <PermissionGuard requiredPermissions={['crm:activities:view', 'crm:activities:read']}>
+      <MainLayout>
+        <div className="space-y-6">
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-3xl font-bold tracking-tight">Activities</h1>
@@ -442,6 +444,7 @@ export default function ActivitiesPage() {
         </Dialog>
       </div>
     </MainLayout>
+    </PermissionGuard>
   );
 }
 

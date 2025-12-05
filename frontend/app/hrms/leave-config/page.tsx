@@ -12,6 +12,7 @@ import { LeaveConfiguration } from '@/lib/types';
 import toast from 'react-hot-toast';
 import { useAuth } from '@/hooks/use-auth';
 import { Settings, Save } from 'lucide-react';
+import { PermissionGuard } from '@/components/auth/permission-guard';
 
 export default function LeaveConfigPage() {
   const { isCompanyAdmin, isSuperAdmin } = useAuth();
@@ -77,34 +78,25 @@ export default function LeaveConfigPage() {
     }
   };
 
-  if (!canManage) {
-    return (
-      <MainLayout>
-        <div className="flex items-center justify-center h-96">
-          <div className="text-center">
-            <p className="text-muted-foreground">You do not have permission to access this page</p>
-          </div>
-        </div>
-      </MainLayout>
-    );
-  }
-
   if (loading) {
     return (
-      <MainLayout>
-        <div className="flex items-center justify-center h-96">
-          <div className="text-center">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto"></div>
-            <p className="mt-4 text-muted-foreground">Loading configuration...</p>
+      <PermissionGuard requiredPermissions={['hrms:leave:config']}>
+        <MainLayout>
+          <div className="flex items-center justify-center h-96">
+            <div className="text-center">
+              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto"></div>
+              <p className="mt-4 text-muted-foreground">Loading configuration...</p>
+            </div>
           </div>
-        </div>
-      </MainLayout>
+        </MainLayout>
+      </PermissionGuard>
     );
   }
 
   return (
-    <MainLayout>
-      <div className="space-y-6">
+    <PermissionGuard requiredPermissions={['hrms:leave:config']}>
+      <MainLayout>
+        <div className="space-y-6">
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-3xl font-bold tracking-tight flex items-center gap-3">
@@ -290,6 +282,7 @@ export default function LeaveConfigPage() {
         </form>
       </div>
     </MainLayout>
+    </PermissionGuard>
   );
 }
 

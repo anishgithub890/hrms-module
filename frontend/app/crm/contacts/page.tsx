@@ -31,6 +31,7 @@ import { ContactForm } from '@/components/crm/contact-form';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useAuth } from '@/hooks/use-auth';
 import { useRealtime } from '@/lib/contexts/realtime-context';
+import { PermissionGuard } from '@/components/auth/permission-guard';
 
 export default function ContactsPage() {
   const { user } = useAuth();
@@ -218,8 +219,9 @@ export default function ContactsPage() {
   ];
 
   return (
-    <MainLayout>
-      <div className="space-y-6">
+    <PermissionGuard requiredPermissions={['crm:contacts:view', 'crm:contacts:read']}>
+      <MainLayout>
+        <div className="space-y-6">
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-3xl font-bold tracking-tight">Contacts</h1>
@@ -319,6 +321,7 @@ export default function ContactsPage() {
         </Dialog>
       </div>
     </MainLayout>
+    </PermissionGuard>
   );
 }
 

@@ -30,6 +30,7 @@ import {
 import { EmployeeForm } from '@/components/hrms/employee-form';
 import { useAuth } from '@/hooks/use-auth';
 import { useRealtime } from '@/lib/contexts/realtime-context';
+import { PermissionGuard } from '@/components/auth/permission-guard';
 
 export default function EmployeesPage() {
   const { user, isCompanyAdmin, isSuperAdmin } = useAuth();
@@ -246,8 +247,9 @@ export default function EmployeesPage() {
   ];
 
   return (
-    <MainLayout>
-      <div className="space-y-6">
+    <PermissionGuard requiredPermissions={['hrms:employees:view', 'hrms:employees:read']}>
+      <MainLayout>
+        <div className="space-y-6">
         <div className="flex items-center justify-between">
           <div>
             <div className="flex items-center gap-3">
@@ -325,6 +327,7 @@ export default function EmployeesPage() {
         )}
       </div>
     </MainLayout>
+    </PermissionGuard>
   );
 }
 

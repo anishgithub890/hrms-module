@@ -25,6 +25,7 @@ import {
 import { PayrollForm } from '@/components/hrms/payroll-form';
 import { useCurrency } from '@/lib/contexts/currency-context';
 import { useRealtime } from '@/lib/contexts/realtime-context';
+import { PermissionGuard } from '@/components/auth/permission-guard';
 
 export default function PayrollPage() {
   const { isCompanyAdmin, isSuperAdmin } = useAuth();
@@ -438,8 +439,9 @@ export default function PayrollPage() {
   ];
 
   return (
-    <MainLayout>
-      <div className="space-y-6">
+    <PermissionGuard requiredPermissions={['hrms:payroll:view', 'hrms:payroll:read']}>
+      <MainLayout>
+        <div className="space-y-6">
         <div className="flex items-center justify-between">
           <div>
             <div className="flex items-center gap-3">
@@ -676,6 +678,7 @@ export default function PayrollPage() {
         )}
       </div>
     </MainLayout>
+    </PermissionGuard>
   );
 }
 

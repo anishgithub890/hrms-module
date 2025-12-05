@@ -118,6 +118,7 @@ CREATE TABLE IF NOT EXISTS `permissions` (
   `slug` VARCHAR(191) NOT NULL,
   `module` VARCHAR(191) NOT NULL,
   `description` TEXT NULL,
+  `createdBySuperAdmin` BOOLEAN NOT NULL DEFAULT FALSE,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   PRIMARY KEY (`id`),
   UNIQUE KEY `permissions_name_key` (`name`),
@@ -138,10 +139,27 @@ CREATE TABLE IF NOT EXISTS `user_permissions` (
   `id` VARCHAR(191) NOT NULL,
   `userId` VARCHAR(191) NOT NULL,
   `permissionId` VARCHAR(191) NOT NULL,
+  `assignedBy` VARCHAR(191) NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   PRIMARY KEY (`id`),
   UNIQUE KEY `user_permissions_userId_permissionId_key` (`userId`, `permissionId`),
   KEY `user_permissions_userId_idx` (`userId`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `company_admin_permissions` (
+  `id` VARCHAR(191) NOT NULL,
+  `companyId` VARCHAR(191) NOT NULL,
+  `adminId` VARCHAR(191) NOT NULL,
+  `permissionId` VARCHAR(191) NOT NULL,
+  `assignedBy` VARCHAR(191) NULL,
+  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `company_admin_permissions_companyId_adminId_permissionId_key` (`companyId`, `adminId`, `permissionId`),
+  KEY `company_admin_permissions_companyId_idx` (`companyId`),
+  KEY `company_admin_permissions_adminId_idx` (`adminId`),
+  CONSTRAINT `company_admin_permissions_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `company_admin_permissions_adminId_fkey` FOREIGN KEY (`adminId`) REFERENCES `users` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `company_admin_permissions_permissionId_fkey` FOREIGN KEY (`permissionId`) REFERENCES `permissions` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ==================== CRM MODULES ====================

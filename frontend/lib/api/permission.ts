@@ -44,5 +44,32 @@ export const permissionApi = {
   updateUserPermissions: async (userId: string, permissionIds: string[]): Promise<ApiResponse<Permission[]>> => {
     return apiClient.put<ApiResponse<Permission[]>>(`/permissions/users/${userId}`, { permissionIds });
   },
+
+  // Super Admin only: Create permission
+  createPermission: async (data: {
+    name: string;
+    slug: string;
+    module: string;
+    description?: string;
+  }): Promise<ApiResponse<Permission>> => {
+    return apiClient.post<ApiResponse<Permission>>('/permissions', data);
+  },
+
+  // Get Company Admin permissions
+  getCompanyAdminPermissions: async (adminId: string): Promise<ApiResponse<Permission[]>> => {
+    return apiClient.get<ApiResponse<Permission[]>>(`/permissions/company-admins/${adminId}`);
+  },
+
+  // Super Admin only: Update Company Admin permissions
+  updateCompanyAdminPermissions: async (
+    adminId: string,
+    companyId: string,
+    permissionIds: string[]
+  ): Promise<ApiResponse<Permission[]>> => {
+    return apiClient.put<ApiResponse<Permission[]>>(`/permissions/company-admins/${adminId}`, {
+      permissionIds,
+      companyId,
+    });
+  },
 };
 

@@ -147,6 +147,59 @@ WHERE u.`roleId` = @company_admin_role_id
   AND u.`id` > ''
 LIMIT 999999;
 
+-- ==================== ADD PERMISSION TABLE COLUMNS IF NOT EXISTS ====================
+-- Add createdBySuperAdmin column to permissions table if it doesn't exist
+
+SET @tablename = 'permissions';
+SET @columnname = 'createdBySuperAdmin';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND COLUMN_NAME = @columnname) > 0,
+  'SELECT 1;',
+  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` BOOLEAN NOT NULL DEFAULT FALSE AFTER `description`;')
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+-- ==================== ADD USER_PERMISSIONS TABLE COLUMNS IF NOT EXISTS ====================
+-- Add assignedBy column to user_permissions table if it doesn't exist
+
+SET @tablename = 'user_permissions';
+SET @columnname = 'assignedBy';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND COLUMN_NAME = @columnname) > 0,
+  'SELECT 1;',
+  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(191) NULL AFTER `permissionId`;')
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+-- ==================== CREATE COMPANY_ADMIN_PERMISSIONS TABLE IF NOT EXISTS ====================
+-- Create company_admin_permissions table if it doesn't exist
+
+CREATE TABLE IF NOT EXISTS `company_admin_permissions` (
+  `id` VARCHAR(191) NOT NULL,
+  `companyId` VARCHAR(191) NOT NULL,
+  `adminId` VARCHAR(191) NOT NULL,
+  `permissionId` VARCHAR(191) NOT NULL,
+  `assignedBy` VARCHAR(191) NULL,
+  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `company_admin_permissions_companyId_adminId_permissionId_key` (`companyId`, `adminId`, `permissionId`),
+  KEY `company_admin_permissions_companyId_idx` (`companyId`),
+  KEY `company_admin_permissions_adminId_idx` (`adminId`),
+  CONSTRAINT `company_admin_permissions_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `company_admin_permissions_adminId_fkey` FOREIGN KEY (`adminId`) REFERENCES `users` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `company_admin_permissions_permissionId_fkey` FOREIGN KEY (`permissionId`) REFERENCES `permissions` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- ==================== CLEANUP EXISTING SAMPLE DATA ====================
 -- Delete in reverse order of dependencies to avoid foreign key constraints
 -- Must delete all records that reference users BEFORE deleting users
@@ -163,6 +216,9 @@ WHERE u.`id` LIKE 'user_%' OR u.`id` LIKE 'super_admin_%';
 DELETE up FROM `user_permissions` up
 INNER JOIN `users` u ON up.`userId` = u.`id`
 WHERE u.`id` LIKE 'user_%' OR u.`id` LIKE 'super_admin_%';
+
+-- Delete company admin permissions by pattern
+DELETE FROM `company_admin_permissions` WHERE `id` LIKE 'cap_%';
 
 -- Delete dashboard widgets (by pattern first, then by user)
 DELETE FROM `dashboard_widgets` WHERE `id` LIKE 'widget_%';
@@ -276,6 +332,12 @@ DELETE FROM `activity_sources` WHERE `id` LIKE 'source_%';
 DELETE FROM `designations` WHERE `id` LIKE 'desig_%';
 DELETE FROM `departments` WHERE `id` LIKE 'dept_%';
 
+-- Delete sample permissions
+DELETE FROM `permissions` WHERE `id` LIKE 'perm_%';
+
+-- Delete company admin permissions
+DELETE FROM `company_admin_permissions` WHERE `id` LIKE 'cap_%';
+
 -- Now safe to delete users
 DELETE FROM `users` WHERE `id` LIKE 'user_%' OR `id` LIKE 'super_admin_%';
 DELETE FROM `roles` WHERE `id` LIKE 'role_%' OR `id` LIKE 'super_admin_%';
@@ -341,6 +403,155 @@ INSERT INTO `users` (`id`, `email`, `password`, `firstName`, `lastName`, `phone`
 ('user_acme_sales3', 'sales3@acme.com', '$2a$12$BPrzAeXNrXag.KOJ0gFCVO0u5Nkn4qWOjBPhZvv5xKgDQl0VHntdG', 'Maria', 'Garcia', '+1-555-1005', TRUE, TRUE, FALSE, FALSE, 'comp_sample_1', 'role_acme_manager', NOW(), NOW()),
 ('user_acme_sales4', 'sales4@acme.com', '$2a$12$BPrzAeXNrXag.KOJ0gFCVO0u5Nkn4qWOjBPhZvv5xKgDQl0VHntdG', 'James', 'Anderson', '+1-555-1006', TRUE, TRUE, FALSE, FALSE, 'comp_sample_1', 'role_acme_manager', NOW(), NOW()),
 ('user_acme_sales5', 'sales5@acme.com', '$2a$12$BPrzAeXNrXag.KOJ0gFCVO0u5Nkn4qWOjBPhZvv5xKgDQl0VHntdG', 'Lisa', 'Martinez', '+1-555-1007', TRUE, TRUE, FALSE, FALSE, 'comp_sample_1', 'role_acme_manager', NOW(), NOW());
+
+-- ==================== SAMPLE PERMISSIONS ====================
+-- Permissions created by Super Admin
+-- These are the base permissions that Super Admin can assign to Company Admins
+
+INSERT INTO `permissions` (`id`, `name`, `slug`, `module`, `description`, `createdBySuperAdmin`, `createdAt`) VALUES
+-- CRM Module Permissions
+('perm_crm_view', 'View CRM', 'crm:view', 'crm', 'View CRM module and basic data', TRUE, NOW()),
+('perm_crm_read', 'Read CRM Data', 'crm:read', 'crm', 'Read all CRM data', TRUE, NOW()),
+('perm_crm_leads_view', 'View Leads', 'crm:leads:view', 'crm', 'View leads list', TRUE, NOW()),
+('perm_crm_leads_read', 'Read Leads', 'crm:leads:read', 'crm', 'Read lead details', TRUE, NOW()),
+('perm_crm_leads_create', 'Create Leads', 'crm:leads:create', 'crm', 'Create new leads', TRUE, NOW()),
+('perm_crm_leads_update', 'Update Leads', 'crm:leads:update', 'crm', 'Update existing leads', TRUE, NOW()),
+('perm_crm_leads_delete', 'Delete Leads', 'crm:leads:delete', 'crm', 'Delete leads', TRUE, NOW()),
+('perm_crm_contacts_view', 'View Contacts', 'crm:contacts:view', 'crm', 'View contacts list', TRUE, NOW()),
+('perm_crm_contacts_read', 'Read Contacts', 'crm:contacts:read', 'crm', 'Read contact details', TRUE, NOW()),
+('perm_crm_contacts_create', 'Create Contacts', 'crm:contacts:create', 'crm', 'Create new contacts', TRUE, NOW()),
+('perm_crm_deals_view', 'View Deals', 'crm:deals:view', 'crm', 'View deals list', TRUE, NOW()),
+('perm_crm_deals_read', 'Read Deals', 'crm:deals:read', 'crm', 'Read deal details', TRUE, NOW()),
+('perm_crm_deals_create', 'Create Deals', 'crm:deals:create', 'crm', 'Create new deals', TRUE, NOW()),
+('perm_crm_accounts_view', 'View Accounts', 'crm:accounts:view', 'crm', 'View accounts list', TRUE, NOW()),
+('perm_crm_accounts_read', 'Read Accounts', 'crm:accounts:read', 'crm', 'Read account details', TRUE, NOW()),
+('perm_crm_activities_view', 'View Activities', 'crm:activities:view', 'crm', 'View activities list', TRUE, NOW()),
+('perm_crm_activities_read', 'Read Activities', 'crm:activities:read', 'crm', 'Read activity details', TRUE, NOW()),
+
+-- HRMS Module Permissions
+('perm_hrms_view', 'View HRMS', 'hrms:view', 'hrms', 'View HRMS module and basic data', TRUE, NOW()),
+('perm_hrms_read', 'Read HRMS Data', 'hrms:read', 'hrms', 'Read all HRMS data', TRUE, NOW()),
+('perm_hrms_employees_view', 'View Employees', 'hrms:employees:view', 'hrms', 'View employees list', TRUE, NOW()),
+('perm_hrms_employees_read', 'Read Employees', 'hrms:employees:read', 'hrms', 'Read employee details', TRUE, NOW()),
+('perm_hrms_employees_create', 'Create Employees', 'hrms:employees:create', 'hrms', 'Create new employees', TRUE, NOW()),
+('perm_hrms_employees_update', 'Update Employees', 'hrms:employees:update', 'hrms', 'Update existing employees', TRUE, NOW()),
+('perm_hrms_departments_view', 'View Departments', 'hrms:departments:view', 'hrms', 'View departments list', TRUE, NOW()),
+('perm_hrms_departments_read', 'Read Departments', 'hrms:departments:read', 'hrms', 'Read department details', TRUE, NOW()),
+('perm_hrms_attendance_view', 'View Attendance', 'hrms:attendance:view', 'hrms', 'View attendance records', TRUE, NOW()),
+('perm_hrms_attendance_read', 'Read Attendance', 'hrms:attendance:read', 'hrms', 'Read attendance details', TRUE, NOW()),
+('perm_hrms_leave_view', 'View Leave Requests', 'hrms:leave:view', 'hrms', 'View leave requests', TRUE, NOW()),
+('perm_hrms_leave_read', 'Read Leave Requests', 'hrms:leave:read', 'hrms', 'Read leave request details', TRUE, NOW()),
+('perm_hrms_leave_config', 'Manage Leave Configuration', 'hrms:leave:config', 'hrms', 'Configure leave settings and types', TRUE, NOW()),
+('perm_hrms_payroll_view', 'View Payroll', 'hrms:payroll:view', 'hrms', 'View payroll records', TRUE, NOW()),
+('perm_hrms_payroll_read', 'Read Payroll', 'hrms:payroll:read', 'hrms', 'Read payroll details', TRUE, NOW()),
+
+-- Admin Module Permissions
+('perm_admin_users_view', 'View Users', 'admin:users:view', 'admin', 'View users list', TRUE, NOW()),
+('perm_admin_users_read', 'Read Users', 'admin:users:read', 'admin', 'Read user details', TRUE, NOW()),
+('perm_admin_users_create', 'Create Users', 'admin:users:create', 'admin', 'Create new users', TRUE, NOW()),
+('perm_admin_users_update', 'Update Users', 'admin:users:update', 'admin', 'Update existing users', TRUE, NOW()),
+('perm_admin_roles_view', 'View Roles', 'admin:roles:view', 'admin', 'View roles list', TRUE, NOW()),
+('perm_admin_roles_read', 'Read Roles', 'admin:roles:read', 'admin', 'Read role details', TRUE, NOW()),
+('perm_admin_permissions_view', 'View Permissions', 'admin:permissions:view', 'admin', 'View permissions list', TRUE, NOW()),
+('perm_admin_permissions_read', 'Read Permissions', 'admin:permissions:read', 'admin', 'Read permission details', TRUE, NOW()),
+('perm_admin_companies_view', 'View Companies', 'admin:companies:view', 'admin', 'View companies list', TRUE, NOW()),
+('perm_admin_companies_read', 'Read Companies', 'admin:companies:read', 'admin', 'Read company details', TRUE, NOW()),
+('perm_admin_notifications_view', 'View Notifications', 'admin:notifications:view', 'admin', 'View notifications', TRUE, NOW()),
+('perm_admin_import_view', 'View Import', 'admin:import:view', 'admin', 'Access import functionality', TRUE, NOW()),
+('perm_admin_export_view', 'View Export', 'admin:export:view', 'admin', 'Access export functionality', TRUE, NOW()),
+('perm_admin_settings_view', 'View Settings', 'admin:settings:view', 'admin', 'View settings page', TRUE, NOW()),
+('perm_admin_settings_read', 'Read Settings', 'admin:settings:read', 'admin', 'Read settings', TRUE, NOW()),
+
+-- Kanban Module Permissions
+('perm_kanban_view', 'View Kanban', 'kanban:view', 'kanban', 'View kanban boards', TRUE, NOW()),
+('perm_kanban_read', 'Read Kanban', 'kanban:read', 'kanban', 'Read kanban board details', TRUE, NOW())
+ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `description` = VALUES(`description`);
+
+-- ==================== SAMPLE COMPANY ADMIN PERMISSIONS ====================
+-- Super Admin assigns ALL permissions to Company Admins
+-- Company Admins can then assign any of these permissions to their users
+
+-- Acme Corporation Admin gets ALL permissions (so they can assign any permission to users)
+INSERT INTO `company_admin_permissions` (`id`, `companyId`, `adminId`, `permissionId`, `assignedBy`, `createdAt`)
+SELECT 
+  CONCAT('cap_acme_', p.`id`),
+  'comp_sample_1',
+  'user_acme_admin',
+  p.`id`,
+  'super_admin_user',
+  NOW()
+FROM `permissions` p
+WHERE p.`id` LIKE 'perm_%'
+ON DUPLICATE KEY UPDATE `assignedBy` = VALUES(`assignedBy`);
+
+-- TechStart Admin gets ALL permissions as well (for demonstration - can be limited in production)
+INSERT INTO `company_admin_permissions` (`id`, `companyId`, `adminId`, `permissionId`, `assignedBy`, `createdAt`)
+SELECT 
+  CONCAT('cap_techstart_', p.`id`),
+  'comp_sample_2',
+  'user_techstart_admin',
+  p.`id`,
+  'super_admin_user',
+  NOW()
+FROM `permissions` p
+WHERE p.`id` LIKE 'perm_%'
+ON DUPLICATE KEY UPDATE `assignedBy` = VALUES(`assignedBy`);
+
+-- ==================== SAMPLE USER PERMISSIONS ====================
+-- Company Admins assign permissions to regular users
+-- Users can only get permissions that their Company Admin has
+
+-- Acme Manager gets CRM view and read permissions (assigned by Acme Admin)
+INSERT INTO `user_permissions` (`id`, `userId`, `permissionId`, `assignedBy`, `createdAt`) VALUES
+('up_acme_manager_crm_view', 'user_acme_manager', 'perm_crm_view', 'user_acme_admin', NOW()),
+('up_acme_manager_crm_read', 'user_acme_manager', 'perm_crm_read', 'user_acme_admin', NOW()),
+('up_acme_manager_crm_leads_view', 'user_acme_manager', 'perm_crm_leads_view', 'user_acme_admin', NOW()),
+('up_acme_manager_crm_leads_read', 'user_acme_manager', 'perm_crm_leads_read', 'user_acme_admin', NOW()),
+('up_acme_manager_crm_leads_create', 'user_acme_manager', 'perm_crm_leads_create', 'user_acme_admin', NOW()),
+('up_acme_manager_crm_leads_update', 'user_acme_manager', 'perm_crm_leads_update', 'user_acme_admin', NOW()),
+('up_acme_manager_crm_contacts_view', 'user_acme_manager', 'perm_crm_contacts_view', 'user_acme_admin', NOW()),
+('up_acme_manager_crm_contacts_read', 'user_acme_manager', 'perm_crm_contacts_read', 'user_acme_admin', NOW()),
+('up_acme_manager_crm_deals_view', 'user_acme_manager', 'perm_crm_deals_view', 'user_acme_admin', NOW()),
+('up_acme_manager_crm_deals_read', 'user_acme_manager', 'perm_crm_deals_read', 'user_acme_admin', NOW()),
+('up_acme_manager_crm_deals_create', 'user_acme_manager', 'perm_crm_deals_create', 'user_acme_admin', NOW()),
+('up_acme_manager_crm_accounts_view', 'user_acme_manager', 'perm_crm_accounts_view', 'user_acme_admin', NOW()),
+('up_acme_manager_crm_accounts_read', 'user_acme_manager', 'perm_crm_accounts_read', 'user_acme_admin', NOW()),
+('up_acme_manager_crm_activities_view', 'user_acme_manager', 'perm_crm_activities_view', 'user_acme_admin', NOW()),
+('up_acme_manager_crm_activities_read', 'user_acme_manager', 'perm_crm_activities_read', 'user_acme_admin', NOW()),
+('up_acme_manager_kanban_view', 'user_acme_manager', 'perm_kanban_view', 'user_acme_admin', NOW()),
+('up_acme_manager_kanban_read', 'user_acme_manager', 'perm_kanban_read', 'user_acme_admin', NOW()),
+
+-- Sales users get limited CRM permissions (only leads view/read, no create/update/delete)
+('up_acme_sales1_crm_view', 'user_acme_sales1', 'perm_crm_view', 'user_acme_admin', NOW()),
+('up_acme_sales1_crm_leads_view', 'user_acme_sales1', 'perm_crm_leads_view', 'user_acme_admin', NOW()),
+('up_acme_sales1_crm_leads_read', 'user_acme_sales1', 'perm_crm_leads_read', 'user_acme_admin', NOW()),
+('up_acme_sales1_crm_contacts_view', 'user_acme_sales1', 'perm_crm_contacts_view', 'user_acme_admin', NOW()),
+('up_acme_sales1_crm_contacts_read', 'user_acme_sales1', 'perm_crm_contacts_read', 'user_acme_admin', NOW()),
+
+('up_acme_sales2_crm_view', 'user_acme_sales2', 'perm_crm_view', 'user_acme_admin', NOW()),
+('up_acme_sales2_crm_leads_view', 'user_acme_sales2', 'perm_crm_leads_view', 'user_acme_admin', NOW()),
+('up_acme_sales2_crm_leads_read', 'user_acme_sales2', 'perm_crm_leads_read', 'user_acme_admin', NOW()),
+('up_acme_sales2_crm_contacts_view', 'user_acme_sales2', 'perm_crm_contacts_view', 'user_acme_admin', NOW()),
+('up_acme_sales2_crm_contacts_read', 'user_acme_sales2', 'perm_crm_contacts_read', 'user_acme_admin', NOW()),
+
+('up_acme_sales3_crm_view', 'user_acme_sales3', 'perm_crm_view', 'user_acme_admin', NOW()),
+('up_acme_sales3_crm_leads_view', 'user_acme_sales3', 'perm_crm_leads_view', 'user_acme_admin', NOW()),
+('up_acme_sales3_crm_leads_read', 'user_acme_sales3', 'perm_crm_leads_read', 'user_acme_admin', NOW()),
+('up_acme_sales3_crm_contacts_view', 'user_acme_sales3', 'perm_crm_contacts_view', 'user_acme_admin', NOW()),
+('up_acme_sales3_crm_contacts_read', 'user_acme_sales3', 'perm_crm_contacts_read', 'user_acme_admin', NOW()),
+
+('up_acme_sales4_crm_view', 'user_acme_sales4', 'perm_crm_view', 'user_acme_admin', NOW()),
+('up_acme_sales4_crm_leads_view', 'user_acme_sales4', 'perm_crm_leads_view', 'user_acme_admin', NOW()),
+('up_acme_sales4_crm_leads_read', 'user_acme_sales4', 'perm_crm_leads_read', 'user_acme_admin', NOW()),
+('up_acme_sales4_crm_contacts_view', 'user_acme_sales4', 'perm_crm_contacts_view', 'user_acme_admin', NOW()),
+('up_acme_sales4_crm_contacts_read', 'user_acme_sales4', 'perm_crm_contacts_read', 'user_acme_admin', NOW()),
+
+('up_acme_sales5_crm_view', 'user_acme_sales5', 'perm_crm_view', 'user_acme_admin', NOW()),
+('up_acme_sales5_crm_leads_view', 'user_acme_sales5', 'perm_crm_leads_view', 'user_acme_admin', NOW()),
+('up_acme_sales5_crm_leads_read', 'user_acme_sales5', 'perm_crm_leads_read', 'user_acme_admin', NOW()),
+('up_acme_sales5_crm_contacts_view', 'user_acme_sales5', 'perm_crm_contacts_view', 'user_acme_admin', NOW()),
+('up_acme_sales5_crm_contacts_read', 'user_acme_sales5', 'perm_crm_contacts_read', 'user_acme_admin', NOW())
+ON DUPLICATE KEY UPDATE `assignedBy` = VALUES(`assignedBy`);
 
 -- ==================== SAMPLE DEPARTMENTS ====================
 

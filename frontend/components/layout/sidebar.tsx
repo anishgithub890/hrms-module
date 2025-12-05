@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useAuthStore } from '@/lib/store/auth-store';
+import { usePermissions } from '@/hooks/use-permissions';
 import {
   LayoutDashboard,
   Users,
@@ -56,38 +57,43 @@ const menuItems = [
     title: 'Dashboard',
     icon: LayoutDashboard,
     href: '/dashboard',
-    roles: ['super_admin', 'company_admin', 'manager', 'employee'],
+    requiredPermissions: [], // Everyone can access dashboard
+    roles: ['super_admin', 'company_admin', 'manager', 'employee'], // Fallback for backward compatibility
   },
   {
     title: 'CRM',
     icon: TrendingUp,
     href: '/crm',
+    requiredPermissions: ['crm:view', 'crm:read'], // Show if user has any CRM permission
+    module: 'crm', // Alternative: show if user has any permission in this module
     roles: ['super_admin', 'company_admin', 'manager'],
     children: [
-      { title: 'Leads', href: '/crm/leads', roles: undefined },
-      { title: 'Contacts', href: '/crm/contacts', roles: undefined },
-      { title: 'Deals', href: '/crm/deals', roles: undefined },
-      { title: 'Accounts', href: '/crm/accounts', roles: undefined },
-      { title: 'Activities', href: '/crm/activities', roles: undefined },
+      { title: 'Leads', href: '/crm/leads', requiredPermissions: ['crm:leads:view', 'crm:leads:read'] },
+      { title: 'Contacts', href: '/crm/contacts', requiredPermissions: ['crm:contacts:view', 'crm:contacts:read'] },
+      { title: 'Deals', href: '/crm/deals', requiredPermissions: ['crm:deals:view', 'crm:deals:read'] },
+      { title: 'Accounts', href: '/crm/accounts', requiredPermissions: ['crm:accounts:view', 'crm:accounts:read'] },
+      { title: 'Activities', href: '/crm/activities', requiredPermissions: ['crm:activities:view', 'crm:activities:read'] },
     ],
   },
   {
     title: 'HRMS',
     icon: Users,
     href: '/hrms',
+    requiredPermissions: ['hrms:view', 'hrms:read'],
+    module: 'hrms',
     roles: ['super_admin', 'company_admin', 'manager'],
     children: [
-      { title: 'Employees', href: '/hrms/employees', roles: undefined },
-      { title: 'Departments', href: '/hrms/departments', roles: undefined },
-      { title: 'Attendance', href: '/hrms/attendance', roles: undefined },
-      { title: 'Leave Requests', href: '/hrms/leave-requests', roles: undefined },
-      { title: 'Leave Configuration', href: '/hrms/leave-config', roles: ['super_admin', 'company_admin'] },
-      { title: 'Custom Leave Types', href: '/hrms/leave-types', roles: ['super_admin', 'company_admin'] },
-      { title: 'Payroll', href: '/hrms/payroll', roles: undefined },
-      { title: 'User Management', href: '/user-management', roles: ['super_admin', 'company_admin'], children: [
-        { title: 'Users', href: '/users', roles: undefined },
-        { title: 'Roles', href: '/roles', roles: undefined },
-        { title: 'Permissions', href: '/users/permissions', roles: undefined },
+      { title: 'Employees', href: '/hrms/employees', requiredPermissions: ['hrms:employees:view', 'hrms:employees:read'] },
+      { title: 'Departments', href: '/hrms/departments', requiredPermissions: ['hrms:departments:view', 'hrms:departments:read'] },
+      { title: 'Attendance', href: '/hrms/attendance', requiredPermissions: ['hrms:attendance:view', 'hrms:attendance:read'] },
+      { title: 'Leave Requests', href: '/hrms/leave-requests', requiredPermissions: ['hrms:leave:view', 'hrms:leave:read'] },
+      { title: 'Leave Configuration', href: '/hrms/leave-config', requiredPermissions: ['hrms:leave:config'], roles: ['super_admin', 'company_admin'] },
+      { title: 'Custom Leave Types', href: '/hrms/leave-types', requiredPermissions: ['hrms:leave:config'], roles: ['super_admin', 'company_admin'] },
+      { title: 'Payroll', href: '/hrms/payroll', requiredPermissions: ['hrms:payroll:view', 'hrms:payroll:read'] },
+      { title: 'User Management', href: '/user-management', requiredPermissions: ['admin:users:view', 'admin:users:read'], roles: ['super_admin', 'company_admin'], children: [
+        { title: 'Users', href: '/users', requiredPermissions: ['admin:users:view', 'admin:users:read'] },
+        { title: 'Roles', href: '/roles', requiredPermissions: ['admin:roles:view', 'admin:roles:read'] },
+        { title: 'Permissions', href: '/users/permissions', requiredPermissions: ['admin:permissions:view', 'admin:permissions:read'] },
       ]},
     ],
   },
@@ -95,30 +101,35 @@ const menuItems = [
     title: 'Kanban',
     icon: Kanban,
     href: '/kanban',
+    requiredPermissions: ['kanban:view', 'kanban:read'],
     roles: ['super_admin', 'company_admin', 'manager'],
   },
   {
     title: 'Companies',
     icon: Building2,
     href: '/companies',
+    requiredPermissions: ['admin:companies:view', 'admin:companies:read'],
     roles: ['super_admin', 'company_admin'],
   },
   {
     title: 'Notifications',
     icon: Bell,
     href: '/notifications',
+    requiredPermissions: ['admin:notifications:view'],
     roles: ['super_admin'],
   },
   {
     title: 'Import/Export',
     icon: Download,
     href: '/import-export',
+    requiredPermissions: ['admin:import:view', 'admin:export:view'],
     roles: ['super_admin', 'company_admin'],
   },
   {
     title: 'Settings',
     icon: Settings,
     href: '/settings',
+    requiredPermissions: ['admin:settings:view', 'admin:settings:read'],
     roles: ['super_admin', 'company_admin'],
   },
 ];
@@ -144,6 +155,7 @@ interface SidebarProps {
 export function Sidebar({ isMobileOpen: externalIsMobileOpen, onMobileOpenChange }: SidebarProps = {}) {
   const pathname = usePathname();
   const { user, logout, isSuperAdmin } = useAuthStore();
+  const { hasPermission, hasAnyPermission, hasModuleAccess } = usePermissions();
   const isMobile = useIsMobile();
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [internalIsMobileOpen, setInternalIsMobileOpen] = useState(false);
@@ -190,8 +202,30 @@ export function Sidebar({ isMobileOpen: externalIsMobileOpen, onMobileOpenChange
 
   const filteredMenuItems = menuItems.filter((item) => {
     if (!user) return false;
+    
+    // Super Admin sees everything
     if (isSuperAdmin()) return true;
-    return item.roles.includes(user.role.slug);
+    
+    // Check permissions first (preferred method)
+    if (item.module) {
+      // If module is specified, check if user has any permission in that module
+      if (hasModuleAccess(item.module)) {
+        return true;
+      }
+    } else if (item.requiredPermissions && item.requiredPermissions.length > 0) {
+      // Check if user has any of the required permissions
+      if (hasAnyPermission(item.requiredPermissions)) {
+        return true;
+      }
+    }
+    
+    // Fallback to role-based check for backward compatibility
+    if (item.roles && item.roles.length > 0) {
+      return item.roles.includes(user.role.slug);
+    }
+    
+    // If no permissions or roles specified, show it (e.g., Dashboard)
+    return true;
   });
 
   const toggleExpand = (href: string) => {
@@ -299,7 +333,15 @@ export function Sidebar({ isMobileOpen: externalIsMobileOpen, onMobileOpenChange
                   {item.children?.map((child) => {
                     const childActive = pathname === child.href || pathname?.startsWith(child.href + '/');
                     const hasGrandChildren = child.children && child.children.length > 0;
-                    // Filter children by roles if specified
+                    
+                    // Filter children by permissions first
+                    if (child.requiredPermissions && child.requiredPermissions.length > 0) {
+                      if (!isSuperAdmin() && !hasAnyPermission(child.requiredPermissions)) {
+                        return null;
+                      }
+                    }
+                    
+                    // Filter children by roles if specified (fallback)
                     if (child.roles) {
                       if (!user) return null;
                       if (!isSuperAdmin() && !child.roles.includes(user.role.slug)) {
@@ -316,6 +358,15 @@ export function Sidebar({ isMobileOpen: externalIsMobileOpen, onMobileOpenChange
                             <div className="ml-4 space-y-1">
                               {child.children?.map((grandChild: any) => {
                                 const grandChildActive = pathname === grandChild.href || pathname?.startsWith(grandChild.href + '/');
+                                
+                                // Filter grand children by permissions first
+                                if (grandChild.requiredPermissions && grandChild.requiredPermissions.length > 0) {
+                                  if (!isSuperAdmin() && !hasAnyPermission(grandChild.requiredPermissions)) {
+                                    return null;
+                                  }
+                                }
+                                
+                                // Filter grand children by roles if specified (fallback)
                                 if (grandChild.roles) {
                                   if (!user) return null;
                                   if (!isSuperAdmin() && Array.isArray(grandChild.roles) && !grandChild.roles.includes(user.role.slug)) {

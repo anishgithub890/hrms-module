@@ -33,6 +33,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useRealtime } from '@/lib/contexts/realtime-context';
+import { PermissionGuard } from '@/components/auth/permission-guard';
 
 export default function AttendancePage() {
   const { user, isCompanyAdmin, isSuperAdmin } = useAuth();
@@ -335,8 +336,9 @@ export default function AttendancePage() {
   const canCheckInOut = currentEmployee && !canManageAttendance;
 
   return (
-    <MainLayout>
-      <div className="space-y-6">
+    <PermissionGuard requiredPermissions={['hrms:attendance:view', 'hrms:attendance:read']}>
+      <MainLayout>
+        <div className="space-y-6">
         <div className="flex items-center justify-between">
           <div>
             <div className="flex items-center gap-3">
@@ -547,6 +549,7 @@ export default function AttendancePage() {
         )}
       </div>
     </MainLayout>
+    </PermissionGuard>
   );
 }
 

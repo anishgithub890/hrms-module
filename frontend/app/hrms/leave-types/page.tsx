@@ -31,6 +31,7 @@ import { LeaveType } from '@/lib/types';
 import toast from 'react-hot-toast';
 import { useAuth } from '@/hooks/use-auth';
 import { Plus, Edit, Trash2, Calendar, Info, ChevronDown, ChevronUp } from 'lucide-react';
+import { PermissionGuard } from '@/components/auth/permission-guard';
 import { Badge } from '@/components/ui/badge';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 
@@ -176,34 +177,25 @@ export default function LeaveTypesPage() {
     }
   };
 
-  if (!canManage) {
-    return (
-      <MainLayout>
-        <div className="flex items-center justify-center h-96">
-          <div className="text-center">
-            <p className="text-muted-foreground">You do not have permission to access this page</p>
-          </div>
-        </div>
-      </MainLayout>
-    );
-  }
-
   if (loading) {
     return (
-      <MainLayout>
-        <div className="flex items-center justify-center h-96">
-          <div className="text-center">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto"></div>
-            <p className="mt-4 text-muted-foreground">Loading leave types...</p>
+      <PermissionGuard requiredPermissions={['hrms:leave:config']}>
+        <MainLayout>
+          <div className="flex items-center justify-center h-96">
+            <div className="text-center">
+              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto"></div>
+              <p className="mt-4 text-muted-foreground">Loading leave types...</p>
+            </div>
           </div>
-        </div>
-      </MainLayout>
+        </MainLayout>
+      </PermissionGuard>
     );
   }
 
   return (
-    <MainLayout>
-      <div className="space-y-6">
+    <PermissionGuard requiredPermissions={['hrms:leave:config']}>
+      <MainLayout>
+        <div className="space-y-6">
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-3xl font-bold tracking-tight flex items-center gap-3">
@@ -606,6 +598,7 @@ export default function LeaveTypesPage() {
         </AlertDialog>
       </div>
     </MainLayout>
+    </PermissionGuard>
   );
 }
 

@@ -32,6 +32,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { useCurrency } from '@/lib/contexts/currency-context';
 import { useAuth } from '@/hooks/use-auth';
 import { useRealtime } from '@/lib/contexts/realtime-context';
+import { PermissionGuard } from '@/components/auth/permission-guard';
 
 export default function AccountsPage() {
   const { formatCurrency, currency: defaultCurrency } = useCurrency();
@@ -238,8 +239,9 @@ export default function AccountsPage() {
   const totalEmployees = accounts.reduce((sum, acc) => sum + (acc.employeeCount || 0), 0);
 
   return (
-    <MainLayout>
-      <div className="space-y-6">
+    <PermissionGuard requiredPermissions={['crm:accounts:view', 'crm:accounts:read']}>
+      <MainLayout>
+        <div className="space-y-6">
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-3xl font-bold tracking-tight">Accounts</h1>
@@ -376,6 +378,7 @@ export default function AccountsPage() {
         </Dialog>
       </div>
     </MainLayout>
+    </PermissionGuard>
   );
 }
 

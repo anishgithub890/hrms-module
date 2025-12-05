@@ -66,6 +66,7 @@ model User {
   createdNotifications  Notification[]    @relation("NotificationCreator")
   createdFollowups      LeadFollowup[]    @relation("FollowupCreator")
   delegatedLeads        LeadDelegation[]  @relation("LeadDelegation")
+  companyAdminPermissions CompanyAdminPermission[] @relation("CompanyAdminPermissions")
 
   @@index([companyId])
   @@index([email])
@@ -161,6 +162,7 @@ model Company {
   products              Product[]
   notifications         Notification[]
   leadFollowups         LeadFollowup[]
+  companyAdminPermissions CompanyAdminPermission[]
 
   @@index([slug])
   @@index([email])
@@ -190,16 +192,18 @@ model Role {
 }
 
 model Permission {
-  id          String   @id @default(cuid())
-  name        String   @unique
-  slug        String   @unique
-  module      String // crm, hrms, admin, etc.
-  description String?
-  createdAt   DateTime @default(now())
+  id                   String   @id @default(cuid())
+  name                 String   @unique
+  slug                 String   @unique
+  module               String // crm, hrms, admin, etc.
+  description          String?
+  createdBySuperAdmin  Boolean  @default(false) // Track if created by Super Admin
+  createdAt            DateTime @default(now())
 
   // Relations
-  rolePermissions RolePermission[]
-  userPermissions UserPermission[]
+  rolePermissions         RolePermission[]
+  userPermissions        UserPermission[]
+  companyAdminPermissions CompanyAdminPermission[]
 
   @@map("permissions")
 }
@@ -223,6 +227,7 @@ model UserPermission {
   id           String   @id @default(cuid())
   userId       String
   permissionId String
+  assignedBy   String?  // User ID who assigned this permission (Company Admin)
   createdAt    DateTime @default(now())
 
   // Relations
@@ -232,6 +237,25 @@ model UserPermission {
   @@unique([userId, permissionId])
   @@index([userId])
   @@map("user_permissions")
+}
+
+model CompanyAdminPermission {
+  id           String   @id @default(cuid())
+  companyId    String
+  adminId      String   // User ID of the Company Admin
+  permissionId String
+  assignedBy   String?  // User ID who assigned this permission (Super Admin)
+  createdAt    DateTime @default(now())
+
+  // Relations
+  company    Company    @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  admin      User       @relation("CompanyAdminPermissions", fields: [adminId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, adminId, permissionId])
+  @@index([companyId])
+  @@index([adminId])
+  @@map("company_admin_permissions")
 }
 
 // ==================== CRM MODULES ====================

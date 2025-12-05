@@ -39,6 +39,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { useRealtime } from '@/lib/contexts/realtime-context';
 import { LeadFollowup } from '@/lib/types';
 import { MultiSelect } from '@/components/ui/multi-select';
+import { PermissionGuard } from '@/components/auth/permission-guard';
 
 export default function LeadsPage() {
   const { formatCurrency, currency: defaultCurrency, currencies, convertCurrency, getExchangeRate, isLoading: currencyLoading, reloadCurrency } = useCurrency();
@@ -964,8 +965,9 @@ export default function LeadsPage() {
   ];
 
   return (
-    <MainLayout>
-      <div className="space-y-6">
+    <PermissionGuard requiredPermissions={['crm:leads:view', 'crm:leads:read']}>
+      <MainLayout>
+        <div className="space-y-6">
         <div className="flex items-center justify-between">
           <div>
             <div className="flex items-center gap-3">
@@ -1357,6 +1359,7 @@ export default function LeadsPage() {
         </Dialog>
       </div>
     </MainLayout>
+    </PermissionGuard>
   );
 }
 

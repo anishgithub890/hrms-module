@@ -28,6 +28,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { DepartmentForm } from '@/components/hrms/department-form';
 import { useAuth } from '@/hooks/use-auth';
+import { PermissionGuard } from '@/components/auth/permission-guard';
 
 export default function DepartmentsPage() {
   const { isCompanyAdmin, isSuperAdmin } = useAuth();
@@ -137,8 +138,9 @@ export default function DepartmentsPage() {
   ];
 
   return (
-    <MainLayout>
-      <div className="space-y-6">
+    <PermissionGuard requiredPermissions={['hrms:departments:view', 'hrms:departments:read']}>
+      <MainLayout>
+        <div className="space-y-6">
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-3xl font-bold">Departments</h1>
@@ -200,6 +202,7 @@ export default function DepartmentsPage() {
         )}
       </div>
     </MainLayout>
+    </PermissionGuard>
   );
 }
 

@@ -14,12 +14,32 @@ export const checkPermission = (permissionSlug: string) => {
         throw new AppError('Authentication required', 401);
       }
 
-      // Super admin and company admin have all permissions for their company
-      if (authReq.user.isSuperAdmin || authReq.user.isCompanyAdmin) {
+      // Super admin has all permissions (bypass)
+      if (authReq.user.isSuperAdmin) {
         return next();
       }
 
-      // Check if user has the permission through role
+      // Company Admin: Check if they have been assigned this permission by Super Admin
+      if (authReq.user.isCompanyAdmin) {
+        const companyAdminPermission = await prisma.companyAdminPermission.findFirst({
+          where: {
+            companyId: authReq.user.companyId,
+            adminId: authReq.user.id,
+            permission: {
+              slug: permissionSlug,
+            },
+          },
+        });
+
+        if (companyAdminPermission) {
+          return next();
+        }
+
+        // Company Admin doesn't have this permission
+        throw new AppError('Insufficient permissions', 403);
+      }
+
+      // Regular User: Check if they have the permission through role
       const rolePermission = await prisma.rolePermission.findFirst({
         where: {
           roleId: authReq.user.roleId,
