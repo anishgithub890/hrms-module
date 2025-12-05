@@ -7,7 +7,7 @@ import { DataTable } from '@/components/ui/data-table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
-import { Plus, Bell, Edit, Trash2, AlertCircle, Info, CheckCircle, XCircle, AlertTriangle } from 'lucide-react';
+import { Plus, Bell, AlertCircle, Info, CheckCircle, XCircle, AlertTriangle } from 'lucide-react';
 import { notificationApi, Notification } from '@/lib/api/notification';
 import toast from 'react-hot-toast';
 import { useAuth } from '@/hooks/use-auth';
@@ -113,6 +113,7 @@ export default function NotificationsPage() {
   // All users can view notifications, but only super admins can manage them
 
   // Columns for regular users (read-only, simplified view)
+  // NOTE: No actions column - company admins and users cannot manage notifications
   const userColumns = [
     {
       key: 'title',
@@ -170,6 +171,7 @@ export default function NotificationsPage() {
   ];
 
   // Columns for super admins (full management view)
+  // NOTE: Includes actions column (Edit/Delete) - only visible to super admins in table view
   const adminColumns = [
     {
       key: 'title',
@@ -242,31 +244,11 @@ export default function NotificationsPage() {
         </div>
       ),
     },
-    {
-      key: 'actions',
-      header: 'Actions',
-      render: (row: Notification) => (
-        <div className="flex items-center gap-2">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => handleEdit(row)}
-          >
-            <Edit className="h-4 w-4" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => handleDeleteClick(row)}
-            className="text-destructive"
-          >
-            <Trash2 className="h-4 w-4" />
-          </Button>
-        </div>
-      ),
-    },
+    // Actions column is automatically added by DataTable when onEdit and onDelete props are provided
   ];
 
+  // Only super admins get adminColumns (with actions), others get userColumns (no actions)
+  // Company admins and users don't see table at all - they see cards instead
   const columns = isSuperAdmin() ? adminColumns : userColumns;
 
   return (
@@ -295,10 +277,13 @@ export default function NotificationsPage() {
         </div>
 
         {isSuperAdmin() ? (
+          // Super Admins see table view with management capabilities
           <DataTable
             data={notifications}
             columns={columns}
             loading={loading}
+            onEdit={handleEdit}
+            onDelete={handleDeleteClick}
             pagination={{
               page,
               limit: 10,
@@ -308,6 +293,7 @@ export default function NotificationsPage() {
             }}
           />
         ) : (
+          // Company Admins and Regular Users see the same card-based view (read-only)
           <div className="space-y-4">
             {loading ? (
               <div className="flex items-center justify-center py-12">
