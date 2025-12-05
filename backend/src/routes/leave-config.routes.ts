@@ -12,11 +12,11 @@ router.use(authenticate);
 // Get leave configuration
 router.get('/', leaveConfigController.getConfig);
 
-// Update leave configuration (company admin only)
-router.put('/', checkPermission('manage_company'), leaveConfigController.updateConfig);
+// Update leave configuration (requires leave config permission)
+router.put('/', checkPermission('hrms:leave:config'), leaveConfigController.updateConfig);
 
 // Accrue annual leave for employee
-router.post('/accrue/:employeeId', checkPermission('manage_hrms'), leaveConfigController.accrueAnnualLeave);
+router.post('/accrue/:employeeId', checkPermission('hrms:leave:config'), leaveConfigController.accrueAnnualLeave);
 
 export default router;
 

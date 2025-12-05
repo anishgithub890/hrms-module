@@ -13,8 +13,8 @@ router.use(authenticate);
 
 // Currency Management
 router.get('/list', currencyManagementController.getCurrencies);
-router.post('/initialize', checkPermission('settings.manage'), currencyManagementController.initializeCurrencies);
-router.post('/manage', checkPermission('settings.manage'), currencyManagementController.upsertCurrency);
+router.post('/initialize', checkPermission('admin:settings:read'), currencyManagementController.initializeCurrencies);
+router.post('/manage', checkPermission('admin:settings:read'), currencyManagementController.upsertCurrency);
 router.put('/:currencyCode/toggle', currencyManagementController.toggleCurrency);
 router.put('/:currencyCode/order', currencyManagementController.updateDisplayOrder);
 
@@ -22,8 +22,8 @@ router.put('/:currencyCode/order', currencyManagementController.updateDisplayOrd
 router.get('/rate', currencyController.getExchangeRate);
 router.post('/convert', currencyController.convertCurrency);
 router.get('/rates', currencyController.getExchangeRates);
-router.post('/rate', checkPermission('settings.manage'), currencyController.upsertExchangeRate);
-router.post('/fetch-latest', checkPermission('settings.manage'), currencyController.fetchLatestRates);
+router.post('/rate', checkPermission('admin:settings:read'), currencyController.upsertExchangeRate);
+router.post('/fetch-latest', checkPermission('admin:settings:read'), currencyController.fetchLatestRates);
 
 export default router;
 

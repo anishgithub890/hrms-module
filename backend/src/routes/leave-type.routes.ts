@@ -12,10 +12,10 @@ router.use(authenticate);
 // Get leave types (all users)
 router.get('/', leaveTypeController.getLeaveTypes);
 
-// Create, update, delete (company admin only)
-router.post('/', checkPermission('manage_company'), leaveTypeController.createLeaveType);
-router.put('/:id', checkPermission('manage_company'), leaveTypeController.updateLeaveType);
-router.delete('/:id', checkPermission('manage_company'), leaveTypeController.deleteLeaveType);
+// Create, update, delete (requires leave config permission)
+router.post('/', checkPermission('hrms:leave:config'), leaveTypeController.createLeaveType);
+router.put('/:id', checkPermission('hrms:leave:config'), leaveTypeController.updateLeaveType);
+router.delete('/:id', checkPermission('hrms:leave:config'), leaveTypeController.deleteLeaveType);
 
 export default router;
 

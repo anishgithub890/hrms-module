@@ -1,6 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
+import { useState, useEffect } from 'react';
 import { usePermissions } from '@/hooks/use-permissions';
 import { useAuthStore } from '@/lib/store/auth-store';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -19,6 +20,12 @@ interface PermissionGuardProps {
  * Protects routes/components by checking user permissions
  * Shows dynamic "Access Denied" message on the current page instead of redirecting
  * This component should be used INSIDE MainLayout to show the message within the page context
+ * 
+ * IMPORTANT: Only shows permission guard after:
+ * 1. Component is mounted (client-side only)
+ * 2. User is authenticated
+ * 3. Permissions are loaded
+ * 4. Permission check is complete
  */
 export function PermissionGuard({
   children,
@@ -27,11 +34,35 @@ export function PermissionGuard({
   fallback,
 }: PermissionGuardProps) {
   const router = useRouter();
-  const { hasPermission, hasAnyPermission, hasModuleAccess, isLoading } = usePermissions();
-  const { user, isSuperAdmin } = useAuthStore();
+  const [mounted, setMounted] = useState(false);
+  const { hasPermission, hasAnyPermission, hasModuleAccess, isLoading: permissionsLoading, permissions } = usePermissions();
+  const { user, isAuthenticated, isLoading: authLoading, isSuperAdmin } = useAuthStore();
 
-  // Show loading state
-  if (isLoading) {
+  // Ensure component only renders permission checks on client-side
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  // During SSR or before mount, render children to avoid hydration mismatch
+  // MainLayout will handle authentication redirects
+  if (!mounted) {
+    return <>{children}</>;
+  }
+
+  // Don't show anything if user is not authenticated or auth is loading
+  // Let MainLayout handle authentication redirect
+  if (authLoading || !isAuthenticated || !user) {
+    return null;
+  }
+
+  // Show loading state if:
+  // 1. Permissions are currently loading
+  // 2. Permissions haven't been fetched yet (empty array means not loaded)
+  // We need to wait for permissions to be loaded before checking
+  // Only check if we have a user and permissions should exist
+  const shouldWaitForPermissions = user && (permissionsLoading || (permissions.length === 0 && !permissionsLoading));
+  
+  if (shouldWaitForPermissions) {
     return (
       <div className="flex h-[calc(100vh-8rem)] items-center justify-center">
         <div className="text-center">

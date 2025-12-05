@@ -15,9 +15,9 @@ router.get('/:countryCode', payrollConfigController.getConfig);
 // Get all configurations
 router.get('/', payrollConfigController.getAllConfigs);
 
-// Create or update configuration (requires admin permission)
-router.post('/', checkPermission('settings.manage'), payrollConfigController.upsertConfig);
-router.put('/:countryCode', checkPermission('settings.manage'), payrollConfigController.upsertConfig);
+// Create or update configuration (requires settings permission)
+router.post('/', checkPermission('admin:settings:read'), payrollConfigController.upsertConfig);
+router.put('/:countryCode', checkPermission('admin:settings:read'), payrollConfigController.upsertConfig);
 
 // Calculate tax
 router.post('/calculate-tax', payrollConfigController.calculateTax);
