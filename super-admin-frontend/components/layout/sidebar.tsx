@@ -11,6 +11,10 @@ import {
   LogOut,
   Shield,
   X,
+  Users,
+  UserCog,
+  Lock,
+  Bell,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -39,9 +43,29 @@ const menuItems = [
     href: '/companies',
   },
   {
+    title: 'Users',
+    icon: Users,
+    href: '/users',
+  },
+  {
+    title: 'Roles',
+    icon: UserCog,
+    href: '/roles',
+  },
+  {
+    title: 'Permissions',
+    icon: Lock,
+    href: '/permissions',
+  },
+  {
     title: 'API Keys',
     icon: Key,
     href: '/api-keys',
+  },
+  {
+    title: 'Notifications',
+    icon: Bell,
+    href: '/notifications',
   },
   {
     title: 'Settings',

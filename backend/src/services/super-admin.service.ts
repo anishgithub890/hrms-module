@@ -1,0 +1,454 @@
+import prisma from '../config/database';
+import { AppError } from '../utils/errorHandler';
+import { PaginationParams } from '../types';
+import bcrypt from 'bcryptjs';
+
+export class SuperAdminService {
+  // Get system-wide statistics
+  async getSystemStats() {
+    const [
+      totalCompanies,
+      activeCompanies,
+      totalUsers,
+      activeUsers,
+      totalApiKeys,
+      activeApiKeys,
+      companiesThisMonth,
+      usersThisMonth,
+    ] = await Promise.all([
+      prisma.company.count({ where: { deletedAt: null } }),
+      prisma.company.count({ where: { isActive: true, deletedAt: null } }),
+      prisma.user.count(),
+      prisma.user.count({ where: { isActive: true } }),
+      prisma.apiKey.count(),
+      prisma.apiKey.count({ where: { status: 'active' } }),
+      prisma.company.count({
+        where: {
+          createdAt: {
+            gte: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
+          },
+          deletedAt: null,
+        },
+      }),
+      prisma.user.count({
+        where: {
+          createdAt: {
+            gte: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
+          },
+        },
+      }),
+    ]);
+
+    return {
+      totalCompanies,
+      activeCompanies,
+      totalUsers,
+      activeUsers,
+      totalApiKeys,
+      activeApiKeys,
+      companiesThisMonth,
+      usersThisMonth,
+    };
+  }
+
+  // Get all users across all companies (Super Admin only)
+  async getAllUsers(pagination: PaginationParams, filters: any = {}) {
+    const { page, limit, sortBy, sortOrder } = pagination;
+    const skip = ((page || 1) - 1) * (limit || 10);
+
+    const where: any = {};
+
+    if (filters.search) {
+      where.OR = [
+        { email: { contains: filters.search } },
+        { firstName: { contains: filters.search } },
+        { lastName: { contains: filters.search } },
+      ];
+    }
+
+    if (filters.isActive !== undefined) {
+      where.isActive = filters.isActive;
+    }
+
+    if (filters.companyId) {
+      where.companyId = filters.companyId;
+    }
+
+    if (filters.isSuperAdmin !== undefined) {
+      where.isSuperAdmin = filters.isSuperAdmin;
+    }
+
+    if (filters.isCompanyAdmin !== undefined) {
+      where.isCompanyAdmin = filters.isCompanyAdmin;
+    }
+
+    const orderBy: any = {};
+    if (sortBy) {
+      orderBy[sortBy] = sortOrder || 'desc';
+    } else {
+      orderBy.createdAt = 'desc';
+    }
+
+    const [users, total] = await Promise.all([
+      prisma.user.findMany({
+        where,
+        skip,
+        take: limit || 10,
+        orderBy,
+        include: {
+          company: {
+            select: {
+              id: true,
+              name: true,
+              slug: true,
+            },
+          },
+          role: {
+            select: {
+              id: true,
+              name: true,
+              slug: true,
+            },
+          },
+        },
+      }),
+      prisma.user.count({ where }),
+    ]);
+
+    return { users, total };
+  }
+
+  // Get user by ID (Super Admin can view any user)
+  async getUserById(id: string) {
+    const user = await prisma.user.findUnique({
+      where: { id },
+      include: {
+        company: true,
+        role: true,
+      },
+    });
+
+    if (!user) {
+      throw new AppError('User not found', 404);
+    }
+
+    return user;
+  }
+
+  // Create user for any company (Super Admin only)
+  async createUser(data: {
+    email: string;
+    password: string;
+    firstName: string;
+    lastName: string;
+    phone?: string;
+    companyId: string;
+    roleId: string;
+  }) {
+    // Check if user already exists
+    const existingUser = await prisma.user.findUnique({
+      where: { email: data.email },
+    });
+
+    if (existingUser) {
+      throw new AppError('User with this email already exists', 400);
+    }
+
+    // Check company user limit
+    const company = await prisma.company.findUnique({
+      where: { id: data.companyId },
+    });
+
+    if (!company) {
+      throw new AppError('Company not found', 404);
+    }
+
+    if (company.currentUserCount >= company.maxUsers) {
+      throw new AppError('Company user limit reached', 403);
+    }
+
+    // Verify role belongs to company
+    const role = await prisma.role.findFirst({
+      where: {
+        id: data.roleId,
+        companyId: data.companyId,
+      },
+    });
+
+    if (!role) {
+      throw new AppError('Role not found or does not belong to this company', 404);
+    }
+
+    // Determine admin status based on role slug
+    const isSuperAdmin = role.slug === 'super_admin';
+    const isCompanyAdmin = role.slug === 'company_admin';
+
+    // Hash password
+    const hashedPassword = await bcrypt.hash(data.password, 10);
+
+    // Create user
+    const user = await prisma.user.create({
+      data: {
+        email: data.email,
+        password: hashedPassword,
+        firstName: data.firstName,
+        lastName: data.lastName,
+        phone: data.phone,
+        companyId: data.companyId,
+        roleId: data.roleId,
+        isSuperAdmin,
+        isCompanyAdmin,
+      },
+      include: {
+        company: true,
+        role: true,
+      },
+    });
+
+    // Update company user count
+    await prisma.company.update({
+      where: { id: data.companyId },
+      data: {
+        currentUserCount: {
+          increment: 1,
+        },
+      },
+    });
+
+    return user;
+  }
+
+  // Update user (Super Admin can update any user)
+  async updateUser(id: string, data: {
+    email?: string;
+    firstName?: string;
+    lastName?: string;
+    phone?: string;
+    companyId?: string;
+    roleId?: string;
+    isActive?: boolean;
+  }) {
+    const user = await this.getUserById(id);
+
+    // If updating email, check for duplicates
+    if (data.email && data.email !== user.email) {
+      const existingEmail = await prisma.user.findFirst({
+        where: {
+          email: data.email,
+          id: { not: id },
+        },
+      });
+
+      if (existingEmail) {
+        throw new AppError('User with this email already exists', 400);
+      }
+    }
+
+    // If updating company, check user limit
+    if (data.companyId && data.companyId !== user.companyId) {
+      const company = await prisma.company.findUnique({
+        where: { id: data.companyId },
+      });
+
+      if (!company) {
+        throw new AppError('Company not found', 404);
+      }
+
+      if (company.currentUserCount >= company.maxUsers) {
+        throw new AppError('Company user limit reached', 403);
+      }
+    }
+
+    // If updating role, verify it belongs to the company
+    if (data.roleId) {
+      const targetCompanyId = data.companyId || user.companyId;
+      const role = await prisma.role.findFirst({
+        where: {
+          id: data.roleId,
+          companyId: targetCompanyId,
+        },
+      });
+
+      if (!role) {
+        throw new AppError('Role not found or does not belong to this company', 404);
+      }
+
+      // Update admin status based on role
+      const isSuperAdmin = role.slug === 'super_admin';
+      const isCompanyAdmin = role.slug === 'company_admin';
+      data = { ...data, isSuperAdmin, isCompanyAdmin } as any;
+    }
+
+    const updatedUser = await prisma.user.update({
+      where: { id },
+      data,
+      include: {
+        company: true,
+        role: true,
+      },
+    });
+
+    // Update company user counts if company changed
+    if (data.companyId && data.companyId !== user.companyId) {
+      await Promise.all([
+        prisma.company.update({
+          where: { id: user.companyId },
+          data: { currentUserCount: { decrement: 1 } },
+        }),
+        prisma.company.update({
+          where: { id: data.companyId },
+          data: { currentUserCount: { increment: 1 } },
+        }),
+      ]);
+    }
+
+    return updatedUser;
+  }
+
+  // Delete user (Super Admin can delete any user except super admins)
+  async deleteUser(id: string) {
+    const user = await this.getUserById(id);
+
+    if (user.isSuperAdmin) {
+      throw new AppError('Cannot delete super admin user', 403);
+    }
+
+    await prisma.user.delete({
+      where: { id },
+    });
+
+    // Update company user count
+    await prisma.company.update({
+      where: { id: user.companyId },
+      data: {
+        currentUserCount: {
+          decrement: 1,
+        },
+      },
+    });
+
+    return { message: 'User deleted successfully' };
+  }
+
+  // Get all roles across all companies
+  async getAllRoles(pagination: PaginationParams, filters: any = {}) {
+    const { page, limit, sortBy, sortOrder } = pagination;
+    const skip = ((page || 1) - 1) * (limit || 10);
+
+    const where: any = {};
+
+    if (filters.search) {
+      where.OR = [
+        { name: { contains: filters.search } },
+        { slug: { contains: filters.search } },
+      ];
+    }
+
+    if (filters.companyId) {
+      where.companyId = filters.companyId;
+    }
+
+    const orderBy: any = {};
+    if (sortBy) {
+      orderBy[sortBy] = sortOrder || 'desc';
+    } else {
+      orderBy.createdAt = 'desc';
+    }
+
+    const [roles, total] = await Promise.all([
+      prisma.role.findMany({
+        where,
+        skip,
+        take: limit || 10,
+        orderBy,
+        include: {
+          company: {
+            select: {
+              id: true,
+              name: true,
+              slug: true,
+            },
+          },
+          _count: {
+            select: {
+              users: true,
+            },
+          },
+        },
+      }),
+      prisma.role.count({ where }),
+    ]);
+
+    return { roles, total };
+  }
+
+  // Get all permissions
+  async getAllPermissions(pagination: PaginationParams, filters: any = {}) {
+    const { page, limit, sortBy, sortOrder } = pagination;
+    const skip = ((page || 1) - 1) * (limit || 10);
+
+    const where: any = {};
+
+    if (filters.search) {
+      where.OR = [
+        { name: { contains: filters.search } },
+        { slug: { contains: filters.search } },
+        { module: { contains: filters.search } },
+      ];
+    }
+
+    if (filters.module) {
+      where.module = filters.module;
+    }
+
+    const orderBy: any = {};
+    if (sortBy) {
+      orderBy[sortBy] = sortOrder || 'desc';
+    } else {
+      orderBy.createdAt = 'desc';
+    }
+
+    const [permissions, total] = await Promise.all([
+      prisma.permission.findMany({
+        where,
+        skip,
+        take: limit || 10,
+        orderBy,
+        include: {
+          _count: {
+            select: {
+              rolePermissions: true,
+              userPermissions: true,
+              companyAdminPermissions: true,
+            },
+          },
+        },
+      }),
+      prisma.permission.count({ where }),
+    ]);
+
+    return { permissions, total };
+  }
+
+  // Get roles for a specific company (for super admin)
+  async getCompanyRoles(companyId: string) {
+    const roles = await prisma.role.findMany({
+      where: {
+        companyId,
+      },
+      orderBy: {
+        name: 'asc',
+      },
+      select: {
+        id: true,
+        name: true,
+        slug: true,
+        description: true,
+        isSystem: true,
+      },
+    });
+
+    return roles;
+  }
+}
+

@@ -150,17 +150,19 @@ export default function ApiKeysPage() {
       key: 'apiKey',
       header: 'API Key',
       render: (row: ApiKey) => {
-        if (row.status === 'active' && row.plainKey) {
+        // Check both plainKey and plainApiKey for compatibility
+        const apiKey = row.plainKey || row.plainApiKey;
+        if (row.status === 'active' && apiKey) {
           return (
             <div className="flex items-center gap-2">
-              <code className="text-sm font-mono bg-muted px-2 py-1 rounded flex-shrink-0">
-                {row.plainKey}
+              <code className="text-sm font-mono bg-muted px-2 py-1 rounded break-all">
+                {apiKey}
               </code>
               <Button
                 size="sm"
                 variant="ghost"
-                onClick={() => copyToClipboard(row.plainKey || '')}
-                className="h-6 w-6 p-0"
+                onClick={() => copyToClipboard(apiKey || '')}
+                className="h-6 w-6 p-0 shrink-0"
                 title="Copy API key"
               >
                 <Copy className="h-3 w-3" />

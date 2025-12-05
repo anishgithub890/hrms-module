@@ -77,13 +77,14 @@ export default function CompaniesPage() {
       
       if (showTrash) {
         params.deleted = true;
+        params.isActive = false; // Show only inactive companies in trash
       }
       
       if (search) {
         params.search = search;
       }
       
-      if (statusFilter !== 'all') {
+      if (statusFilter !== 'all' && !showTrash) {
         params.isActive = statusFilter === 'active';
       }
       
@@ -445,7 +446,7 @@ export default function CompaniesPage() {
           <CardContent>
             <div className="flex gap-4 mb-4">
               <div className="flex-1">
-                <input
+                <Input
                   type="text"
                   placeholder="Search companies..."
                   value={search}
@@ -453,36 +454,39 @@ export default function CompaniesPage() {
                     setSearch(e.target.value);
                     setPage(1);
                   }}
-                  className="w-full px-3 py-2 border rounded-md"
                 />
               </div>
-              <Select value={statusFilter} onValueChange={(value) => {
-                setStatusFilter(value);
-                setPage(1);
-              }}>
-                <SelectTrigger className="w-[180px]">
-                  <SelectValue placeholder="Status" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Status</SelectItem>
-                  <SelectItem value="active">Active</SelectItem>
-                  <SelectItem value="inactive">Inactive</SelectItem>
-                </SelectContent>
-              </Select>
-              <Select value={planFilter} onValueChange={(value) => {
-                setPlanFilter(value);
-                setPage(1);
-              }}>
-                <SelectTrigger className="w-[180px]">
-                  <SelectValue placeholder="Plan" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Plans</SelectItem>
-                  <SelectItem value="basic">Basic</SelectItem>
-                  <SelectItem value="premium">Premium</SelectItem>
-                  <SelectItem value="enterprise">Enterprise</SelectItem>
-                </SelectContent>
-              </Select>
+              {!showTrash && (
+                <>
+                  <Select value={statusFilter} onValueChange={(value) => {
+                    setStatusFilter(value);
+                    setPage(1);
+                  }}>
+                    <SelectTrigger className="w-[180px]">
+                      <SelectValue placeholder="Status" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All Status</SelectItem>
+                      <SelectItem value="active">Active</SelectItem>
+                      <SelectItem value="inactive">Inactive</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <Select value={planFilter} onValueChange={(value) => {
+                    setPlanFilter(value);
+                    setPage(1);
+                  }}>
+                    <SelectTrigger className="w-[180px]">
+                      <SelectValue placeholder="Plan" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All Plans</SelectItem>
+                      <SelectItem value="basic">Basic</SelectItem>
+                      <SelectItem value="premium">Premium</SelectItem>
+                      <SelectItem value="enterprise">Enterprise</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </>
+              )}
             </div>
             <DataTable
               columns={columns}
