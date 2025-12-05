@@ -18,6 +18,7 @@ import permissionRoutes from './permission.routes';
 import twoFactorRoutes from './twoFactor.routes';
 import sessionRoutes from './session.routes';
 import notificationRoutes from './notification.routes';
+import apiKeyRoutes from './api-key.routes';
 
 const router = Router();
 
@@ -41,6 +42,7 @@ router.use('/permissions', permissionRoutes);
 router.use('/two-factor', twoFactorRoutes);
 router.use('/sessions', sessionRoutes);
 router.use('/notifications', notificationRoutes);
+router.use('/api-keys', apiKeyRoutes);
 
 export default router;
 

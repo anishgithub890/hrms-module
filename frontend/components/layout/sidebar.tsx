@@ -119,6 +119,13 @@ const menuItems = [
     roles: ['super_admin', 'company_admin', 'manager', 'employee'], // All user types can view
   },
   {
+    title: 'API Keys',
+    icon: Key,
+    href: '/api-keys',
+    requiredPermissions: [], // Will be checked in the page component
+    roles: ['super_admin', 'company_admin'],
+  },
+  {
     title: 'Import/Export',
     icon: Download,
     href: '/import-export',

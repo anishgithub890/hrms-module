@@ -259,6 +259,9 @@ DELETE et FROM `email_templates` et
 INNER JOIN `users` u ON et.`createdById` = u.`id`
 WHERE u.`id` LIKE 'user_%' OR u.`id` LIKE 'super_admin_%';
 
+-- Delete API keys
+DELETE FROM `api_keys`;
+
 -- Delete notifications by pattern first, then by createdBy
 DELETE FROM `notifications` WHERE `id` LIKE 'notif_%';
 DELETE n FROM `notifications` n

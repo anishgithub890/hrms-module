@@ -4,6 +4,7 @@ import { AuthRequest } from '../types';
 import { AppError } from '../utils/errorHandler';
 import { PrismaClient } from '@prisma/client';
 import { sendError } from '../utils/response';
+import { authenticateApiKey } from './api-key-auth';
 
 const prisma = new PrismaClient();
 
@@ -16,7 +17,18 @@ export const authenticate = async (
   try {
     const authHeader = req.headers.authorization;
 
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    if (!authHeader) {
+      throw new AppError('Authentication required', 401);
+    }
+
+    // Check if it's an API key (starts with sk_live_)
+    if (authHeader.startsWith('sk_live_') || (!authHeader.startsWith('Bearer ') && authHeader.length > 20)) {
+      // Try API key authentication
+      return authenticateApiKey(req, res, next);
+    }
+
+    // Otherwise, try JWT token authentication
+    if (!authHeader.startsWith('Bearer ')) {
       throw new AppError('Authentication required', 401);
     }
 

@@ -67,6 +67,8 @@ model User {
   createdFollowups      LeadFollowup[]    @relation("FollowupCreator")
   delegatedLeads        LeadDelegation[]  @relation("LeadDelegation")
   companyAdminPermissions CompanyAdminPermission[] @relation("CompanyAdminPermissions")
+  requestedApiKeys      ApiKey[]          @relation("ApiKeyRequester")
+  generatedApiKeys      ApiKey[]          @relation("ApiKeyGenerator")
 
   @@index([companyId])
   @@index([email])
@@ -163,6 +165,7 @@ model Company {
   notifications         Notification[]
   leadFollowups         LeadFollowup[]
   companyAdminPermissions CompanyAdminPermission[]
+  apiKeys               ApiKey[]
 
   @@index([slug])
   @@index([email])
@@ -1622,4 +1625,36 @@ model Notification {
   @@index([endDate])
   @@index([createdById])
   @@map("notifications")
+}
+
+// ==================== API KEY MANAGEMENT ====================
+
+model ApiKey {
+  id            String    @id @default(cuid())
+  keyHash       String    @unique // Hashed API key (never store plain key)
+  plainKeyEncrypted String? // Encrypted plain key for display (optional)
+  name          String? // Optional name/description for the API key
+  companyId     String
+  requestedById String // Company admin who requested API access
+  generatedById String? // Super admin who generated the key
+  status        String    @default("pending") // pending, approved, active, expired, revoked
+  expiresAt     DateTime? // Expiration date (null = no expiration)
+  lastUsedAt    DateTime? // Last time the API key was used
+  requestDate   DateTime  @default(now())
+  approvedAt    DateTime?
+  revokedAt     DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  // Relations
+  company      Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  requestedBy  User    @relation("ApiKeyRequester", fields: [requestedById], references: [id], onDelete: Cascade)
+  generatedBy  User?   @relation("ApiKeyGenerator", fields: [generatedById], references: [id], onDelete: SetNull)
+
+  @@index([companyId])
+  @@index([requestedById])
+  @@index([status])
+  @@index([expiresAt])
+  @@index([keyHash])
+  @@map("api_keys")
 }

@@ -869,6 +869,33 @@ CREATE TABLE IF NOT EXISTS `notifications` (
   KEY `notifications_createdById_idx` (`createdById`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- ==================== API KEY MANAGEMENT ====================
+
+CREATE TABLE IF NOT EXISTS `api_keys` (
+  `id` VARCHAR(191) NOT NULL,
+  `keyHash` VARCHAR(191) NOT NULL,
+  `plainKeyEncrypted` VARCHAR(500) NULL,
+  `name` VARCHAR(191) NULL,
+  `companyId` VARCHAR(191) NOT NULL,
+  `requestedById` VARCHAR(191) NOT NULL,
+  `generatedById` VARCHAR(191) NULL,
+  `status` VARCHAR(191) NOT NULL DEFAULT 'pending',
+  `expiresAt` DATETIME(3) NULL,
+  `lastUsedAt` DATETIME(3) NULL,
+  `requestDate` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `approvedAt` DATETIME(3) NULL,
+  `revokedAt` DATETIME(3) NULL,
+  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `updatedAt` DATETIME(3) NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `api_keys_keyHash_key` (`keyHash`),
+  KEY `api_keys_companyId_idx` (`companyId`),
+  KEY `api_keys_requestedById_idx` (`requestedById`),
+  KEY `api_keys_status_idx` (`status`),
+  KEY `api_keys_expiresAt_idx` (`expiresAt`),
+  KEY `api_keys_keyHash_idx` (`keyHash`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- ==================== CURRENCY MANAGEMENT ====================
 
 CREATE TABLE IF NOT EXISTS `currency_exchange_rates` (
@@ -1471,6 +1498,67 @@ DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `notifications` ADD CONSTRAINT `notifications_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
 ALTER TABLE `notifications` ADD CONSTRAINT `notifications_targetCompanyId_fkey` FOREIGN KEY (`targetCompanyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- API Keys
+SET @tablename = 'api_keys';
+SET @constraintname = 'api_keys_companyId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
+   WHERE TABLE_SCHEMA = @dbname 
+   AND TABLE_NAME = @tablename 
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+SET @constraintname = 'api_keys_requestedById_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
+   WHERE TABLE_SCHEMA = @dbname 
+   AND TABLE_NAME = @tablename 
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+SET @constraintname = 'api_keys_generatedById_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
+   WHERE TABLE_SCHEMA = @dbname 
+   AND TABLE_NAME = @tablename 
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `api_keys` ADD CONSTRAINT `api_keys_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE `api_keys` ADD CONSTRAINT `api_keys_requestedById_fkey` FOREIGN KEY (`requestedById`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE `api_keys` ADD CONSTRAINT `api_keys_generatedById_fkey` FOREIGN KEY (`generatedById`) REFERENCES `users`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- ==================== API KEYS MIGRATIONS ====================
+-- Add plainKeyEncrypted column to api_keys table if it doesn't exist
+SET @tablename = 'api_keys';
+SET @columnname = 'plainKeyEncrypted';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND COLUMN_NAME = @columnname) > 0,
+  'SELECT 1;',
+  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(500) NULL AFTER `keyHash`;')
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
 
 -- Payrolls - Add missing columns if table already exists (migration support)
 SET @tablename = 'payrolls';
