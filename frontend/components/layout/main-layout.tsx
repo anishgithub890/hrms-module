@@ -18,6 +18,17 @@ export function MainLayout({ children }: { children: React.ReactNode }) {
     setMounted(true);
     // Check authentication status on mount
     checkAuth();
+    
+    // Listen for login event to refresh auth state
+    const handleLogin = () => {
+      console.log('Login event detected: refreshing auth state');
+      checkAuth();
+    };
+    
+    window.addEventListener('login', handleLogin);
+    return () => {
+      window.removeEventListener('login', handleLogin);
+    };
   }, [checkAuth]);
 
   // Prevent hydration mismatch by not rendering until mounted

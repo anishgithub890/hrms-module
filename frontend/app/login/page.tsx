@@ -82,7 +82,15 @@ function LoginForm() {
         const redirectUrl = typeof window !== 'undefined' 
           ? new URLSearchParams(window.location.search).get('redirect') || '/dashboard'
           : '/dashboard';
-        router.push(redirectUrl);
+        
+        // Trigger login event immediately to notify contexts (before navigation)
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new Event('login'));
+        }
+        
+        // Use window.location.href for instant full page reload with fresh data
+        // This ensures all contexts, router cache, and data are completely refreshed
+        window.location.href = redirectUrl;
       }
     } catch (err: any) {
       const errorMessage = err.response?.data?.message || 'Login failed. Please try again.';
@@ -113,7 +121,15 @@ function LoginForm() {
       if ('user' in response && 'token' in response) {
         setAuth(response.user, response.token, response.refreshToken, watch('rememberMe'));
         toast.success('Login successful!');
-        router.push('/dashboard');
+        
+        // Trigger login event immediately to notify contexts (before navigation)
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new Event('login'));
+        }
+        
+        // Use window.location.href for instant full page reload with fresh data
+        // This ensures all contexts, router cache, and data are completely refreshed
+        window.location.href = '/dashboard';
       }
     } catch (err: any) {
       const errorMessage = err.response?.data?.message || 'Invalid 2FA code. Please try again.';

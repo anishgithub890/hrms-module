@@ -23,80 +23,59 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 
 export default function SettingsPage() {
   const { user, isCompanyAdmin, isSuperAdmin } = useAuth();
-  const { currencies, setCurrency, currency: currentCurrency, getExchangeRate, convertCurrency, reloadCurrency } = useCurrency();
+  const { currencies, setCurrency, currency: currentCurrency, getExchangeRate, convertCurrency, reloadCurrency, isLoading: currencyLoading } = useCurrency();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [currency, setCurrencyState] = useState('AED');
+  const [currency, setCurrencyState] = useState<string>('AED');
   const [showConvertDialog, setShowConvertDialog] = useState(false);
   const [pendingCurrency, setPendingCurrency] = useState<string | null>(null);
   const [exchangeRate, setExchangeRate] = useState<number | null>(null);
   const [converting, setConverting] = useState(false);
 
   const canManage = isCompanyAdmin() || isSuperAdmin();
-  const hasFetchedRef = useRef(false);
+  const hasInitializedRef = useRef(false);
 
+  // Wait for currency context to load, then sync currency state
   useEffect(() => {
-    // Only fetch once when user is available
-    if (user && !hasFetchedRef.current) {
-      const userCanManage = isCompanyAdmin() || isSuperAdmin();
-      // Get companyId from user.companyId or user.company.id
-      const userCompanyId = user?.companyId || user?.company?.id;
-      if (userCanManage && userCompanyId) {
-        fetchSettings();
-        hasFetchedRef.current = true;
-      } else {
-        // If user doesn't have permission, stop loading immediately
-        setLoading(false);
-        hasFetchedRef.current = true;
-      }
+    // Only initialize once when currency context is ready
+    if (!currencyLoading && currentCurrency && !hasInitializedRef.current) {
+      console.log('Settings: Initializing currency from context:', currentCurrency);
+      setCurrencyState(currentCurrency);
+      setLoading(false);
+      hasInitializedRef.current = true;
+    } else if (!currencyLoading && !currentCurrency && !hasInitializedRef.current) {
+      // Currency context loaded but no currency found, use default
+      console.log('Settings: No currency in context, using default');
+      setCurrencyState('AED');
+      setLoading(false);
+      hasInitializedRef.current = true;
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user]);
+  }, [currencyLoading, currentCurrency]);
 
-  // Fallback: Stop loading after 10 seconds if still loading
+  // Always sync with currency context when it changes (after initial load)
+  useEffect(() => {
+    if (hasInitializedRef.current && currentCurrency && currentCurrency !== currency) {
+      console.log('Settings: Syncing currency with context:', currentCurrency);
+      setCurrencyState(currentCurrency);
+    }
+  }, [currentCurrency, currency]);
+
+  // Fallback: Stop loading after 5 seconds if still loading (shouldn't happen, but safety net)
   useEffect(() => {
     const timeout = setTimeout(() => {
-      if (loading) {
+      if (loading && !currencyLoading) {
         console.warn('Settings page loading timeout - stopping loading state');
+        // Use currency from context if available, otherwise default
+        if (currentCurrency) {
+          setCurrencyState(currentCurrency);
+        }
         setLoading(false);
+        hasInitializedRef.current = true;
       }
-    }, 10000);
+    }, 5000);
 
     return () => clearTimeout(timeout);
-  }, [loading]);
-
-  const fetchSettings = async () => {
-    // Get companyId from user.companyId or user.company.id
-    const userCompanyId = user?.companyId || user?.company?.id;
-    if (!userCompanyId) {
-      setLoading(false);
-      return;
-    }
-
-    setLoading(true);
-    try {
-      const response = await companyApi.getMyCompany();
-      // Response structure: { success: boolean, data: Company }
-      if (response && response.data) {
-        const company = response.data;
-        setCurrencyState(company.currency || 'AED');
-      } else {
-        // If no company data, use default
-        setCurrencyState('AED');
-      }
-    } catch (error: any) {
-      console.error('Failed to fetch settings:', error);
-      // Don't show error toast on initial load if it's a permission issue
-      if (error.response?.status !== 403 && error.response?.status !== 401) {
-        toast.error(error.response?.data?.message || 'Failed to fetch settings');
-      }
-      // Use default on error
-      setCurrencyState('AED');
-    } finally {
-      // Always stop loading, even if there was an error
-      setLoading(false);
-    }
-  };
+  }, [loading, currencyLoading, currentCurrency]);
 
   // Handle currency selection change
   const handleCurrencyChange = async (newCurrency: string) => {
@@ -162,11 +141,19 @@ export default function SettingsPage() {
 
       // Update currency context - this will trigger reload and events
       await setCurrency(pendingCurrency as any);
-      setCurrencyState(pendingCurrency);
+      // State will sync automatically via useEffect when context updates
       
       // Force reload currency from API to ensure all components get the update
       await new Promise(resolve => setTimeout(resolve, 300));
       await reloadCurrency();
+      
+      // Ensure local state is synced after reload
+      const updatedResponse = await companyApi.getMyCompany();
+      if (updatedResponse?.success && updatedResponse.data?.currency) {
+        setCurrencyState(updatedResponse.data.currency);
+      } else {
+        setCurrencyState(pendingCurrency);
+      }
       
       setShowConvertDialog(false);
       setPendingCurrency(null);
@@ -204,7 +191,18 @@ export default function SettingsPage() {
         currency: currency,
       });
 
-      setCurrency(currency as any);
+      // Update currency context - this will sync state automatically
+      await setCurrency(currency as any);
+      
+      // Reload to ensure sync
+      await reloadCurrency();
+      
+      // Verify the update
+      const updatedResponse = await companyApi.getMyCompany();
+      if (updatedResponse?.success && updatedResponse.data?.currency) {
+        setCurrencyState(updatedResponse.data.currency);
+      }
+      
       toast.success('Currency updated successfully');
     } catch (error: any) {
       const errorMessage = error.response?.data?.message || 'Failed to update currency';
@@ -226,7 +224,8 @@ export default function SettingsPage() {
     );
   }
 
-  if (loading) {
+  // Show loading only if currency context is still loading
+  if (currencyLoading || (loading && !hasInitializedRef.current)) {
     return (
       <MainLayout>
         <div className="flex items-center justify-center h-96">

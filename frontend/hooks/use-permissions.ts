@@ -28,6 +28,23 @@ export function usePermissions() {
     }
   }, [user, permissions.length, isLoading, fetchPermissions, clearPermissions]);
 
+  // Listen for login event to refresh permissions after login
+  useEffect(() => {
+    const handleLogin = () => {
+      if (user && !isLoading) {
+        console.log('Login event detected: refreshing permissions');
+        // Clear existing permissions and fetch fresh ones immediately
+        clearPermissions();
+        fetchPermissions();
+      }
+    };
+
+    window.addEventListener('login', handleLogin);
+    return () => {
+      window.removeEventListener('login', handleLogin);
+    };
+  }, [user, isLoading, fetchPermissions, clearPermissions]);
+
   return {
     permissions,
     isLoading,

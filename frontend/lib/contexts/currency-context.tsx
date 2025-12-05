@@ -161,12 +161,23 @@ export function CurrencyProvider({ children }: { children: ReactNode }) {
       }
     };
 
+    // Listen for login event to reload currency after login
+    const handleLogin = () => {
+      if (companyId) {
+        console.log('Login event detected: reloading currency');
+        // Reload immediately when login event is detected
+        loadCurrency();
+      }
+    };
+
     window.addEventListener('storage', handleStorageChange);
     window.addEventListener('currencyUpdated', handleCurrencyUpdate);
+    window.addEventListener('login', handleLogin);
     
     return () => {
       window.removeEventListener('storage', handleStorageChange);
       window.removeEventListener('currencyUpdated', handleCurrencyUpdate);
+      window.removeEventListener('login', handleLogin);
     };
   }, [user?.companyId, user?.company?.id, loadCurrency]);
 
