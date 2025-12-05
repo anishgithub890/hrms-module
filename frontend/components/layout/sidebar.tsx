@@ -115,8 +115,8 @@ const menuItems = [
     title: 'Notifications',
     icon: Bell,
     href: '/notifications',
-    requiredPermissions: ['admin:notifications:view'],
-    roles: ['super_admin'],
+    requiredPermissions: [], // All authenticated users can view notifications
+    roles: ['super_admin', 'company_admin', 'manager', 'employee'], // All user types can view
   },
   {
     title: 'Import/Export',

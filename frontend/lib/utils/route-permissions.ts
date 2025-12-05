@@ -74,7 +74,9 @@ export const routePermissions: Record<string, {
     requiredPermissions: ['admin:companies:view', 'admin:companies:read'],
   },
   '/notifications': {
-    requiredPermissions: ['admin:notifications:view'],
+    // No permissions required - all authenticated users can view notifications (read-only)
+    // Only super admins can manage (create/edit/delete) - handled in the page component
+    requiredPermissions: [],
   },
   '/import-export': {
     requiredPermissions: ['admin:import:view', 'admin:export:view'],

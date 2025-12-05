@@ -49,20 +49,26 @@ export default function NotificationsPage() {
   const [total, setTotal] = useState(0);
 
   useEffect(() => {
-    if (isSuperAdmin()) {
-      fetchNotifications();
-    }
+    fetchNotifications();
   }, [page, isSuperAdmin]);
 
   const fetchNotifications = async () => {
     setLoading(true);
     try {
-      const response = await notificationApi.getAllNotifications({
-        page,
-        limit: 10,
-      });
-      setNotifications(response.data || []);
-      setTotal(response.pagination?.total || 0);
+      if (isSuperAdmin()) {
+        // Super admins see all notifications with management capabilities
+        const response = await notificationApi.getAllNotifications({
+          page,
+          limit: 10,
+        });
+        setNotifications(response.data || []);
+        setTotal(response.pagination?.total || 0);
+      } else {
+        // Company admins and users see only active notifications (read-only)
+        const response = await notificationApi.getActiveNotifications();
+        setNotifications(response.data || []);
+        setTotal(response.data?.length || 0);
+      }
     } catch (error: any) {
       toast.error(error.response?.data?.message || 'Failed to fetch notifications');
     } finally {
@@ -104,21 +110,67 @@ export default function NotificationsPage() {
     fetchNotifications();
   };
 
-  if (!isSuperAdmin()) {
-    return (
-      <MainLayout>
-        <div className="flex items-center justify-center h-64">
-          <div className="text-center">
-            <AlertCircle className="h-12 w-12 text-destructive mx-auto mb-4" />
-            <h2 className="text-xl font-semibold mb-2">Access Denied</h2>
-            <p className="text-muted-foreground">Only super admins can manage notifications</p>
-          </div>
-        </div>
-      </MainLayout>
-    );
-  }
+  // All users can view notifications, but only super admins can manage them
 
-  const columns = [
+  // Columns for regular users (read-only, simplified view)
+  const userColumns = [
+    {
+      key: 'title',
+      header: 'Title',
+      render: (row: Notification) => {
+        const Icon = TYPE_ICONS[row.type as keyof typeof TYPE_ICONS];
+        return (
+          <div className="flex items-center gap-2">
+            {Icon && <Icon className="h-4 w-4" />}
+            <span className="font-medium">{row.title}</span>
+          </div>
+        );
+      },
+    },
+    {
+      key: 'message',
+      header: 'Message',
+      render: (row: Notification) => (
+        <div className="max-w-md text-sm text-muted-foreground">
+          {row.message}
+        </div>
+      ),
+    },
+    {
+      key: 'type',
+      header: 'Type',
+      render: (row: Notification) => (
+        <Badge className={TYPE_COLORS[row.type] || TYPE_COLORS.info}>
+          {row.type}
+        </Badge>
+      ),
+    },
+    {
+      key: 'priority',
+      header: 'Priority',
+      render: (row: Notification) => (
+        <Badge className={PRIORITY_COLORS[row.priority] || PRIORITY_COLORS.normal}>
+          {row.priority}
+        </Badge>
+      ),
+    },
+    {
+      key: 'dates',
+      header: 'Valid Until',
+      render: (row: Notification) => (
+        <div className="text-sm text-muted-foreground">
+          {row.endDate ? (
+            format(new Date(row.endDate), 'MMM dd, yyyy')
+          ) : (
+            <span>No expiration</span>
+          )}
+        </div>
+      ),
+    },
+  ];
+
+  // Columns for super admins (full management view)
+  const adminColumns = [
     {
       key: 'title',
       header: 'Title',
@@ -215,6 +267,8 @@ export default function NotificationsPage() {
     },
   ];
 
+  const columns = isSuperAdmin() ? adminColumns : userColumns;
+
   return (
     <MainLayout>
       <div className="space-y-6">
@@ -224,72 +278,150 @@ export default function NotificationsPage() {
               <div className="p-2 rounded-lg bg-primary/10">
                 <Bell className="h-6 w-6 text-primary" />
               </div>
-              System Notifications
+              {isSuperAdmin() ? 'System Notifications' : 'Notifications'}
             </h1>
             <p className="text-muted-foreground mt-1">
-              Manage system-wide notifications for users
+              {isSuperAdmin() 
+                ? 'Manage system-wide notifications for users'
+                : 'View active system notifications and important updates'}
             </p>
           </div>
-          <Button onClick={handleCreate} size="lg">
-            <Plus className="mr-2 h-4 w-4" />
-            Create Notification
-          </Button>
+          {isSuperAdmin() && (
+            <Button onClick={handleCreate} size="lg">
+              <Plus className="mr-2 h-4 w-4" />
+              Create Notification
+            </Button>
+          )}
         </div>
 
-        <DataTable
-          data={notifications}
-          columns={columns}
-          loading={loading}
-          pagination={{
-            page,
-            limit: 10,
-            total,
-            totalPages: Math.ceil(total / 10),
-            onPageChange: setPage,
-          }}
-        />
+        {isSuperAdmin() ? (
+          <DataTable
+            data={notifications}
+            columns={columns}
+            loading={loading}
+            pagination={{
+              page,
+              limit: 10,
+              total,
+              totalPages: Math.ceil(total / 10),
+              onPageChange: setPage,
+            }}
+          />
+        ) : (
+          <div className="space-y-4">
+            {loading ? (
+              <div className="flex items-center justify-center py-12">
+                <div className="text-center">
+                  <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto"></div>
+                  <p className="mt-4 text-muted-foreground">Loading notifications...</p>
+                </div>
+              </div>
+            ) : notifications.length === 0 ? (
+              <div className="flex items-center justify-center py-12">
+                <div className="text-center">
+                  <Bell className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+                  <h3 className="text-lg font-semibold mb-2">No Active Notifications</h3>
+                  <p className="text-muted-foreground">There are no active notifications at this time.</p>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {notifications.map((notification) => {
+                  const Icon = TYPE_ICONS[notification.type as keyof typeof TYPE_ICONS];
+                  return (
+                    <div
+                      key={notification.id}
+                      className="border rounded-lg p-4 hover:bg-accent/50 transition-colors"
+                    >
+                      <div className="flex items-start gap-3">
+                        {Icon && (
+                          <div className={`p-2 rounded-lg ${
+                            notification.type === 'error' ? 'bg-red-100' :
+                            notification.type === 'warning' ? 'bg-yellow-100' :
+                            notification.type === 'success' ? 'bg-green-100' :
+                            notification.type === 'maintenance' ? 'bg-orange-100' :
+                            'bg-blue-100'
+                          }`}>
+                            <Icon className={`h-5 w-5 ${
+                              notification.type === 'error' ? 'text-red-600' :
+                              notification.type === 'warning' ? 'text-yellow-600' :
+                              notification.type === 'success' ? 'text-green-600' :
+                              notification.type === 'maintenance' ? 'text-orange-600' :
+                              'text-blue-600'
+                            }`} />
+                          </div>
+                        )}
+                        <div className="flex-1">
+                          <div className="flex items-center gap-2 mb-1">
+                            <h3 className="font-semibold text-lg">{notification.title}</h3>
+                            <Badge className={TYPE_COLORS[notification.type] || TYPE_COLORS.info}>
+                              {notification.type}
+                            </Badge>
+                            <Badge className={PRIORITY_COLORS[notification.priority] || PRIORITY_COLORS.normal}>
+                              {notification.priority}
+                            </Badge>
+                          </div>
+                          <p className="text-muted-foreground mb-2">{notification.message}</p>
+                          {notification.endDate && (
+                            <p className="text-sm text-muted-foreground">
+                              Valid until: {format(new Date(notification.endDate), 'MMM dd, yyyy')}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
 
-        <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-          <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-            <DialogHeader>
-              <DialogTitle>
-                {selectedNotification ? 'Edit Notification' : 'Create Notification'}
-              </DialogTitle>
-              <DialogDescription>
-                {selectedNotification
-                  ? 'Update notification details'
-                  : 'Create a new system notification for users'}
-              </DialogDescription>
-            </DialogHeader>
-            <NotificationForm
-              notification={selectedNotification}
-              onSuccess={handleDialogClose}
-            />
-          </DialogContent>
-        </Dialog>
+        {isSuperAdmin() && (
+          <>
+            <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+              <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+                <DialogHeader>
+                  <DialogTitle>
+                    {selectedNotification ? 'Edit Notification' : 'Create Notification'}
+                  </DialogTitle>
+                  <DialogDescription>
+                    {selectedNotification
+                      ? 'Update notification details'
+                      : 'Create a new system notification for users'}
+                  </DialogDescription>
+                </DialogHeader>
+                <NotificationForm
+                  notification={selectedNotification}
+                  onSuccess={handleDialogClose}
+                />
+              </DialogContent>
+            </Dialog>
 
-        <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-              <AlertDialogDescription>
-                This action cannot be undone. This will permanently delete the notification
-                {notificationToDelete && ` "${notificationToDelete.title}"`}.
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel onClick={() => setNotificationToDelete(null)}>
-                Cancel
-              </AlertDialogCancel>
-              <AlertDialogAction
-                onClick={handleDeleteConfirm}
-                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              >
-                Delete
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
+            <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    This action cannot be undone. This will permanently delete the notification
+                    {notificationToDelete && ` "${notificationToDelete.title}"`}.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel onClick={() => setNotificationToDelete(null)}>
+                    Cancel
+                  </AlertDialogCancel>
+                  <AlertDialogAction
+                    onClick={handleDeleteConfirm}
+                    className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                  >
+                    Delete
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          </>
+        )}
       </div>
     </MainLayout>
   );
