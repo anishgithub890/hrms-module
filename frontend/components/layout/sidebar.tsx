@@ -215,14 +215,18 @@ export function Sidebar({ isMobileOpen: externalIsMobileOpen, onMobileOpenChange
       if (hasModuleAccess(item.module)) {
         return true;
       }
+      // If module is specified but user doesn't have access, don't show (don't fall back to roles)
+      return false;
     } else if (item.requiredPermissions && item.requiredPermissions.length > 0) {
       // Check if user has any of the required permissions
       if (hasAnyPermission(item.requiredPermissions)) {
         return true;
       }
+      // If requiredPermissions is specified but user doesn't have them, don't show (don't fall back to roles)
+      return false;
     }
     
-    // Fallback to role-based check for backward compatibility
+    // Fallback to role-based check ONLY if no permissions/module specified (for backward compatibility)
     if (item.roles && item.roles.length > 0) {
       return item.roles.includes(user.role.slug);
     }

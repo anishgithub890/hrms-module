@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { MainLayout } from '@/components/layout/main-layout';
+import { PermissionGuard } from '@/components/auth/permission-guard';
 import { Button } from '@/components/ui/button';
 import { Plus, Kanban as KanbanIcon, MoreVertical, Edit, Trash2, Settings, User } from 'lucide-react';
 import {
@@ -188,8 +189,9 @@ export default function KanbanPage() {
   ];
 
   return (
-    <MainLayout>
-      <div className="space-y-6">
+    <PermissionGuard requiredPermissions={['kanban:view', 'kanban:read']}>
+      <MainLayout>
+        <div className="space-y-6">
         <div className="flex items-center justify-between">
           <div>
             <div className="flex items-center gap-3">
@@ -455,7 +457,8 @@ export default function KanbanPage() {
           </AlertDialogContent>
         </AlertDialog>
       </div>
-    </MainLayout>
+      </MainLayout>
+    </PermissionGuard>
   );
 }
 

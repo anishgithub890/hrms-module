@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { MainLayout } from '@/components/layout/main-layout';
+import { PermissionGuard } from '@/components/auth/permission-guard';
 import { Button } from '@/components/ui/button';
 import { Plus, ArrowLeft, Edit, Trash2, Calendar, User, MoreVertical, GripVertical, Clock, AlertCircle, CheckCircle2, Kanban as KanbanIcon } from 'lucide-react';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
@@ -474,36 +475,41 @@ export default function KanbanBoardPage() {
 
   if (loading) {
     return (
-      <MainLayout>
-        <div className="flex items-center justify-center h-96">
-          <div className="text-center">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto"></div>
-            <p className="mt-4 text-muted-foreground">Loading board...</p>
+      <PermissionGuard requiredPermissions={['kanban:view', 'kanban:read']}>
+        <MainLayout>
+          <div className="flex items-center justify-center h-96">
+            <div className="text-center">
+              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto"></div>
+              <p className="mt-4 text-muted-foreground">Loading board...</p>
+            </div>
           </div>
-        </div>
-      </MainLayout>
+        </MainLayout>
+      </PermissionGuard>
     );
   }
 
   if (!board) {
     return (
-      <MainLayout>
-        <div className="flex items-center justify-center h-96">
-          <div className="text-center">
-            <p className="text-muted-foreground">Board not found</p>
-            <Button onClick={() => router.push('/kanban')} className="mt-4">
-              Back to Boards
-            </Button>
+      <PermissionGuard requiredPermissions={['kanban:view', 'kanban:read']}>
+        <MainLayout>
+          <div className="flex items-center justify-center h-96">
+            <div className="text-center">
+              <p className="text-muted-foreground">Board not found</p>
+              <Button onClick={() => router.push('/kanban')} className="mt-4">
+                Back to Boards
+              </Button>
+            </div>
           </div>
-        </div>
-      </MainLayout>
+        </MainLayout>
+      </PermissionGuard>
     );
   }
 
   const allCardIds = board.columns?.flatMap(col => col.cards?.map(c => c.id) || []) || [];
 
   return (
-    <MainLayout>
+    <PermissionGuard requiredPermissions={['kanban:view', 'kanban:read']}>
+      <MainLayout>
       <div className="space-y-6">
         {/* Header with gradient background */}
         <div className="relative overflow-hidden rounded-xl bg-linear-to-r from-primary/10 via-primary/5 to-transparent border p-6 mb-6">
@@ -746,7 +752,8 @@ export default function KanbanBoardPage() {
           </AlertDialogContent>
         </AlertDialog>
       </div>
-    </MainLayout>
+      </MainLayout>
+    </PermissionGuard>
   );
 }
 
