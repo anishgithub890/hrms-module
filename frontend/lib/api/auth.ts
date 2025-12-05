@@ -57,5 +57,9 @@ export const authApi = {
   }): Promise<ApiResponse<User>> => {
     return apiClient.post<ApiResponse<User>>('/auth/users', data);
   },
+
+  updateUserStatus: async (userId: string, isActive: boolean): Promise<ApiResponse<User>> => {
+    return apiClient.put<ApiResponse<User>>(`/auth/users/${userId}/status`, { isActive });
+  },
 };
 

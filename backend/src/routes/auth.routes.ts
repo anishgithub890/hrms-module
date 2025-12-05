@@ -137,5 +137,16 @@ router.put(
   authController.updateProfile.bind(authController) as any
 );
 
+// Update user status (Company Admin only)
+router.put(
+  '/users/:userId/status',
+  authenticate,
+  [
+    body('isActive').isBoolean().withMessage('isActive must be a boolean'),
+  ],
+  validate,
+  authController.updateUserStatus.bind(authController) as any
+);
+
 export default router;
 

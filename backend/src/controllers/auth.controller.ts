@@ -239,5 +239,36 @@ export class AuthController {
       next(error);
     }
   }
+
+  async updateUserStatus(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        return sendError(res, 'Unauthorized', 401);
+      }
+
+      // Only company admins and super admins can update user status
+      if (!req.user.isCompanyAdmin && !req.user.isSuperAdmin) {
+        return sendError(res, 'Only company admins can update user status', 403);
+      }
+
+      const { isActive } = req.body;
+      const userId = req.params.userId;
+
+      if (typeof isActive !== 'boolean') {
+        return sendError(res, 'isActive must be a boolean', 400);
+      }
+
+      const result = await authService.updateUserStatus(
+        userId,
+        isActive,
+        req.user.id,
+        req.user.companyId
+      );
+
+      sendSuccess(res, result, `User ${isActive ? 'activated' : 'deactivated'} successfully`);
+    } catch (error) {
+      next(error);
+    }
+  }
 }
 

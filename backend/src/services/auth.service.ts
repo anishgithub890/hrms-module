@@ -431,9 +431,10 @@ export class AuthService {
     const { page = 1, limit = 100 } = pagination;
     const skip = (page - 1) * limit;
 
+    // Return ALL users (both active and inactive) - don't filter by isActive
     const where = {
       companyId,
-      isActive: true,
+      // Removed isActive filter to show both active and inactive users
     };
 
     const [users, total] = await Promise.all([
@@ -451,8 +452,12 @@ export class AuthService {
           lastName: true,
           phone: true,
           avatar: true,
+          isActive: true, // Include isActive field so frontend can display status
           isCompanyAdmin: true,
           isSuperAdmin: true,
+          isEmailVerified: true,
+          createdAt: true,
+          updatedAt: true,
           role: {
             select: {
               id: true,
@@ -582,6 +587,70 @@ export class AuthService {
       isSuperAdmin: user.isSuperAdmin,
       company: user.company,
       role: user.role,
+    };
+  }
+
+  async updateUserStatus(
+    userId: string,
+    isActive: boolean,
+    updatedByUserId: string,
+    updatedByCompanyId: string
+  ) {
+    // Verify the user exists and belongs to the same company
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      include: {
+        company: true,
+        role: true,
+      },
+    });
+
+    if (!user) {
+      throw new AppError('User not found', 404);
+    }
+
+    // Verify the user belongs to the same company as the updater
+    if (user.companyId !== updatedByCompanyId) {
+      throw new AppError('Cannot update user from different company', 403);
+    }
+
+    // Prevent deactivating super admins
+    if (user.isSuperAdmin && !isActive) {
+      throw new AppError('Cannot deactivate super admin', 403);
+    }
+
+    // Prevent users from deactivating themselves
+    if (userId === updatedByUserId && !isActive) {
+      throw new AppError('Cannot deactivate your own account', 403);
+    }
+
+    // Update user status
+    const updatedUser = await prisma.user.update({
+      where: { id: userId },
+      data: { isActive },
+      include: {
+        company: true,
+        role: {
+          select: {
+            id: true,
+            name: true,
+            slug: true,
+          },
+        },
+      },
+    });
+
+    return {
+      id: updatedUser.id,
+      email: updatedUser.email,
+      firstName: updatedUser.firstName,
+      lastName: updatedUser.lastName,
+      phone: updatedUser.phone,
+      isActive: updatedUser.isActive,
+      isCompanyAdmin: updatedUser.isCompanyAdmin,
+      isSuperAdmin: updatedUser.isSuperAdmin,
+      company: updatedUser.company,
+      role: updatedUser.role,
     };
   }
 }

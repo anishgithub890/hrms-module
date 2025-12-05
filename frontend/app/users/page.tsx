@@ -11,6 +11,7 @@ import { Badge } from '@/components/ui/badge';
 import { format } from 'date-fns';
 import toast from 'react-hot-toast';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { Switch } from '@/components/ui/switch';
 import {
   Dialog,
   DialogContent,
@@ -45,6 +46,8 @@ export default function UsersPage() {
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [userToDelete, setUserToDelete] = useState<User | null>(null);
+  const [statusChangeDialogOpen, setStatusChangeDialogOpen] = useState(false);
+  const [userToChangeStatus, setUserToChangeStatus] = useState<{ user: User; newStatus: boolean } | null>(null);
 
   // Check if user can manage users (Company Admin or Super Admin)
   const canManageUsers = isCompanyAdmin() || isSuperAdmin();
@@ -151,6 +154,30 @@ export default function UsersPage() {
     fetchUsers();
   };
 
+  const handleToggleUserStatus = (user: User, newStatus: boolean) => {
+    // Show confirmation dialog first
+    setUserToChangeStatus({ user, newStatus });
+    setStatusChangeDialogOpen(true);
+  };
+
+  const handleConfirmStatusChange = async () => {
+    if (!userToChangeStatus) return;
+
+    const { user, newStatus } = userToChangeStatus;
+    try {
+      await authApi.updateUserStatus(user.id, newStatus);
+      // Update local state immediately for better UX
+      setUsers((prev) =>
+        prev.map((u) => (u.id === user.id ? { ...u, isActive: newStatus } : u))
+      );
+      toast.success(`User ${newStatus ? 'activated' : 'deactivated'} successfully`);
+      setStatusChangeDialogOpen(false);
+      setUserToChangeStatus(null);
+    } catch (error: any) {
+      toast.error(error.response?.data?.message || `Failed to ${newStatus ? 'activate' : 'deactivate'} user`);
+    }
+  };
+
   const columns = [
     {
       key: 'name',
@@ -189,13 +216,24 @@ export default function UsersPage() {
           {row.isCompanyAdmin && !row.isSuperAdmin && (
             <Shield className="h-4 w-4 text-blue-500" />
           )}
-          <Badge variant={row.isActive ? 'default' : 'secondary'}>
-            {row.isActive ? 'Active' : 'Inactive'}
+          <Badge 
+            variant={row.isActive === true ? 'default' : 'secondary'}
+            className={row.isActive === true ? 'bg-green-100 text-green-800 hover:bg-green-100' : 'bg-gray-100 text-gray-800 hover:bg-gray-100'}
+          >
+            {row.isActive === true ? 'Active' : 'Inactive'}
           </Badge>
+          {canManageUsers && !row.isSuperAdmin && row.id !== currentUser?.id && (
+            <Switch
+              checked={row.isActive === true}
+              onCheckedChange={(checked) => handleToggleUserStatus(row, checked)}
+              disabled={row.isSuperAdmin}
+              className="ml-2"
+            />
+          )}
         </div>
       ),
     },
-    {
+    { 
       key: 'phone',
       header: 'Phone',
       render: (row: User) => row.phone || '-',
@@ -257,7 +295,7 @@ export default function UsersPage() {
         </div>
 
         {/* Stats Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium">Total Users</CardTitle>
@@ -270,12 +308,29 @@ export default function UsersPage() {
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium">Active Users</CardTitle>
-              <Shield className="h-4 w-4 text-muted-foreground" />
+              <Shield className="h-4 w-4 text-green-500" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold wrap-break-word leading-tight">
+              <div className="text-2xl font-bold wrap-break-word leading-tight text-green-600">
                 {users.filter((u) => u.isActive).length}
               </div>
+              <p className="text-xs text-muted-foreground mt-1">
+                {total > 0 ? Math.round((users.filter((u) => u.isActive).length / total) * 100) : 0}% of total
+              </p>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Inactive Users</CardTitle>
+              <Shield className="h-4 w-4 text-gray-500" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold wrap-break-word leading-tight text-gray-600">
+                {users.filter((u) => !u.isActive).length}
+              </div>
+              <p className="text-xs text-muted-foreground mt-1">
+                {total > 0 ? Math.round((users.filter((u) => !u.isActive).length / total) * 100) : 0}% of total
+              </p>
             </CardContent>
           </Card>
           <Card>
@@ -321,6 +376,38 @@ export default function UsersPage() {
               <AlertDialogCancel>Cancel</AlertDialogCancel>
               <AlertDialogAction onClick={handleDeleteConfirm} className="bg-destructive text-destructive-foreground">
                 Delete
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+
+        <AlertDialog open={statusChangeDialogOpen} onOpenChange={setStatusChangeDialogOpen}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>
+                {userToChangeStatus?.newStatus ? 'Activate User' : 'Deactivate User'}
+              </AlertDialogTitle>
+              <AlertDialogDescription>
+                Are you sure you want to {userToChangeStatus?.newStatus ? 'activate' : 'deactivate'} {userToChangeStatus?.user.firstName} {userToChangeStatus?.user.lastName}?
+                {!userToChangeStatus?.newStatus && (
+                  <span className="block mt-2 text-destructive">
+                    The user will not be able to access the system until they are reactivated.
+                  </span>
+                )}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel onClick={() => {
+                setStatusChangeDialogOpen(false);
+                setUserToChangeStatus(null);
+              }}>
+                Cancel
+              </AlertDialogCancel>
+              <AlertDialogAction 
+                onClick={handleConfirmStatusChange}
+                className={userToChangeStatus?.newStatus ? 'bg-green-600 hover:bg-green-700' : 'bg-destructive text-destructive-foreground'}
+              >
+                {userToChangeStatus?.newStatus ? 'Activate' : 'Deactivate'}
               </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>
