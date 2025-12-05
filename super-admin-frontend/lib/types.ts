@@ -33,6 +33,7 @@ export interface User {
   isActive: boolean;
   isCompanyAdmin: boolean;
   isSuperAdmin: boolean;
+  twoFactorEnabled?: boolean;
   companyId: string;
   roleId: string;
   company?: Company;

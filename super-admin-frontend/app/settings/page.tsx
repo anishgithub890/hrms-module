@@ -5,7 +5,8 @@ import { MainLayout } from '@/components/layout/main-layout';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { RefreshCw, Database, Server, Shield, Mail, Settings as SettingsIcon, Activity, FileText, CheckCircle2, XCircle, AlertCircle } from 'lucide-react';
+import { RefreshCw, Database, Server, Shield, Mail, Settings as SettingsIcon, Activity, FileText, CheckCircle2, XCircle, AlertCircle, Key, Globe, Lock } from 'lucide-react';
+import Link from 'next/link';
 import { settingsApi, SystemSettings, SystemHealth, DatabaseStats, SystemLog } from '@/lib/api/settings';
 import toast from 'react-hot-toast';
 import { format } from 'date-fns';
@@ -98,6 +99,49 @@ export default function SettingsPage() {
           </TabsList>
 
           <TabsContent value="overview" className="space-y-6">
+            {/* Security Settings Cards */}
+            <div className="grid gap-4 md:grid-cols-3">
+              <Link href="/profile/change-password">
+                <Card className="cursor-pointer hover:bg-accent transition-colors">
+                  <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                    <CardTitle className="text-sm font-medium">Change Password</CardTitle>
+                    <Key className="h-4 w-4 text-muted-foreground" />
+                  </CardHeader>
+                  <CardContent>
+                    <p className="text-xs text-muted-foreground">
+                      Update your account password
+                    </p>
+                  </CardContent>
+                </Card>
+              </Link>
+              <Link href="/profile/sessions">
+                <Card className="cursor-pointer hover:bg-accent transition-colors">
+                  <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                    <CardTitle className="text-sm font-medium">Active Sessions</CardTitle>
+                    <Globe className="h-4 w-4 text-muted-foreground" />
+                  </CardHeader>
+                  <CardContent>
+                    <p className="text-xs text-muted-foreground">
+                      Manage your active sessions
+                    </p>
+                  </CardContent>
+                </Card>
+              </Link>
+              <Link href="/profile/two-factor">
+                <Card className="cursor-pointer hover:bg-accent transition-colors">
+                  <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                    <CardTitle className="text-sm font-medium">Two-Factor Auth</CardTitle>
+                    <Lock className="h-4 w-4 text-muted-foreground" />
+                  </CardHeader>
+                  <CardContent>
+                    <p className="text-xs text-muted-foreground">
+                      Enable 2FA for extra security
+                    </p>
+                  </CardContent>
+                </Card>
+              </Link>
+            </div>
+
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
               <Card>
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
