@@ -141,8 +141,15 @@ export default function DealsPage() {
       try {
         const accountsResponse = await crmApi.getAccounts({ limit: 1000 });
         setAccounts(accountsResponse.data || []);
-      } catch (error) {
-        console.error('Failed to fetch filter options:', error);
+      } catch (error: any) {
+        // Handle 403 gracefully - user might not have crm:accounts:read permission
+        // but can still use deals page with crm:deals:read
+        if (error.response?.status === 403) {
+          console.warn('No permission to fetch accounts list. Account filter will be disabled.');
+          setAccounts([]); // Set empty array so filter dropdown is disabled
+        } else {
+          console.error('Failed to fetch filter options:', error);
+        }
       }
     };
     fetchFilterOptions();
@@ -447,11 +454,12 @@ export default function DealsPage() {
               key: 'account',
               label: 'Account',
               type: 'select',
-              placeholder: 'Select account',
+              placeholder: accounts.length === 0 ? 'No accounts available' : 'Select account',
               options: accounts.map((a) => ({
                 label: a.name,
                 value: a.id,
               })),
+              disabled: accounts.length === 0,
             },
           ]}
           values={filters}

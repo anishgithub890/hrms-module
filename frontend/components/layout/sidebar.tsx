@@ -154,7 +154,7 @@ interface SidebarProps {
 
 export function Sidebar({ isMobileOpen: externalIsMobileOpen, onMobileOpenChange }: SidebarProps = {}) {
   const pathname = usePathname();
-  const { user, logout, isSuperAdmin } = useAuthStore();
+  const { user, logout, isSuperAdmin, isCompanyAdmin } = useAuthStore();
   const { hasPermission, hasAnyPermission, hasModuleAccess } = usePermissions();
   const isMobile = useIsMobile();
   const [isCollapsed, setIsCollapsed] = useState(false);
@@ -200,12 +200,15 @@ export function Sidebar({ isMobileOpen: externalIsMobileOpen, onMobileOpenChange
     }
   };
 
-  const filteredMenuItems = menuItems.filter((item) => {
+  // Helper function to check if a menu item (or child) should be visible
+  const shouldShowMenuItem = (item: any): boolean => {
     if (!user) return false;
     
-    // Super Admin sees everything
-    if (isSuperAdmin()) return true;
+    // Super Admin and Company Admin see everything
+    // Company Admins have all permissions that their company users have
+    if (isSuperAdmin() || isCompanyAdmin()) return true;
     
+    // For regular company users, check permissions strictly
     // Check permissions first (preferred method)
     if (item.module) {
       // If module is specified, check if user has any permission in that module
@@ -226,7 +229,130 @@ export function Sidebar({ isMobileOpen: externalIsMobileOpen, onMobileOpenChange
     
     // If no permissions or roles specified, show it (e.g., Dashboard)
     return true;
-  });
+  };
+
+  // Helper function to check if user has permission for ANY child route
+  // This is critical: if NO children are accessible, parent should be hidden
+  const hasAnyChildPermission = (children: any[]): boolean => {
+    if (!children || children.length === 0) return false;
+    
+    for (const child of children) {
+      // Check if this child should be visible based on permissions
+      let childVisible = false;
+      
+      // Check permissions first (preferred method)
+      if (child.requiredPermissions && child.requiredPermissions.length > 0) {
+        if (hasAnyPermission(child.requiredPermissions)) {
+          childVisible = true;
+        }
+      }
+      
+      // Also check roles if no permissions specified
+      if (!childVisible && child.roles && child.roles.length > 0) {
+        if (user && child.roles.includes(user.role.slug)) {
+          childVisible = true;
+        }
+      }
+      
+      // If no permissions or roles specified, consider it visible (fallback)
+      if (!childVisible && (!child.requiredPermissions || child.requiredPermissions.length === 0) && (!child.roles || child.roles.length === 0)) {
+        childVisible = true;
+      }
+      
+      if (childVisible) {
+        // If child has nested children, check them recursively
+        if (child.children && child.children.length > 0) {
+          if (hasAnyChildPermission(child.children)) {
+            return true;
+          }
+        } else {
+          // This child is visible and has no nested children, so parent should be shown
+          return true;
+        }
+      }
+    }
+    
+    // No children are accessible
+    return false;
+  };
+
+  // Helper function to filter children recursively
+  const filterChildren = (children: any[]): any[] => {
+    if (!children || children.length === 0) return [];
+    
+    return children
+      .map((child) => {
+        // Check if child should be visible
+        if (!shouldShowMenuItem(child)) {
+          return null;
+        }
+        
+        // If child has nested children, filter them recursively
+        if (child.children && child.children.length > 0) {
+          const filteredNestedChildren = filterChildren(child.children);
+          // If all nested children are filtered out, hide this child
+          if (filteredNestedChildren.length === 0) {
+            return null;
+          }
+          return {
+            ...child,
+            children: filteredNestedChildren,
+          };
+        }
+        
+        return child;
+      })
+      .filter((child) => child !== null);
+  };
+
+  // Filter menu items and their children
+  const filteredMenuItems = menuItems
+    .map((item) => {
+      // Super Admin and Company Admin see everything
+      if (isSuperAdmin() || isCompanyAdmin()) {
+        // Still filter children to show only what's relevant, but show parent
+        if (item.children && item.children.length > 0) {
+          const filteredChildren = filterChildren(item.children);
+          return {
+            ...item,
+            children: filteredChildren,
+          };
+        }
+        return item;
+      }
+      
+      // For regular company users, check permissions strictly
+      // CRITICAL: If item has children, we MUST check child permissions first
+      // Even if parent has module access, if NO children are accessible, hide the parent
+      if (item.children && item.children.length > 0) {
+        // First check if user has permission for ANY child route
+        // This is the primary check - if no children are accessible, hide parent
+        if (!hasAnyChildPermission(item.children)) {
+          // User has no permissions for any child route, hide the parent
+          // This ensures HRMS parent is hidden if user has no HRMS child permissions
+          return null;
+        }
+        
+        // User has at least one child permission, filter children
+        const filteredChildren = filterChildren(item.children);
+        // Double-check: if all children are filtered out after filtering, hide the parent
+        if (filteredChildren.length === 0) {
+          return null;
+        }
+        return {
+          ...item,
+          children: filteredChildren,
+        };
+      }
+      
+      // For items without children, check if parent should be visible
+      if (!shouldShowMenuItem(item)) {
+        return null;
+      }
+      
+      return item;
+    })
+    .filter((item) => item !== null);
 
   const toggleExpand = (href: string) => {
     setExpandedItems((prev) => {
@@ -335,8 +461,9 @@ export function Sidebar({ isMobileOpen: externalIsMobileOpen, onMobileOpenChange
                     const hasGrandChildren = child.children && child.children.length > 0;
                     
                     // Filter children by permissions first
+                    // Super Admin and Company Admin see everything (already filtered above, but double-check)
                     if (child.requiredPermissions && child.requiredPermissions.length > 0) {
-                      if (!isSuperAdmin() && !hasAnyPermission(child.requiredPermissions)) {
+                      if (!isSuperAdmin() && !isCompanyAdmin() && !hasAnyPermission(child.requiredPermissions)) {
                         return null;
                       }
                     }
@@ -344,7 +471,7 @@ export function Sidebar({ isMobileOpen: externalIsMobileOpen, onMobileOpenChange
                     // Filter children by roles if specified (fallback)
                     if (child.roles) {
                       if (!user) return null;
-                      if (!isSuperAdmin() && !child.roles.includes(user.role.slug)) {
+                      if (!isSuperAdmin() && !isCompanyAdmin() && !child.roles.includes(user.role.slug)) {
                         return null;
                       }
                     }
@@ -360,8 +487,9 @@ export function Sidebar({ isMobileOpen: externalIsMobileOpen, onMobileOpenChange
                                 const grandChildActive = pathname === grandChild.href || pathname?.startsWith(grandChild.href + '/');
                                 
                                 // Filter grand children by permissions first
+                                // Super Admin and Company Admin see everything (already filtered above, but double-check)
                                 if (grandChild.requiredPermissions && grandChild.requiredPermissions.length > 0) {
-                                  if (!isSuperAdmin() && !hasAnyPermission(grandChild.requiredPermissions)) {
+                                  if (!isSuperAdmin() && !isCompanyAdmin() && !hasAnyPermission(grandChild.requiredPermissions)) {
                                     return null;
                                   }
                                 }
@@ -369,7 +497,7 @@ export function Sidebar({ isMobileOpen: externalIsMobileOpen, onMobileOpenChange
                                 // Filter grand children by roles if specified (fallback)
                                 if (grandChild.roles) {
                                   if (!user) return null;
-                                  if (!isSuperAdmin() && Array.isArray(grandChild.roles) && !grandChild.roles.includes(user.role.slug)) {
+                                  if (!isSuperAdmin() && !isCompanyAdmin() && Array.isArray(grandChild.roles) && !grandChild.roles.includes(user.role.slug)) {
                                     return null;
                                   }
                                 }

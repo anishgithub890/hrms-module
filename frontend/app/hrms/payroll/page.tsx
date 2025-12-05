@@ -95,7 +95,14 @@ export default function PayrollPage() {
         setEmployees(response.data || []);
       }
     } catch (error: any) {
-      console.error('Failed to fetch employees:', error);
+      // Handle 403 gracefully - user might not have hrms:employees:read permission
+      // but can still use payroll page with hrms:payroll:read
+      if (error.response?.status === 403) {
+        console.warn('No permission to fetch employees list. Employee filter will be disabled.');
+        setEmployees([]); // Set empty array so filter dropdown is disabled
+      } else {
+        console.error('Failed to fetch employees:', error);
+      }
     }
   };
 
@@ -476,9 +483,13 @@ export default function PayrollPage() {
           </div>
           <div className="space-y-2">
             <Label htmlFor="filterEmployee">Employee</Label>
-            <Select value={filterEmployeeId || 'all'} onValueChange={(value) => setFilterEmployeeId(value === 'all' ? '' : value)}>
-              <SelectTrigger id="filterEmployee">
-                <SelectValue placeholder="All employees" />
+            <Select 
+              value={filterEmployeeId || 'all'} 
+              onValueChange={(value) => setFilterEmployeeId(value === 'all' ? '' : value)}
+              disabled={employees.length === 0}
+            >
+              <SelectTrigger id="filterEmployee" disabled={employees.length === 0}>
+                <SelectValue placeholder={employees.length === 0 ? "No employees available" : "All employees"} />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All employees</SelectItem>
@@ -489,6 +500,11 @@ export default function PayrollPage() {
                 ))}
               </SelectContent>
             </Select>
+            {employees.length === 0 && (
+              <p className="text-xs text-muted-foreground">
+                Employee filter unavailable - insufficient permissions
+              </p>
+            )}
           </div>
           <div className="space-y-2">
             <Label htmlFor="filterMonth">Month</Label>

@@ -53,6 +53,7 @@ export interface FilterField {
   min?: number;
   max?: number;
   step?: number;
+  disabled?: boolean;
 }
 
 export interface FilterValues {
@@ -185,8 +186,9 @@ export function AdvancedFilter({
             <Select
               value={(value as string) || '__all__'}
               onValueChange={(val) => updateFilter(field.key, val === '__all__' ? null : val)}
+              disabled={field.disabled}
             >
-              <SelectTrigger id={field.key}>
+              <SelectTrigger id={field.key} disabled={field.disabled}>
                 <SelectValue placeholder={field.placeholder || `Select ${field.label.toLowerCase()}`} />
               </SelectTrigger>
               <SelectContent>
@@ -198,6 +200,11 @@ export function AdvancedFilter({
                 ))}
               </SelectContent>
             </Select>
+            {field.disabled && (
+              <p className="text-xs text-muted-foreground">
+                {field.label} filter unavailable - insufficient permissions
+              </p>
+            )}
           </div>
         );
 

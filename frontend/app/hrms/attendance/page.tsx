@@ -84,7 +84,14 @@ export default function AttendancePage() {
       const response = await hrmsApi.getEmployees();
       setEmployees(response.data || []);
     } catch (error: any) {
-      console.error('Failed to fetch employees:', error);
+      // Handle 403 gracefully - user might not have hrms:employees:read permission
+      // but can still use attendance page with hrms:attendance:read
+      if (error.response?.status === 403) {
+        console.warn('No permission to fetch employees list. Employee filter will be disabled.');
+        setEmployees([]); // Set empty array so filter dropdown is disabled
+      } else {
+        console.error('Failed to fetch employees:', error);
+      }
     }
   };
 
@@ -94,7 +101,38 @@ export default function AttendancePage() {
     try {
       // Find employee linked to current user
       const employee = employees.find(emp => emp.userId === user.id);
-      if (!employee) return;
+      if (!employee) {
+        // If employees list is empty (due to permission), try to fetch attendance without employee filter
+        // This allows users with attendance:read but not employees:read to still check in/out
+        const today = format(new Date(), 'yyyy-MM-dd');
+        const response = await hrmsApi.getAttendance({
+          date: today,
+          limit: 100, // Get more records to find user's attendance
+        });
+        
+        // Try to find attendance record that might belong to current user
+        // This is a fallback when we can't fetch employees
+        if (response.data && response.data.length > 0) {
+          // If we have employees, find by employee.userId
+          // Otherwise, we'll just show the first record or none
+          const userAttendance = response.data.find((att: Attendance) => {
+            if (employees.length > 0) {
+              const emp = employees.find(e => e.id === att.employeeId);
+              return emp?.userId === user.id;
+            }
+            return false;
+          });
+          
+          if (userAttendance) {
+            setTodayAttendance(userAttendance);
+          } else {
+            setTodayAttendance(null);
+          }
+        } else {
+          setTodayAttendance(null);
+        }
+        return;
+      }
 
       const today = format(new Date(), 'yyyy-MM-dd');
       const response = await hrmsApi.getAttendance({
@@ -425,9 +463,13 @@ export default function AttendancePage() {
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
           <div className="space-y-2">
             <Label htmlFor="filterEmployee">Employee</Label>
-            <Select value={filterEmployeeId || 'all'} onValueChange={(value) => setFilterEmployeeId(value === 'all' ? '' : value)}>
-              <SelectTrigger id="filterEmployee">
-                <SelectValue placeholder="All employees" />
+            <Select 
+              value={filterEmployeeId || 'all'} 
+              onValueChange={(value) => setFilterEmployeeId(value === 'all' ? '' : value)}
+              disabled={employees.length === 0}
+            >
+              <SelectTrigger id="filterEmployee" disabled={employees.length === 0}>
+                <SelectValue placeholder={employees.length === 0 ? "No employees available" : "All employees"} />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All employees</SelectItem>
@@ -438,6 +480,11 @@ export default function AttendancePage() {
                 ))}
               </SelectContent>
             </Select>
+            {employees.length === 0 && (
+              <p className="text-xs text-muted-foreground">
+                Employee filter unavailable - insufficient permissions
+              </p>
+            )}
           </div>
           <div className="space-y-2">
             <Label htmlFor="filterDate">Date</Label>
