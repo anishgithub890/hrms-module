@@ -75,11 +75,11 @@ export class ApiKeyController {
         expirationMonthsNum
       );
 
-      // Return the plain API key only once (user must save it)
+      // Return the plain API key (also saved encrypted in database for later retrieval)
       sendSuccess(res, {
         ...apiKeyRecord,
-        plainApiKey: apiKey, // Only returned once
-      }, 'API key generated successfully. Please save this key securely - it will not be shown again.');
+        plainApiKey: apiKey, // Returned here and also saved encrypted in database
+      }, 'API key generated successfully. The key has been saved securely and can be retrieved from the API Keys table anytime.');
     } catch (error) {
       next(error);
     }

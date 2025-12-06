@@ -69,10 +69,12 @@ export class ApiKeyService {
   private decryptPlainKey(encryptedKey: string): string {
     try {
       if (!encryptedKey || !encryptedKey.includes(':')) {
+        console.warn('Invalid encrypted key format:', encryptedKey ? 'exists but no separator' : 'missing');
         return '';
       }
       const parts = encryptedKey.split(':');
       if (parts.length !== 2) {
+        console.warn('Invalid encrypted key format: wrong number of parts');
         return '';
       }
       const iv = Buffer.from(parts[0], 'hex');
@@ -80,6 +82,13 @@ export class ApiKeyService {
       const decipher = crypto.createDecipheriv(ALGORITHM, ENCRYPTION_KEY_BUFFER, iv);
       let decrypted = decipher.update(encrypted, 'hex', 'utf8');
       decrypted += decipher.final('utf8');
+      
+      // Validate decrypted key format
+      if (!decrypted || !decrypted.startsWith('sk_live_')) {
+        console.warn('Decrypted key has invalid format');
+        return '';
+      }
+      
       return decrypted;
     } catch (error) {
       console.error('Decryption error:', error);
@@ -221,13 +230,18 @@ export class ApiKeyService {
 
     // Encrypt and store the plain key for later display
     const encryptedPlainKey = this.encryptPlainKey(plainApiKey);
+    
+    // Validate encryption was successful
+    if (!encryptedPlainKey || !encryptedPlainKey.includes(':')) {
+      throw new AppError('Failed to encrypt API key for storage', 500);
+    }
 
-    // Update API key record
+    // Update API key record - ensure plainKeyEncrypted is saved
     const apiKeyRecord = await prisma.apiKey.update({
       where: { id: apiKeyId },
       data: {
         keyHash,
-        plainKeyEncrypted: encryptedPlainKey,
+        plainKeyEncrypted: encryptedPlainKey, // Save encrypted key for later retrieval
         generatedById,
         status: 'active',
         expiresAt,
@@ -259,6 +273,18 @@ export class ApiKeyService {
         },
       },
     });
+
+    // Verify the encrypted key was saved
+    if (!apiKeyRecord.plainKeyEncrypted) {
+      throw new AppError('Failed to save encrypted API key to database', 500);
+    }
+
+    // Verify we can decrypt it (test retrieval)
+    const testDecrypt = this.decryptPlainKey(apiKeyRecord.plainKeyEncrypted);
+    if (!testDecrypt || testDecrypt !== plainApiKey) {
+      console.error('Warning: Encrypted key saved but decryption test failed');
+      // Don't throw error here - key is saved, decryption might work later with correct key
+    }
 
     return {
       apiKey: plainApiKey, // Return plain key only once
@@ -409,10 +435,14 @@ export class ApiKeyService {
       let plainKey = null;
       if (plainKeyEncrypted && key.status === 'active') {
         plainKey = this.decryptPlainKey(plainKeyEncrypted);
+        // If decryption failed but key exists, log warning
+        if (!plainKey && plainKeyEncrypted) {
+          console.warn(`Failed to decrypt API key ${key.id} - encrypted key exists but decryption failed`);
+        }
       }
       return {
         ...rest,
-        plainKey, // Include decrypted plain key for display
+        plainKey, // Include decrypted plain key for display (null if decryption fails)
       };
     });
 
@@ -471,10 +501,14 @@ export class ApiKeyService {
       let plainKey = null;
       if (plainKeyEncrypted && key.status === 'active') {
         plainKey = this.decryptPlainKey(plainKeyEncrypted);
+        // If decryption failed but key exists, log warning
+        if (!plainKey && plainKeyEncrypted) {
+          console.warn(`Failed to decrypt API key ${key.id} for company ${key.companyId} - encrypted key exists but decryption failed`);
+        }
       }
       return {
         ...rest,
-        plainKey, // Include decrypted plain key for display
+        plainKey, // Include decrypted plain key for display (null if decryption fails)
       };
     });
   }

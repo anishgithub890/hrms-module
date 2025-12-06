@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import { MainLayout } from '@/components/layout/main-layout';
 import { DataTable } from '@/components/ui/data-table';
 import { Button } from '@/components/ui/button';
-import { Plus, Key, Clock, CheckCircle2, XCircle, Calendar, Copy, Trash2 } from 'lucide-react';
+import { Plus, Key, Clock, CheckCircle2, XCircle, Calendar, Copy, Trash2, Check } from 'lucide-react';
 import { apiKeyApi, ApiKey } from '@/lib/api/api-key';
 import { Badge } from '@/components/ui/badge';
 import { format } from 'date-fns';
@@ -50,6 +50,8 @@ export default function ApiKeysPage() {
   const [apiKeyToDelete, setApiKeyToDelete] = useState<ApiKey | null>(null);
   const [displayKeyDialogOpen, setDisplayKeyDialogOpen] = useState(false);
   const [keyToDisplay, setKeyToDisplay] = useState<string | null>(null);
+  const [copiedKeyId, setCopiedKeyId] = useState<string | null>(null);
+  const [copiedInDialog, setCopiedInDialog] = useState(false);
 
   const isSuper = isSuperAdmin();
   const isCompany = isCompanyAdmin();
@@ -138,9 +140,18 @@ export default function ApiKeysPage() {
     }
   };
 
-  const copyToClipboard = (text: string) => {
+  const copyToClipboard = (text: string, keyId?: string) => {
     navigator.clipboard.writeText(text);
     toast.success('Copied to clipboard');
+    
+    // Show animation
+    if (keyId) {
+      setCopiedKeyId(keyId);
+      setTimeout(() => setCopiedKeyId(null), 2000);
+    } else {
+      setCopiedInDialog(true);
+      setTimeout(() => setCopiedInDialog(false), 2000);
+    }
   };
 
   const getStatusBadge = (status: string) => {
@@ -185,6 +196,7 @@ export default function ApiKeysPage() {
         
         if (row.status === 'active' && apiKey) {
           // Show complete API key without hiding
+          const isCopied = copiedKeyId === row.id;
           return (
             <div className="flex items-center gap-2">
               <code className="text-sm font-mono bg-muted px-2 py-1 rounded break-all">
@@ -194,12 +206,16 @@ export default function ApiKeysPage() {
                 size="sm"
                 variant="ghost"
                 onClick={() => {
-                  copyToClipboard(apiKey);
+                  copyToClipboard(apiKey, row.id);
                 }}
-                className="h-6 w-6 p-0 shrink-0"
-                title="Copy API key"
+                className="h-6 w-6 p-0 shrink-0 relative"
+                title={isCopied ? "Copied!" : "Copy API key"}
               >
-                <Copy className="h-3 w-3" />
+                {isCopied ? (
+                  <Check className="h-3 w-3 text-green-600 transition-all duration-200 animate-pulse" />
+                ) : (
+                  <Copy className="h-3 w-3 transition-all duration-200" />
+                )}
               </Button>
             </div>
           );
@@ -493,7 +509,7 @@ export default function ApiKeysPage() {
               <DialogHeader>
                 <DialogTitle>Your API Key</DialogTitle>
                 <DialogDescription>
-                  Please copy this key now. It will not be shown again.
+                  Your API key has been generated and saved securely. You can copy it now or view it later from the API Keys table.
                 </DialogDescription>
               </DialogHeader>
               {keyToDisplay && (
@@ -506,14 +522,19 @@ export default function ApiKeysPage() {
                         size="sm"
                         variant="outline"
                         onClick={() => copyToClipboard(keyToDisplay)}
+                        className="relative"
                       >
-                        <Copy className="h-4 w-4" />
+                        {copiedInDialog ? (
+                          <Check className="h-4 w-4 text-green-600 transition-all duration-200 animate-pulse" />
+                        ) : (
+                          <Copy className="h-4 w-4 transition-all duration-200" />
+                        )}
                       </Button>
                     </div>
                   </div>
-                  <div className="bg-yellow-50 dark:bg-yellow-900/20 p-4 rounded-md">
-                    <p className="text-sm text-yellow-800 dark:text-yellow-200">
-                      ⚠️ This key will not be shown again. Please save it securely.
+                  <div className="bg-blue-50 dark:bg-blue-900/20 p-4 rounded-md">
+                    <p className="text-sm text-blue-800 dark:text-blue-200">
+                      ℹ️ This key has been saved securely in the database. You can view it again anytime from the API Keys table.
                     </p>
                   </div>
                   <Button
@@ -525,7 +546,7 @@ export default function ApiKeysPage() {
                       setSelectedApiKey(null);
                     }}
                   >
-                    I've Saved It
+                    Got It
                   </Button>
                 </div>
               )}
