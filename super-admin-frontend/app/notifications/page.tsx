@@ -9,7 +9,6 @@ import { notificationApi, Notification } from '@/lib/api/notification';
 import { Badge } from '@/components/ui/badge';
 import { format } from 'date-fns';
 import toast from 'react-hot-toast';
-import { formatDateToLocalString, parseLocalDateString } from '@/lib/utils/date';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import {
   Dialog,
@@ -36,30 +35,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Textarea } from '@/components/ui/textarea';
-import { Switch } from '@/components/ui/switch';
 import { companyApi } from '@/lib/api/company';
 import { Company } from '@/lib/types';
-import { useForm } from 'react-hook-form';
-import * as z from 'zod';
-import { zodResolver } from '@hookform/resolvers/zod';
-
-const notificationSchema = z.object({
-  title: z.string().min(1, 'Title is required'),
-  message: z.string().min(1, 'Message is required'),
-  type: z.enum(['info', 'success', 'warning', 'error']).optional(),
-  category: z.string().optional(),
-  priority: z.enum(['low', 'normal', 'high', 'urgent']).optional(),
-  isGlobal: z.boolean().optional(),
-  targetCompanyId: z.string().optional().or(z.literal('')),
-  startDate: z.string().optional().or(z.literal('')),
-  endDate: z.string().optional().or(z.literal('')),
-});
-
-type NotificationFormData = z.infer<typeof notificationSchema>;
+import { NotificationForm } from '@/components/notifications/notification-form';
+import { Input } from '@/components/ui/input';
 
 export default function NotificationsPage() {
   const [notifications, setNotifications] = useState<Notification[]>([]);
@@ -73,60 +52,10 @@ export default function NotificationsPage() {
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [notificationToDelete, setNotificationToDelete] = useState<Notification | null>(null);
 
-  const {
-    register,
-    handleSubmit,
-    formState: { errors },
-    setValue,
-    watch,
-    reset,
-  } = useForm<NotificationFormData>({
-    resolver: zodResolver(notificationSchema),
-    defaultValues: {
-      type: 'info',
-      priority: 'normal',
-      isGlobal: false,
-    },
-  });
-
-  const isGlobal = watch('isGlobal');
-
   useEffect(() => {
     fetchNotifications();
     fetchCompanies();
   }, [page, search]);
-
-  useEffect(() => {
-    if (selectedNotification) {
-      reset({
-        title: selectedNotification.title,
-        message: selectedNotification.message,
-        type: selectedNotification.type as 'info' | 'success' | 'warning' | 'error',
-        category: selectedNotification.category,
-        priority: selectedNotification.priority as 'low' | 'normal' | 'high' | 'urgent',
-        isGlobal: selectedNotification.isGlobal,
-        targetCompanyId: selectedNotification.targetCompanyId || '',
-        startDate: selectedNotification.startDate
-          ? formatDateToLocalString(new Date(selectedNotification.startDate))
-          : '',
-        endDate: selectedNotification.endDate
-          ? formatDateToLocalString(new Date(selectedNotification.endDate))
-          : '',
-      });
-    } else {
-      reset({
-        title: '',
-        message: '',
-        type: 'info',
-        category: '',
-        priority: 'normal',
-        isGlobal: false,
-        targetCompanyId: '',
-        startDate: '',
-        endDate: '',
-      });
-    }
-  }, [selectedNotification, reset]);
 
   const fetchNotifications = async () => {
     setLoading(true);
@@ -163,30 +92,6 @@ export default function NotificationsPage() {
   const handleEdit = (notification: Notification) => {
     setSelectedNotification(notification);
     setIsDialogOpen(true);
-  };
-
-  const onSubmit = async (data: NotificationFormData) => {
-    try {
-      const submitData: any = {
-        ...data,
-        targetCompanyId: data.isGlobal || !data.targetCompanyId ? undefined : data.targetCompanyId,
-        startDate: data.startDate || undefined,
-        endDate: data.endDate || undefined,
-      };
-
-      if (selectedNotification) {
-        await notificationApi.updateNotification(selectedNotification.id, submitData);
-        toast.success('Notification updated successfully');
-      } else {
-        await notificationApi.createNotification(submitData);
-        toast.success('Notification created successfully');
-      }
-      setIsDialogOpen(false);
-      setSelectedNotification(null);
-      fetchNotifications();
-    } catch (error: any) {
-      toast.error(error.response?.data?.message || 'Failed to save notification');
-    }
   };
 
   const handleDeleteClick = (notification: Notification) => {
@@ -416,120 +321,19 @@ export default function NotificationsPage() {
                   : 'Create a new system notification'}
               </DialogDescription>
             </DialogHeader>
-            <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="title">Title *</Label>
-                <Input id="title" {...register('title')} />
-                {errors.title && (
-                  <p className="text-sm text-destructive">{errors.title.message}</p>
-                )}
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="message">Message *</Label>
-                <Textarea
-                  id="message"
-                  {...register('message')}
-                  rows={4}
-                  placeholder="Enter notification message..."
-                />
-                {errors.message && (
-                  <p className="text-sm text-destructive">{errors.message.message}</p>
-                )}
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="type">Type</Label>
-                  <Select
-                    value={watch('type')}
-                    onValueChange={(value) => setValue('type', value as 'info' | 'success' | 'warning' | 'error')}
-                  >
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="info">Info</SelectItem>
-                      <SelectItem value="success">Success</SelectItem>
-                      <SelectItem value="warning">Warning</SelectItem>
-                      <SelectItem value="error">Error</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="priority">Priority</Label>
-                  <Select
-                    value={watch('priority')}
-                    onValueChange={(value) => setValue('priority', value as 'low' | 'normal' | 'high' | 'urgent')}
-                  >
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="low">Low</SelectItem>
-                      <SelectItem value="normal">Normal</SelectItem>
-                      <SelectItem value="high">High</SelectItem>
-                      <SelectItem value="urgent">Urgent</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="category">Category</Label>
-                <Input id="category" {...register('category')} placeholder="e.g., system, maintenance, update" />
-              </div>
-
-              <div className="flex items-center space-x-2">
-                <Switch
-                  id="isGlobal"
-                  checked={watch('isGlobal') || false}
-                  onCheckedChange={(checked: boolean) => setValue('isGlobal', checked)}
-                />
-                <Label htmlFor="isGlobal">Global Notification (All Companies)</Label>
-              </div>
-
-              {!isGlobal && (
-                <div className="space-y-2">
-                  <Label htmlFor="targetCompanyId">Target Company</Label>
-                  <Select
-                    value={watch('targetCompanyId') || ''}
-                    onValueChange={(value) => setValue('targetCompanyId', value)}
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select company" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {companies.map((company) => (
-                        <SelectItem key={company.id} value={company.id}>
-                          {company.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              )}
-
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="startDate">Start Date (Optional)</Label>
-                  <Input id="startDate" type="date" {...register('startDate')} />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="endDate">End Date (Optional)</Label>
-                  <Input id="endDate" type="date" {...register('endDate')} />
-                </div>
-              </div>
-
-              <div className="flex justify-end gap-2">
-                <Button type="button" variant="outline" onClick={() => setIsDialogOpen(false)}>
-                  Cancel
-                </Button>
-                <Button type="submit">
-                  {selectedNotification ? 'Update Notification' : 'Create Notification'}
-                </Button>
-              </div>
-            </form>
+            <NotificationForm
+              notification={selectedNotification}
+              companies={companies}
+              onSuccess={() => {
+                setIsDialogOpen(false);
+                setSelectedNotification(null);
+                fetchNotifications();
+              }}
+              onCancel={() => {
+                setIsDialogOpen(false);
+                setSelectedNotification(null);
+              }}
+            />
           </DialogContent>
         </Dialog>
 
