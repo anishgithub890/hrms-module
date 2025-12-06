@@ -1,14 +1,9 @@
 import { apiClient } from '../api-client';
-import { ApiResponse, LoginCredentials, RegisterData, AuthResponse, User, Role } from '../types';
+import { ApiResponse, LoginCredentials, AuthResponse, User, Role } from '../types';
 
 export const authApi = {
   login: async (credentials: LoginCredentials & { twoFactorCode?: string }): Promise<AuthResponse | { requiresTwoFactor: boolean; userId: string }> => {
     const response = await apiClient.post<ApiResponse<AuthResponse | { requiresTwoFactor: boolean; userId: string }>>('/auth/login', credentials);
-    return response.data!;
-  },
-
-  register: async (data: RegisterData): Promise<AuthResponse> => {
-    const response = await apiClient.post<ApiResponse<AuthResponse>>('/auth/register', data);
     return response.data!;
   },
 

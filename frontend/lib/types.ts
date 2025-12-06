@@ -79,15 +79,6 @@ export interface LoginCredentials {
   password: string;
 }
 
-export interface RegisterData {
-  email: string;
-  password: string;
-  firstName: string;
-  lastName: string;
-  companyId: string;
-  roleId: string;
-}
-
 export interface AuthResponse {
   user: User;
   token: string;
