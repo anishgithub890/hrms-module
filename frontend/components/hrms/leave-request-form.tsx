@@ -15,6 +15,7 @@ import toast from 'react-hot-toast';
 import { useState, useEffect } from 'react';
 import { DatePicker } from '@/components/ui/date-picker';
 import { useAuth } from '@/hooks/use-auth';
+import { formatDateToLocalString, parseLocalDateString } from '@/lib/utils/date';
 
 const leaveRequestSchema = z.object({
   employeeId: z.string().min(1, 'Employee is required'),
@@ -69,8 +70,8 @@ export function LeaveRequestForm({ leaveRequest, employees, onSuccess, canManage
       ? {
           employeeId: leaveRequest.employeeId,
           type: leaveRequest.type as any,
-          startDate: new Date(leaveRequest.startDate).toISOString().split('T')[0],
-          endDate: new Date(leaveRequest.endDate).toISOString().split('T')[0],
+          startDate: formatDateToLocalString(new Date(leaveRequest.startDate)),
+          endDate: formatDateToLocalString(new Date(leaveRequest.endDate)),
           reason: leaveRequest.reason || '',
         }
       : {
@@ -123,8 +124,8 @@ export function LeaveRequestForm({ leaveRequest, employees, onSuccess, canManage
     try {
       const submitData: any = {
         ...data,
-        startDate: new Date(data.startDate).toISOString().split('T')[0],
-        endDate: new Date(data.endDate).toISOString().split('T')[0],
+        startDate: formatDateToLocalString(parseLocalDateString(data.startDate)),
+        endDate: formatDateToLocalString(parseLocalDateString(data.endDate)),
       };
 
       if (leaveRequest) {
@@ -244,10 +245,10 @@ export function LeaveRequestForm({ leaveRequest, employees, onSuccess, canManage
         <div className="space-y-2">
           <Label>Start Date *</Label>
           <DatePicker
-            value={startDate ? new Date(startDate) : undefined}
+            value={startDate ? parseLocalDateString(startDate) : undefined}
             onChange={(date?: Date) => {
               if (date) {
-                setValue('startDate', date.toISOString().split('T')[0], {
+                setValue('startDate', formatDateToLocalString(date), {
                   shouldValidate: true,
                 });
               }
@@ -261,10 +262,10 @@ export function LeaveRequestForm({ leaveRequest, employees, onSuccess, canManage
         <div className="space-y-2">
           <Label>End Date *</Label>
           <DatePicker
-            value={endDate ? new Date(endDate) : undefined}
+            value={endDate ? parseLocalDateString(endDate) : undefined}
             onChange={(date?: Date) => {
               if (date) {
-                setValue('endDate', date.toISOString().split('T')[0], {
+                setValue('endDate', formatDateToLocalString(date), {
                   shouldValidate: true,
                 });
               }

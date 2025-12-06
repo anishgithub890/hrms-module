@@ -46,7 +46,7 @@ export function AttendanceForm({ attendance, employees, onSuccess }: AttendanceF
     defaultValues: attendance
       ? {
           employeeId: attendance.employeeId,
-          date: new Date(attendance.date).toISOString().split('T')[0],
+          date: formatDateToLocalString(new Date(attendance.date)),
           checkIn: attendance.checkIn
             ? new Date(attendance.checkIn).toISOString()
             : undefined,
@@ -59,7 +59,7 @@ export function AttendanceForm({ attendance, employees, onSuccess }: AttendanceF
         }
       : {
           // Default to current date
-          date: new Date().toISOString().split('T')[0],
+          date: formatDateToLocalString(new Date()),
           status: 'present',
           breakDuration: 0,
         },
@@ -71,7 +71,7 @@ export function AttendanceForm({ attendance, employees, onSuccess }: AttendanceF
       // Convert date strings to proper format
       const submitData: any = {
         ...data,
-        date: new Date(data.date).toISOString().split('T')[0],
+        date: formatDateToLocalString(parseLocalDateString(data.date)),
       };
 
       // Handle check-in: convert to ISO string if exists

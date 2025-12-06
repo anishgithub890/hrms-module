@@ -14,6 +14,7 @@ import { Company } from '@/lib/types';
 import toast from 'react-hot-toast';
 import { useState } from 'react';
 import { SUPPORTED_CURRENCIES } from '@/lib/utils/currency';
+import { formatDateToLocalString } from '@/lib/utils/date';
 
 // Schema for super admin (all fields)
 const fullCompanySchema = z.object({
@@ -99,7 +100,7 @@ export function CompanyForm({ company, onSuccess, isCompanyAdmin = false }: Comp
             maxUsers: company.maxUsers,
             subscriptionPlan: company.subscriptionPlan,
             licenseExpiryDate: company.licenseExpiryDate
-              ? new Date(company.licenseExpiryDate).toISOString().split('T')[0]
+              ? formatDateToLocalString(new Date(company.licenseExpiryDate))
               : undefined,
             isActive: company.isActive,
           }

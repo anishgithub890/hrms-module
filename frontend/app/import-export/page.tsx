@@ -12,6 +12,7 @@ import toast from 'react-hot-toast';
 import { useAuth } from '@/hooks/use-auth';
 import { Badge } from '@/components/ui/badge';
 import { format } from 'date-fns';
+import { formatDateToLocalString } from '@/lib/utils/date';
 
 const entityTypes: { value: EntityType; label: string }[] = [
   { value: 'lead', label: 'Leads' },
@@ -115,7 +116,7 @@ export default function ImportExportPage() {
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `${selectedEntityType}_export_${new Date().toISOString().split('T')[0]}.${selectedFormat}`;
+      a.download = `${selectedEntityType}_export_${formatDateToLocalString(new Date())}.${selectedFormat}`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);

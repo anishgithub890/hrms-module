@@ -9,6 +9,7 @@ import { notificationApi, Notification } from '@/lib/api/notification';
 import { Badge } from '@/components/ui/badge';
 import { format } from 'date-fns';
 import toast from 'react-hot-toast';
+import { formatDateToLocalString, parseLocalDateString } from '@/lib/utils/date';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import {
   Dialog,
@@ -106,10 +107,10 @@ export default function NotificationsPage() {
         isGlobal: selectedNotification.isGlobal,
         targetCompanyId: selectedNotification.targetCompanyId || '',
         startDate: selectedNotification.startDate
-          ? new Date(selectedNotification.startDate).toISOString().split('T')[0]
+          ? formatDateToLocalString(new Date(selectedNotification.startDate))
           : '',
         endDate: selectedNotification.endDate
-          ? new Date(selectedNotification.endDate).toISOString().split('T')[0]
+          ? formatDateToLocalString(new Date(selectedNotification.endDate))
           : '',
       });
     } else {

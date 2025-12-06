@@ -15,6 +15,7 @@ import toast from 'react-hot-toast';
 import { useState, useEffect } from 'react';
 import { companyApi } from '@/lib/api/company';
 import { Company } from '@/lib/types';
+import { formatDateToLocalString, parseLocalDateString } from '@/lib/utils/date';
 
 const notificationSchema = z.object({
   title: z.string().min(2, 'Title is required'),
@@ -71,10 +72,10 @@ export function NotificationForm({ notification, onSuccess }: NotificationFormPr
           isGlobal: notification.isGlobal,
           isActive: notification.isActive,
           startDate: notification.startDate
-            ? new Date(notification.startDate).toISOString().split('T')[0]
+            ? formatDateToLocalString(new Date(notification.startDate))
             : undefined,
           endDate: notification.endDate
-            ? new Date(notification.endDate).toISOString().split('T')[0]
+            ? formatDateToLocalString(new Date(notification.endDate))
             : undefined,
           targetCompanyId: notification.targetCompanyId || undefined,
         }
@@ -265,9 +266,9 @@ export function NotificationForm({ notification, onSuccess }: NotificationFormPr
         <div className="space-y-2">
           <Label htmlFor="startDate">Start Date (Optional)</Label>
           <DatePicker
-            value={watch('startDate') ? new Date(watch('startDate')!) : undefined}
+            value={watch('startDate') ? parseLocalDateString(watch('startDate')!) : undefined}
             onChange={(date) => {
-              setValue('startDate', date ? date.toISOString().split('T')[0] : undefined);
+              setValue('startDate', date ? formatDateToLocalString(date) : undefined);
             }}
             placeholder="Select start date"
           />
@@ -276,9 +277,9 @@ export function NotificationForm({ notification, onSuccess }: NotificationFormPr
         <div className="space-y-2">
           <Label htmlFor="endDate">End Date (Optional)</Label>
           <DatePicker
-            value={watch('endDate') ? new Date(watch('endDate')!) : undefined}
+            value={watch('endDate') ? parseLocalDateString(watch('endDate')!) : undefined}
             onChange={(date) => {
-              setValue('endDate', date ? date.toISOString().split('T')[0] : undefined);
+              setValue('endDate', date ? formatDateToLocalString(date) : undefined);
             }}
             placeholder="Select end date"
           />

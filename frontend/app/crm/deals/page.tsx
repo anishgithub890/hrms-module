@@ -9,6 +9,7 @@ import { crmApi } from '@/lib/api/crm';
 import { Deal } from '@/lib/types';
 import { Badge } from '@/components/ui/badge';
 import { format } from 'date-fns';
+import { formatDateToLocalString } from '@/lib/utils/date';
 import toast from 'react-hot-toast';
 import {
   Dialog,
@@ -99,20 +100,20 @@ export default function DealsPage() {
       
       // Expected close date (single date)
       if (appliedFilters.expectedCloseDate && appliedFilters.expectedCloseDate instanceof Date) {
-        params.expectedCloseDate = appliedFilters.expectedCloseDate.toISOString().split('T')[0]; // Format as YYYY-MM-DD
+        params.expectedCloseDate = formatDateToLocalString(appliedFilters.expectedCloseDate); // Format as YYYY-MM-DD
       }
       
       // Expected close date range
       if (appliedFilters.expectedCloseDateRange && typeof appliedFilters.expectedCloseDateRange === 'object') {
         const range = appliedFilters.expectedCloseDateRange as { from?: Date; to?: Date };
         if (range.from) {
-          params.expectedCloseDateFrom = range.from.toISOString().split('T')[0];
+          params.expectedCloseDateFrom = formatDateToLocalString(range.from);
         }
         if (range.to) {
           // Set to end of day
           const endDate = new Date(range.to);
           endDate.setHours(23, 59, 59, 999);
-          params.expectedCloseDateTo = endDate.toISOString().split('T')[0];
+          params.expectedCloseDateTo = formatDateToLocalString(endDate);
         }
       }
       

@@ -17,6 +17,7 @@ import { useState, useEffect } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Link2, Unlink, User as UserIcon } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
+import { formatDateToLocalString, parseLocalDateString } from '@/lib/utils/date';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -90,12 +91,12 @@ export function EmployeeForm({ employee, onSuccess }: EmployeeFormProps) {
           phone: employee.phone,
           mobile: employee.mobile,
           dateOfBirth: employee.dateOfBirth
-            ? new Date(employee.dateOfBirth).toISOString().split('T')[0]
+            ? formatDateToLocalString(new Date(employee.dateOfBirth))
             : undefined,
           gender: employee.gender,
-          joiningDate: new Date(employee.joiningDate).toISOString().split('T')[0],
+          joiningDate: formatDateToLocalString(new Date(employee.joiningDate)),
           leavingDate: employee.leavingDate
-            ? new Date(employee.leavingDate).toISOString().split('T')[0]
+            ? formatDateToLocalString(new Date(employee.leavingDate))
             : undefined,
           departmentId: employee.departmentId,
           designationId: employee.designationId,
@@ -301,9 +302,9 @@ export function EmployeeForm({ employee, onSuccess }: EmployeeFormProps) {
         <div className="space-y-2">
           <Label>Joining Date *</Label>
           <DatePicker
-            value={watch('joiningDate') ? new Date(watch('joiningDate') as string) : undefined}
+            value={watch('joiningDate') ? parseLocalDateString(watch('joiningDate') as string) : undefined}
             onChange={(date) => {
-              setValue('joiningDate', date ? date.toISOString().split('T')[0] : '', { shouldValidate: true });
+              setValue('joiningDate', date ? formatDateToLocalString(date) : '', { shouldValidate: true });
             }}
             placeholder="Select joining date"
           />
@@ -348,9 +349,9 @@ export function EmployeeForm({ employee, onSuccess }: EmployeeFormProps) {
         <div className="space-y-2">
           <Label>Date of Birth</Label>
           <DatePicker
-            value={watch('dateOfBirth') ? new Date(watch('dateOfBirth') as string) : undefined}
+            value={watch('dateOfBirth') ? parseLocalDateString(watch('dateOfBirth') as string) : undefined}
             onChange={(date) => {
-              setValue('dateOfBirth', date ? date.toISOString().split('T')[0] : undefined);
+              setValue('dateOfBirth', date ? formatDateToLocalString(date) : undefined);
             }}
             placeholder="Select date of birth"
           />
@@ -456,9 +457,9 @@ export function EmployeeForm({ employee, onSuccess }: EmployeeFormProps) {
         <div className="space-y-2">
           <Label>Leaving Date</Label>
           <DatePicker
-            value={watch('leavingDate') ? new Date(watch('leavingDate') as string) : undefined}
+            value={watch('leavingDate') ? parseLocalDateString(watch('leavingDate') as string) : undefined}
             onChange={(date) => {
-              setValue('leavingDate', date ? date.toISOString().split('T')[0] : undefined);
+              setValue('leavingDate', date ? formatDateToLocalString(date) : undefined);
             }}
             placeholder="Select leaving date"
           />

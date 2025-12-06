@@ -8,10 +8,16 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Calendar } from '@/components/ui/calendar';
 import { companyApi } from '@/lib/api/company';
 import { Company } from '@/lib/types';
 import toast from 'react-hot-toast';
 import { useState } from 'react';
+import { format } from 'date-fns';
+import { Calendar as CalendarIcon } from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { formatDateToLocalString, parseLocalDateString } from '@/lib/utils/date';
 
 const companySchema = z.object({
   name: z.string().min(2, 'Company name is required'),
@@ -65,7 +71,7 @@ export function CompanyForm({ company, onSuccess, onCancel }: CompanyFormProps) 
           maxUsers: company.maxUsers,
           subscriptionPlan: company.subscriptionPlan as 'basic' | 'premium' | 'enterprise',
           licenseExpiryDate: company.licenseExpiryDate
-            ? new Date(company.licenseExpiryDate).toISOString().split('T')[0]
+            ? formatDateToLocalString(new Date(company.licenseExpiryDate))
             : '',
           currency: company.currency || 'AED',
         }
@@ -202,11 +208,43 @@ export function CompanyForm({ company, onSuccess, onCancel }: CompanyFormProps) 
 
         <div>
           <Label htmlFor="licenseExpiryDate">License Expiry Date</Label>
-          <Input
-            id="licenseExpiryDate"
-            type="date"
-            {...register('licenseExpiryDate')}
-          />
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button
+                id="licenseExpiryDate"
+                variant="outline"
+                className={cn(
+                  "w-full justify-start text-left font-normal",
+                  !watch('licenseExpiryDate') && "text-muted-foreground"
+                )}
+              >
+                <CalendarIcon className="mr-2 h-4 w-4" />
+                {watch('licenseExpiryDate') ? (
+                  format(new Date(watch('licenseExpiryDate')!), "PPP")
+                ) : (
+                  <span>Pick a date</span>
+                )}
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-auto p-0" align="start">
+              <Calendar
+                mode="single"
+                selected={watch('licenseExpiryDate') ? parseLocalDateString(watch('licenseExpiryDate')!) : undefined}
+                onSelect={(date) => {
+                  if (date) {
+                    setValue('licenseExpiryDate', formatDateToLocalString(date), { shouldValidate: true });
+                  } else {
+                    setValue('licenseExpiryDate', '', { shouldValidate: true });
+                  }
+                }}
+                disabled={(date) => date < new Date(new Date().setHours(0, 0, 0, 0))}
+                initialFocus
+              />
+            </PopoverContent>
+          </Popover>
+          {errors.licenseExpiryDate && (
+            <p className="text-sm text-destructive mt-1">{errors.licenseExpiryDate.message}</p>
+          )}
         </div>
 
         <div>
