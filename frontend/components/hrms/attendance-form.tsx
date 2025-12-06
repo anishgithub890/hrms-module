@@ -14,6 +14,7 @@ import toast from 'react-hot-toast';
 import { useState } from 'react';
 import { DatePicker } from '@/components/ui/date-picker';
 import { Clock } from 'lucide-react';
+import { formatDateToLocalString, parseLocalDateString } from '@/lib/utils/date';
 
 const attendanceSchema = z.object({
   employeeId: z.string().min(1, 'Employee is required'),
@@ -68,10 +69,10 @@ export function AttendanceForm({ attendance, employees, onSuccess }: AttendanceF
   const onSubmit = async (data: AttendanceFormData) => {
     setIsLoading(true);
     try {
-      // Convert date strings to proper format
+      // Date is already in YYYY-MM-DD format from DatePicker, convert to ISO date string for backend
       const submitData: any = {
         ...data,
-        date: formatDateToLocalString(parseLocalDateString(data.date)),
+        date: parseLocalDateString(data.date).toISOString(),
       };
 
       // Handle check-in: convert to ISO string if exists

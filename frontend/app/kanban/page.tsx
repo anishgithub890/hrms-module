@@ -411,19 +411,22 @@ export default function KanbanPage() {
                   </SelectContent>
                 </Select>
               </div>
-              <div className="flex items-center space-x-2">
-                <input
-                  type="checkbox"
-                  id="isPublic"
-                  name="isPublic"
-                  value="true"
-                  defaultChecked={selectedBoard?.isPublic}
-                  className="rounded border-gray-300"
-                />
-                <Label htmlFor="isPublic" className="font-normal">
-                  Make this board public
-                </Label>
-              </div>
+              {/* Only show public checkbox if user is the creator */}
+              {(!selectedBoard || selectedBoard.createdById === user?.id) && (
+                <div className="flex items-center space-x-2">
+                  <input
+                    type="checkbox"
+                    id="isPublic"
+                    name="isPublic"
+                    value="true"
+                    defaultChecked={selectedBoard?.isPublic}
+                    className="rounded border-gray-300"
+                  />
+                  <Label htmlFor="isPublic" className="font-normal">
+                    Make this board public
+                  </Label>
+                </div>
+              )}
               <div className="flex justify-end gap-2">
                 <Button type="button" variant="outline" onClick={handleDialogClose}>
                   Cancel

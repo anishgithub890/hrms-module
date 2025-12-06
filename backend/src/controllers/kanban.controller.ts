@@ -19,7 +19,7 @@ export class KanbanController {
   async getBoards(req: AuthRequest, res: Response, next: NextFunction) {
     try {
       if (!req.user) return sendError(res, 'Unauthorized', 401);
-      const boards = await kanbanService.getBoards(req.user.companyId, req.query.type as string);
+      const boards = await kanbanService.getBoards(req.user.companyId, req.user.id, req.query.type as string);
       sendSuccess(res, boards);
     } catch (error) {
       next(error);
@@ -29,7 +29,7 @@ export class KanbanController {
   async getBoardById(req: AuthRequest, res: Response, next: NextFunction) {
     try {
       if (!req.user) return sendError(res, 'Unauthorized', 401);
-      const board = await kanbanService.getBoardById(req.params.id, req.user.companyId);
+      const board = await kanbanService.getBoardById(req.params.id, req.user.companyId, req.user.id);
       sendSuccess(res, board);
     } catch (error) {
       next(error);
@@ -39,7 +39,7 @@ export class KanbanController {
   async updateBoard(req: AuthRequest, res: Response, next: NextFunction) {
     try {
       if (!req.user) return sendError(res, 'Unauthorized', 401);
-      const board = await kanbanService.updateBoard(req.params.id, req.body, req.user.companyId);
+      const board = await kanbanService.updateBoard(req.params.id, req.body, req.user.companyId, req.user.id);
       sendSuccess(res, board, 'Board updated successfully');
     } catch (error) {
       next(error);
@@ -49,7 +49,7 @@ export class KanbanController {
   async deleteBoard(req: AuthRequest, res: Response, next: NextFunction) {
     try {
       if (!req.user) return sendError(res, 'Unauthorized', 401);
-      await kanbanService.deleteBoard(req.params.id, req.user.companyId);
+      await kanbanService.deleteBoard(req.params.id, req.user.companyId, req.user.id);
       sendSuccess(res, null, 'Board deleted successfully');
     } catch (error) {
       next(error);

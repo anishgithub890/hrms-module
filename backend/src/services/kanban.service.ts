@@ -32,7 +32,7 @@ export class KanbanService {
       }
     }
 
-    const result = await this.getBoardById(board.id, companyId);
+    const result = await this.getBoardById(board.id, companyId, userId);
     
     // Emit webhook for board creation
     WebhookService.emit('kanban_board.created', 'kanban_board', result.id, companyId, result);
@@ -40,8 +40,15 @@ export class KanbanService {
     return result;
   }
 
-  async getBoards(companyId: string, type?: string) {
-    const where: any = { companyId };
+  async getBoards(companyId: string, userId: string, type?: string) {
+    const where: any = { 
+      companyId,
+      // Show only public boards OR boards created by the current user
+      OR: [
+        { isPublic: true },
+        { createdById: userId },
+      ],
+    };
     if (type) where.type = type;
 
     return await prisma.kanbanBoard.findMany({
@@ -64,9 +71,19 @@ export class KanbanService {
     });
   }
 
-  async getBoardById(id: string, companyId: string) {
+  async getBoardById(id: string, companyId: string, userId?: string) {
     const board = await prisma.kanbanBoard.findFirst({
-      where: { id, companyId },
+      where: { 
+        id, 
+        companyId,
+        // Only allow access if board is public OR user is the creator
+        ...(userId ? {
+          OR: [
+            { isPublic: true },
+            { createdById: userId },
+          ],
+        } : {}),
+      },
       include: {
         columns: {
           orderBy: { order: 'asc' },
@@ -109,8 +126,16 @@ export class KanbanService {
     return board;
   }
 
-  async updateBoard(id: string, data: any, companyId: string) {
-    await this.getBoardById(id, companyId);
+  async updateBoard(id: string, data: any, companyId: string, userId: string) {
+    const board = await this.getBoardById(id, companyId, userId);
+    
+    // Only the creator can change the isPublic field
+    if (board.createdById !== userId && 'isPublic' in data) {
+      // Remove isPublic from data if user is not the creator
+      const { isPublic, ...restData } = data;
+      data = restData;
+    }
+    
     const updated = await prisma.kanbanBoard.update({
       where: { id },
       data,
@@ -134,16 +159,16 @@ export class KanbanService {
     return updated;
   }
 
-  async deleteBoard(id: string, companyId: string) {
-    const board = await this.getBoardById(id, companyId);
+  async deleteBoard(id: string, companyId: string, userId: string) {
+    const board = await this.getBoardById(id, companyId, userId);
     await prisma.kanbanBoard.delete({ where: { id } });
     
     // Emit webhook for board deletion
     WebhookService.emit('kanban_board.deleted', 'kanban_board', id, companyId, { id, name: board.name });
   }
 
-  async createColumn(boardId: string, data: any, companyId: string) {
-    await this.getBoardById(boardId, companyId);
+  async createColumn(boardId: string, data: any, companyId: string, userId: string) {
+    await this.getBoardById(boardId, companyId, userId);
 
     return await prisma.kanbanColumn.create({
       data: {
@@ -187,7 +212,7 @@ export class KanbanService {
   }
 
   async createCard(boardId: string, columnId: string, data: any, userId: string, companyId: string) {
-    await this.getBoardById(boardId, companyId);
+    await this.getBoardById(boardId, companyId, userId);
 
     // Get max order in column
     const maxOrder = await prisma.kanbanCard.aggregate({
