@@ -253,13 +253,6 @@ export default function CompaniesPage() {
       ),
     },
     {
-      key: 'slug',
-      header: 'Slug',
-      render: (row: Company) => (
-        <code className="text-xs bg-muted px-2 py-1 rounded">{row.slug}</code>
-      ),
-    },
-    {
       key: 'users',
       header: 'Users',
       render: (row: Company) => (
