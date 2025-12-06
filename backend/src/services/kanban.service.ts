@@ -129,11 +129,9 @@ export class KanbanService {
   async updateBoard(id: string, data: any, companyId: string, userId: string) {
     const board = await this.getBoardById(id, companyId, userId);
     
-    // Only the creator can change the isPublic field
-    if (board.createdById !== userId && 'isPublic' in data) {
-      // Remove isPublic from data if user is not the creator
-      const { isPublic, ...restData } = data;
-      data = restData;
+    // Only the creator can update the board
+    if (board.createdById !== userId) {
+      throw new AppError('Only the board creator can update this board', 403);
     }
     
     const updated = await prisma.kanbanBoard.update({
@@ -161,6 +159,12 @@ export class KanbanService {
 
   async deleteBoard(id: string, companyId: string, userId: string) {
     const board = await this.getBoardById(id, companyId, userId);
+    
+    // Only the creator can delete the board
+    if (board.createdById !== userId) {
+      throw new AppError('Only the board creator can delete this board', 403);
+    }
+    
     await prisma.kanbanBoard.delete({ where: { id } });
     
     // Emit webhook for board deletion

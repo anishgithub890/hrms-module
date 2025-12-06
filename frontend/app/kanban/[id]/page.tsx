@@ -291,7 +291,8 @@ export default function KanbanBoardPage() {
       if ((user?.isSuperAdmin || event.companyId === userCompanyId) && event.data.boardId === board.id) {
         // Refetch board to get updated card positions
         fetchBoard();
-        toast.success('Card moved');
+        // Don't show toast here - the user who moved it already sees the success message from handleDragEnd
+        // This real-time update is mainly for UI synchronization
       }
     });
 
