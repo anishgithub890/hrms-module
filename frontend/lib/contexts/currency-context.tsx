@@ -60,7 +60,28 @@ export function CurrencyProvider({ children }: { children: ReactNode }) {
         }));
         setCurrencies(fallbackCurrencies);
       }
-    } catch (error) {
+    } catch (error: any) {
+      // Don't log or show error for license expiry (already handled by API client)
+      if (error.isLicenseExpiry) {
+        // License expiry is already handled - just use fallback currencies
+        const fallbackCurrencies = SUPPORTED_CURRENCIES.map((c) => ({
+          id: c.code,
+          code: c.code,
+          name: c.name,
+          symbol: c.symbol,
+          country: c.country,
+          countryCode: c.countryCode,
+          isActive: true,
+          isDefault: c.code === DEFAULT_CURRENCY,
+          isEnabled: true,
+          displayOrder: 0,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        }));
+        setCurrencies(fallbackCurrencies);
+        return;
+      }
+      
       console.error('Failed to load currencies:', error);
       // Fallback to static list
       const fallbackCurrencies = SUPPORTED_CURRENCIES.map((c) => ({
@@ -116,7 +137,15 @@ export function CurrencyProvider({ children }: { children: ReactNode }) {
         console.log('No currency in response, using default');
         setCurrencyState(DEFAULT_CURRENCY);
       }
-    } catch (error) {
+    } catch (error: any) {
+      // Don't log or show error for license expiry (already handled by API client)
+      if (error.isLicenseExpiry) {
+        // License expiry is already handled - just use default currency
+        setCurrencyState(DEFAULT_CURRENCY);
+        setIsLoading(false);
+        return;
+      }
+      
       console.error('Failed to load company currency:', error);
       setCurrencyState(DEFAULT_CURRENCY);
     } finally {

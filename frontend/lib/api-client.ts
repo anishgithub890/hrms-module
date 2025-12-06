@@ -112,7 +112,12 @@ class ApiClient {
               (customError as any).config = error.config;
               
               // Suppress console error for license expiry (we've already shown toast/banner)
+              // Override toString and stack to prevent console logging
+              customError.toString = () => '';
+              customError.stack = undefined;
+              
               // Return a rejected promise with the custom error
+              // Components should check for isLicenseExpiry flag and handle silently
               return Promise.reject(customError);
             }
           }

@@ -14,8 +14,10 @@ export default function LicenseExpiredPage() {
   const { user, logout } = useAuthStore();
   const [message, setMessage] = useState<string>('');
   const [expiryType, setExpiryType] = useState<'expired' | 'inactive' | null>(null);
+  const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
+    setMounted(true);
     // Get license expiry message from localStorage
     const storedMessage = localStorage.getItem('license_expiry_message');
     const storedType = localStorage.getItem('license_expiry_type') as 'expired' | 'inactive' | null;
@@ -44,6 +46,15 @@ export default function LicenseExpiredPage() {
   };
 
   const getAdminContactInfo = () => {
+    if (!mounted) {
+      // During SSR, return default values to prevent hydration mismatch
+      return {
+        email: null,
+        phone: null,
+        companyName: 'your company',
+      };
+    }
+    
     if (user?.company) {
       return {
         email: user.company.email || null,
@@ -59,6 +70,18 @@ export default function LicenseExpiredPage() {
   };
 
   const adminContact = getAdminContactInfo();
+
+  // Prevent hydration mismatch by not rendering until mounted
+  if (!mounted) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-900 dark:to-gray-800 p-4">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto"></div>
+          <p className="mt-4 text-muted-foreground">Loading...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-900 dark:to-gray-800 p-4">
