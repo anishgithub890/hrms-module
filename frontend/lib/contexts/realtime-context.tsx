@@ -65,6 +65,23 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
     const handleEntityUpdate = (event: WebhookEvent) => {
       console.log('📨 Received webhook event:', event.type, event.entity, event.entityId);
       
+      // Get current user's company ID for filtering
+      const currentCompanyId = user?.companyId || user?.company?.id;
+      
+      // Filter notification events by company
+      if (event.type.startsWith('notification.')) {
+        // Check if this notification is for the current user's company
+        const isForThisCompany = 
+          event.companyId === 'all' || // Global notification
+          event.companyId === currentCompanyId || // Company-specific notification
+          (event.data?.isGlobal === true); // Global flag in data
+        
+        if (!isForThisCompany) {
+          console.log(`🚫 Filtered out notification event for different company: ${event.companyId} (current: ${currentCompanyId})`);
+          return; // Don't process notifications for other companies
+        }
+      }
+      
       // Emit to all subscribers of this event type
       const subscribers = subscriptionsRef.current.get(event.type);
       if (subscribers) {

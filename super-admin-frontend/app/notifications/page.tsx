@@ -163,23 +163,49 @@ export default function NotificationsPage() {
     {
       key: 'scope',
       header: 'Scope',
-      render: (row: Notification) => (
-        row.isGlobal ? (
-          <div className="flex items-center gap-2">
-            <Globe className="h-4 w-4 text-muted-foreground" />
-            <Badge variant="default">Global</Badge>
-          </div>
-        ) : (
-          row.company ? (
+      render: (row: Notification) => {
+        if (row.isGlobal) {
+          return (
+            <div className="flex items-center gap-2">
+              <Globe className="h-4 w-4 text-muted-foreground" />
+              <Badge variant="default">Global</Badge>
+            </div>
+          );
+        }
+        
+        // If company relation exists, use it
+        if (row.company) {
+          return (
             <div className="flex items-center gap-2">
               <Building2 className="h-4 w-4 text-muted-foreground" />
               <span className="text-sm">{row.company.name}</span>
             </div>
-          ) : (
-            <span className="text-muted-foreground text-sm">-</span>
-          )
-        )
-      ),
+          );
+        }
+        
+        // If targetCompanyId exists but company relation doesn't, try to find from companies list
+        if (row.targetCompanyId) {
+          const company = companies.find(c => c.id === row.targetCompanyId);
+          if (company) {
+            return (
+              <div className="flex items-center gap-2">
+                <Building2 className="h-4 w-4 text-muted-foreground" />
+                <span className="text-sm">{company.name}</span>
+              </div>
+            );
+          }
+          // Company ID exists but not found in list (might be deleted)
+          return (
+            <div className="flex items-center gap-2">
+              <Building2 className="h-4 w-4 text-muted-foreground" />
+              <span className="text-sm text-muted-foreground">Company ID: {row.targetCompanyId}</span>
+            </div>
+          );
+        }
+        
+        // No company specified
+        return <span className="text-muted-foreground text-sm">-</span>;
+      },
     },
     {
       key: 'type',

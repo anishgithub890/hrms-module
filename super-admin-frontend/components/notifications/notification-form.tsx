@@ -30,6 +30,15 @@ const notificationSchema = z.object({
   targetCompanyId: z.string().optional().or(z.literal('')),
   startDate: z.string().optional().or(z.literal('')),
   endDate: z.string().optional().or(z.literal('')),
+}).refine((data) => {
+  // If not global, targetCompanyId is required
+  if (!data.isGlobal && !data.targetCompanyId) {
+    return false;
+  }
+  return true;
+}, {
+  message: 'Target company is required when notification is not global',
+  path: ['targetCompanyId'],
 });
 
 type NotificationFormData = z.infer<typeof notificationSchema>;
@@ -81,7 +90,8 @@ export function NotificationForm({ notification, companies, onSuccess, onCancel 
     try {
       const submitData: any = {
         ...data,
-        targetCompanyId: data.isGlobal || !data.targetCompanyId ? undefined : data.targetCompanyId,
+        // Only set targetCompanyId if not global and company is selected
+        targetCompanyId: data.isGlobal ? undefined : (data.targetCompanyId || undefined),
         startDate: data.startDate || undefined,
         endDate: data.endDate || undefined,
       };
@@ -170,17 +180,23 @@ export function NotificationForm({ notification, companies, onSuccess, onCancel 
         <Switch
           id="isGlobal"
           checked={watch('isGlobal') || false}
-          onCheckedChange={(checked: boolean) => setValue('isGlobal', checked)}
+          onCheckedChange={(checked: boolean) => {
+            setValue('isGlobal', checked);
+            // Clear targetCompanyId when switching to global
+            if (checked) {
+              setValue('targetCompanyId', '', { shouldValidate: true });
+            }
+          }}
         />
         <Label htmlFor="isGlobal">Global Notification (All Companies)</Label>
       </div>
 
       {!isGlobal && (
         <div className="space-y-2">
-          <Label htmlFor="targetCompanyId">Target Company</Label>
+          <Label htmlFor="targetCompanyId">Target Company *</Label>
           <Select
             value={watch('targetCompanyId') || ''}
-            onValueChange={(value) => setValue('targetCompanyId', value)}
+            onValueChange={(value) => setValue('targetCompanyId', value, { shouldValidate: true })}
           >
             <SelectTrigger>
               <SelectValue placeholder="Select company" />
@@ -193,6 +209,9 @@ export function NotificationForm({ notification, companies, onSuccess, onCancel 
               ))}
             </SelectContent>
           </Select>
+          {errors.targetCompanyId && (
+            <p className="text-sm text-destructive mt-1">{errors.targetCompanyId.message}</p>
+          )}
         </div>
       )}
 

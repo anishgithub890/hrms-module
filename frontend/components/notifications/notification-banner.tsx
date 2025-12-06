@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { format } from 'date-fns';
 import { useRealtime } from '@/lib/contexts/realtime-context';
 import { useCallback } from 'react';
+import { useAuth } from '@/hooks/use-auth';
 
 const TYPE_ICONS = {
   info: Info,
@@ -38,6 +39,10 @@ export function NotificationBanner() {
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [dismissedIds, setDismissedIds] = useState<string[]>([]);
   const { subscribe, isConnected } = useRealtime();
+  const { user } = useAuth();
+  
+  // Get current user's company ID
+  const currentCompanyId = user?.companyId || user?.company?.id;
 
   const fetchNotifications = useCallback(async () => {
     try {
@@ -62,28 +67,41 @@ export function NotificationBanner() {
     const unsubscribeCreated = subscribe('notification.created', (event) => {
       // Add new notification if it's active and matches current user's company
       if (event.data.isActive) {
-        setNotifications((prev) => {
-          // Check if notification already exists
-          if (prev.find((n) => n.id === event.entityId)) {
-            return prev;
-          }
-          return [event.data, ...prev];
-        });
+        // Check if notification is for this company (global or company-specific)
+        const isForThisCompany = 
+          event.data.isGlobal || 
+          (event.data.targetCompanyId && event.data.targetCompanyId === currentCompanyId);
+        
+        if (isForThisCompany) {
+          setNotifications((prev) => {
+            // Check if notification already exists
+            if (prev.find((n) => n.id === event.entityId)) {
+              return prev;
+            }
+            return [event.data, ...prev];
+          });
+        }
       }
-      // Refresh to get all active notifications
+      // Refresh to get all active notifications (backend will filter correctly)
       fetchNotifications();
     });
 
     const unsubscribeUpdated = subscribe('notification.updated', (event) => {
-      // Update notification in the list
-      setNotifications((prev) =>
-        prev.map((n) => (n.id === event.entityId ? event.data : n))
-      );
-      // If notification is no longer active, remove it
-      if (!event.data.isActive) {
+      // Check if notification is for this company (global or company-specific)
+      const isForThisCompany = 
+        event.data.isGlobal || 
+        (event.data.targetCompanyId && event.data.targetCompanyId === currentCompanyId);
+      
+      if (isForThisCompany && event.data.isActive) {
+        // Update notification in the list
+        setNotifications((prev) =>
+          prev.map((n) => (n.id === event.entityId ? event.data : n))
+        );
+      } else {
+        // If notification is no longer active or not for this company, remove it
         setNotifications((prev) => prev.filter((n) => n.id !== event.entityId));
       }
-      // Refresh to get all active notifications
+      // Refresh to get all active notifications (backend will filter correctly)
       fetchNotifications();
     });
 
@@ -97,7 +115,7 @@ export function NotificationBanner() {
       unsubscribeUpdated();
       unsubscribeDeleted();
     };
-  }, [isConnected, subscribe, fetchNotifications]);
+  }, [isConnected, subscribe, fetchNotifications, currentCompanyId]);
 
   const handleDismiss = (id: string) => {
     setDismissedIds((prev) => [...prev, id]);
