@@ -11,6 +11,7 @@ import { useIsMobile } from '@/hooks/use-mobile';
 export function MainLayout({ children }: { children: React.ReactNode }) {
   const { checkAuth, isAuthenticated, isLoading } = useAuthStore();
   const [mounted, setMounted] = useState(false);
+  const [licenseExpired, setLicenseExpired] = useState(false);
   const isMobile = useIsMobile();
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
 
@@ -19,15 +20,46 @@ export function MainLayout({ children }: { children: React.ReactNode }) {
     // Check authentication status on mount
     checkAuth();
     
+    // Check for license expiry
+    const checkLicenseExpiry = () => {
+      if (typeof window !== 'undefined') {
+        const licenseExpiryMessage = localStorage.getItem('license_expiry_message');
+        if (licenseExpiryMessage) {
+          setLicenseExpired(true);
+          // Redirect to license expired page
+          if (window.location.pathname !== '/license-expired') {
+            window.location.href = '/license-expired';
+          }
+        } else {
+          setLicenseExpired(false);
+        }
+      }
+    };
+    
+    checkLicenseExpiry();
+    
+    // Listen for license expiry events
+    const handleLicenseExpiry = () => {
+      setLicenseExpired(true);
+      if (window.location.pathname !== '/license-expired') {
+        window.location.href = '/license-expired';
+      }
+    };
+    
     // Listen for login event to refresh auth state
     const handleLogin = () => {
       console.log('Login event detected: refreshing auth state');
       checkAuth();
+      // Re-check license expiry after login
+      checkLicenseExpiry();
     };
     
     window.addEventListener('login', handleLogin);
+    window.addEventListener('license-expiry', handleLicenseExpiry as EventListener);
+    
     return () => {
       window.removeEventListener('login', handleLogin);
+      window.removeEventListener('license-expiry', handleLicenseExpiry as EventListener);
     };
   }, [checkAuth]);
 
@@ -58,6 +90,19 @@ export function MainLayout({ children }: { children: React.ReactNode }) {
   // If not authenticated, middleware will redirect to login
   if (!isAuthenticated) {
     return null;
+  }
+
+  // If license is expired, redirect to license expired page
+  if (licenseExpired && typeof window !== 'undefined' && window.location.pathname !== '/license-expired') {
+    window.location.href = '/license-expired';
+    return (
+      <div className="flex h-screen items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto"></div>
+          <p className="mt-4 text-muted-foreground">Redirecting...</p>
+        </div>
+      </div>
+    );
   }
 
   return (

@@ -1,11 +1,13 @@
 import axios, { AxiosError, AxiosInstance } from 'axios';
 import { cookieUtils } from './utils/cookies';
 import { storageUtils } from './utils/storage';
+import toast from 'react-hot-toast';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3015/api/v1';
 
 class ApiClient {
   private client: AxiosInstance;
+  private licenseExpiryToastShown: boolean = false;
 
   constructor() {
     this.client = axios.create({
@@ -38,6 +40,63 @@ class ApiClient {
       (response) => response,
       async (error: AxiosError) => {
         const originalRequest = error.config as any;
+
+        // Handle 403 errors (license expiry, company inactive, etc.)
+        if (error.response?.status === 403) {
+          const errorMessage = (error.response?.data as any)?.message || '';
+          
+          // Check if it's a license expiry or company inactive error
+          if (
+            errorMessage.includes('license has expired') ||
+            errorMessage.includes('Company is inactive') ||
+            errorMessage.includes('Company license has expired')
+          ) {
+            // Log out user with appropriate message
+            if (typeof window !== 'undefined') {
+              // Determine the message based on error type
+              const isLicenseExpired = errorMessage.includes('license has expired') || errorMessage.includes('Company license has expired');
+              const message = isLicenseExpired
+                ? 'Your company license has expired. You will be logged out. Please contact your administrator to renew your license.'
+                : 'Your company account is inactive. You will be logged out. Please contact your administrator.';
+              
+              // Check if we've already shown the toast for this session
+              const hasShownToast = sessionStorage.getItem('license_expiry_toast_shown') === 'true';
+              
+              // Show error toast only once per session
+              if (!hasShownToast && !this.licenseExpiryToastShown) {
+                this.licenseExpiryToastShown = true;
+                sessionStorage.setItem('license_expiry_toast_shown', 'true');
+                
+                toast.error(message, {
+                  duration: 5000,
+                  icon: '⚠️',
+                  style: {
+                    background: '#fee2e2',
+                    color: '#991b1b',
+                    border: '1px solid #fca5a5',
+                    padding: '16px',
+                    fontSize: '14px',
+                    maxWidth: '500px',
+                  },
+                });
+              }
+              
+              // Clear auth data
+              cookieUtils.clearAuth();
+              storageUtils.clear();
+              
+              // Wait a bit so user can see the message, then redirect (only if not already redirecting)
+              if (!sessionStorage.getItem('license_expiry_redirecting')) {
+                sessionStorage.setItem('license_expiry_redirecting', 'true');
+                setTimeout(() => {
+                  window.location.href = `/login?error=${encodeURIComponent(message)}`;
+                }, 2000);
+              }
+              
+              return Promise.reject(error);
+            }
+          }
+        }
 
         if (error.response?.status === 401 && !originalRequest._retry) {
           originalRequest._retry = true;

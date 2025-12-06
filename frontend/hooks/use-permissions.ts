@@ -21,16 +21,36 @@ export function usePermissions() {
 
   // Fetch permissions when user is authenticated
   useEffect(() => {
-    if (user && permissions.length === 0 && !isLoading) {
+    // Check if license is expired to prevent infinite retries
+    const licenseExpiryMessage = typeof window !== 'undefined' 
+      ? localStorage.getItem('license_expiry_message')
+      : null;
+    
+    // If license is expired, don't try to fetch permissions
+    if (licenseExpiryMessage) {
+      return;
+    }
+    
+    if (user && permissions.length === 0 && !isLoading && !error) {
       fetchPermissions();
     } else if (!user) {
       clearPermissions();
     }
-  }, [user, permissions.length, isLoading, fetchPermissions, clearPermissions]);
+  }, [user, permissions.length, isLoading, error, fetchPermissions, clearPermissions]);
 
   // Listen for login event to refresh permissions after login
   useEffect(() => {
     const handleLogin = () => {
+      // Check if license is expired before refreshing
+      const licenseExpiryMessage = typeof window !== 'undefined' 
+        ? localStorage.getItem('license_expiry_message')
+        : null;
+      
+      // If license is expired, don't try to fetch permissions
+      if (licenseExpiryMessage) {
+        return;
+      }
+      
       if (user && !isLoading) {
         console.log('Login event detected: refreshing permissions');
         // Clear existing permissions and fetch fresh ones immediately

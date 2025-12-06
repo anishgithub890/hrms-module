@@ -45,6 +45,12 @@ export const useAuthStore = create<AuthState>((set, get) => {
       // Store user data in localStorage
       storageUtils.setUser(user);
 
+      // Clear license expiry message on successful login (license might have been renewed)
+      if (typeof window !== 'undefined') {
+        localStorage.removeItem('license_expiry_message');
+        localStorage.removeItem('license_expiry_type');
+      }
+
       set({ user, isAuthenticated: true, isLoading: false });
     },
 

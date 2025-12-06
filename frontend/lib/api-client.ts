@@ -1,11 +1,13 @@
 import axios, { AxiosError, AxiosInstance } from 'axios';
 import { cookieUtils } from './utils/cookies';
 import { storageUtils } from './utils/storage';
+import toast from 'react-hot-toast';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3015/api/v1';
 
 class ApiClient {
   private client: AxiosInstance;
+  private licenseExpiryToastShown: boolean = false;
 
   constructor() {
     this.client = axios.create({
@@ -39,6 +41,82 @@ class ApiClient {
       (response) => response,
       async (error: AxiosError) => {
         const originalRequest = error.config as any;
+
+        // Handle 403 errors (license expiry, company inactive, etc.)
+        if (error.response?.status === 403) {
+          const errorMessage = (error.response?.data as any)?.message || '';
+          
+          // Check if it's a license expiry or company inactive error
+          if (
+            errorMessage.includes('license has expired') ||
+            errorMessage.includes('Company is inactive') ||
+            errorMessage.includes('Company license has expired')
+          ) {
+            if (typeof window !== 'undefined') {
+              // Determine the message and type based on error
+              const isLicenseExpired = errorMessage.includes('license has expired') || errorMessage.includes('Company license has expired');
+              const expiryType = isLicenseExpired ? 'expired' : 'inactive';
+              const message = isLicenseExpired
+                ? 'Your company license has expired. Please contact your administrator to renew your license to continue using the system.'
+                : 'Your company account is inactive. Please contact your administrator to restore access.';
+              
+              // Check if we've already shown the toast for this session
+              const hasShownToast = sessionStorage.getItem('license_expiry_toast_shown') === 'true';
+              
+              // Store in localStorage for persistent blocking
+              const existingMessage = localStorage.getItem('license_expiry_message');
+              if (!existingMessage) {
+                localStorage.setItem('license_expiry_message', message);
+                localStorage.setItem('license_expiry_type', expiryType);
+                
+                // Dispatch custom event to trigger redirect (only once)
+                window.dispatchEvent(new CustomEvent('license-expiry', {
+                  detail: { message, type: expiryType }
+                }));
+                
+                // Redirect to license expired page immediately
+                if (window.location.pathname !== '/license-expired') {
+                  window.location.href = '/license-expired';
+                }
+              } else {
+                // If already stored, ensure we're on the license expired page
+                if (window.location.pathname !== '/license-expired') {
+                  window.location.href = '/license-expired';
+                }
+              }
+              
+              // Show error toast only once per session
+              if (!hasShownToast && !this.licenseExpiryToastShown) {
+                this.licenseExpiryToastShown = true;
+                sessionStorage.setItem('license_expiry_toast_shown', 'true');
+                
+                toast.error(message, {
+                  duration: 6000,
+                  icon: '⚠️',
+                  style: {
+                    background: '#fee2e2',
+                    color: '#991b1b',
+                    border: '1px solid #fca5a5',
+                    padding: '16px',
+                    fontSize: '14px',
+                    maxWidth: '500px',
+                  },
+                });
+              }
+              
+              // Create a custom error that won't be logged as a console error
+              // but still allows components to handle it gracefully
+              const customError = new Error(message);
+              (customError as any).isLicenseExpiry = true;
+              (customError as any).response = error.response;
+              (customError as any).config = error.config;
+              
+              // Suppress console error for license expiry (we've already shown toast/banner)
+              // Return a rejected promise with the custom error
+              return Promise.reject(customError);
+            }
+          }
+        }
 
         if (error.response?.status === 401 && !originalRequest._retry) {
           originalRequest._retry = true;

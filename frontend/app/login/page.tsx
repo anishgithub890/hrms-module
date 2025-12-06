@@ -1,7 +1,7 @@
 'use client';
 
-import { useState, Suspense } from 'react';
-import { useRouter } from 'next/navigation';
+import { useState, Suspense, useEffect } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -30,6 +30,7 @@ type LoginForm = z.infer<typeof loginSchema>;
 
 function LoginForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { isAuthenticated, isLoading: authLoading } = useAuth();
   const { setAuth } = useAuthStore();
   const [isLoading, setIsLoading] = useState(false);
@@ -37,6 +38,17 @@ function LoginForm() {
   const [requiresTwoFactor, setRequiresTwoFactor] = useState(false);
   const [twoFactorUserId, setTwoFactorUserId] = useState<string | null>(null);
   const [twoFactorCode, setTwoFactorCode] = useState('');
+
+  // Check for error query parameter (e.g., from license expiry redirect)
+  useEffect(() => {
+    const errorParam = searchParams?.get('error');
+    if (errorParam) {
+      setError(decodeURIComponent(errorParam));
+      toast.error(decodeURIComponent(errorParam));
+      // Clean up URL
+      router.replace('/login', { scroll: false });
+    }
+  }, [searchParams, router]);
 
   // Note: Middleware handles redirecting authenticated users to /dashboard
   // We don't need client-side redirect here to avoid loops

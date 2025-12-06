@@ -27,6 +27,21 @@ export const usePermissionStore = create<PermissionState>((set, get) => {
         return;
       }
 
+      // Check if license is expired (stored in localStorage)
+      const licenseExpiryMessage = typeof window !== 'undefined' 
+        ? localStorage.getItem('license_expiry_message')
+        : null;
+      
+      // If license is expired, don't retry permissions fetch
+      if (licenseExpiryMessage) {
+        set({ 
+          permissions: [],
+          isLoading: false,
+          error: 'License expired - permissions unavailable'
+        });
+        return;
+      }
+
       set({ isLoading: true, error: null });
       try {
         const response = await permissionApi.getPermissions();
@@ -36,10 +51,27 @@ export const usePermissionStore = create<PermissionState>((set, get) => {
           set({ error: response.message || 'Failed to fetch permissions', isLoading: false });
         }
       } catch (error: any) {
-        set({ 
-          error: error.response?.data?.message || 'Failed to fetch permissions', 
-          isLoading: false 
-        });
+        const errorMessage = error.response?.data?.message || 'Failed to fetch permissions';
+        const isLicenseError = error.response?.status === 403 && (
+          errorMessage.includes('license has expired') ||
+          errorMessage.includes('Company is inactive') ||
+          errorMessage.includes('Company license has expired')
+        );
+        
+        // If it's a license error, set a flag to prevent retries
+        if (isLicenseError && typeof window !== 'undefined') {
+          // Don't set permissions to empty array, keep existing ones if any
+          // This prevents the infinite loop
+          set({ 
+            error: errorMessage,
+            isLoading: false 
+          });
+        } else {
+          set({ 
+            error: errorMessage, 
+            isLoading: false 
+          });
+        }
       }
     },
 

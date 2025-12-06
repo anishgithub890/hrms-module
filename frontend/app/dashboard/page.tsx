@@ -26,10 +26,20 @@ export default function DashboardPage() {
       }
     } catch (error: any) {
       // If no default dashboard exists, that's okay
-      if (error.response?.status !== 404) {
-        console.error('Failed to load default dashboard:', error);
-        toast.error('Failed to load dashboard');
+      if (error.response?.status === 404) {
+        // 404 is expected if no default dashboard exists
+        return;
       }
+      
+      // Don't log or show error for license expiry (already handled by API client)
+      if (error.isLicenseExpiry) {
+        // License expiry is already handled - just return silently
+        return;
+      }
+      
+      // Only log and show error for other types of errors
+      console.error('Failed to load default dashboard:', error);
+      toast.error('Failed to load dashboard');
     } finally {
       setLoading(false);
     }
