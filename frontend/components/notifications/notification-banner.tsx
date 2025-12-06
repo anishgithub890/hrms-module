@@ -47,7 +47,23 @@ export function NotificationBanner() {
   const fetchNotifications = useCallback(async () => {
     try {
       const response = await notificationApi.getActiveNotifications();
-      setNotifications(response.data || []);
+      const fetchedNotifications = response.data || [];
+      
+      // Filter notifications by date validity (in case backend doesn't filter properly)
+      const now = new Date();
+      const validNotifications = fetchedNotifications.filter((n: Notification) => {
+        // Check start date
+        if (n.startDate && new Date(n.startDate) > now) {
+          return false;
+        }
+        // Check end date
+        if (n.endDate && new Date(n.endDate) < now) {
+          return false;
+        }
+        return true;
+      });
+      
+      setNotifications(validNotifications);
     } catch (error) {
       console.error('Failed to fetch notifications:', error);
     }
@@ -65,14 +81,25 @@ export function NotificationBanner() {
     if (!isConnected) return;
 
     const unsubscribeCreated = subscribe('notification.created', (event) => {
+      console.log('📨 Notification created event received:', event);
+      
       // Add new notification if it's active and matches current user's company
-      if (event.data.isActive) {
+      if (event.data && event.data.isActive) {
         // Check if notification is for this company (global or company-specific)
         const isForThisCompany = 
-          event.data.isGlobal || 
-          (event.data.targetCompanyId && event.data.targetCompanyId === currentCompanyId);
+          event.data.isGlobal === true || 
+          (event.data.targetCompanyId && event.data.targetCompanyId === currentCompanyId) ||
+          (event.companyId === 'all') ||
+          (event.companyId === currentCompanyId);
         
-        if (isForThisCompany) {
+        // Also check date validity
+        const now = new Date();
+        const isValidDate = 
+          (!event.data.startDate || new Date(event.data.startDate) <= now) &&
+          (!event.data.endDate || new Date(event.data.endDate) >= now);
+        
+        if (isForThisCompany && isValidDate) {
+          console.log('✅ Adding notification to banner:', event.data.title);
           setNotifications((prev) => {
             // Check if notification already exists
             if (prev.find((n) => n.id === event.entityId)) {
@@ -80,19 +107,40 @@ export function NotificationBanner() {
             }
             return [event.data, ...prev];
           });
+        } else {
+          console.log('🚫 Notification filtered out:', {
+            isForThisCompany,
+            isValidDate,
+            isGlobal: event.data.isGlobal,
+            targetCompanyId: event.data.targetCompanyId,
+            currentCompanyId,
+            eventCompanyId: event.companyId
+          });
         }
       }
-      // Refresh to get all active notifications (backend will filter correctly)
+      // Always refresh to get all active notifications (backend will filter correctly)
       fetchNotifications();
     });
 
     const unsubscribeUpdated = subscribe('notification.updated', (event) => {
+      console.log('📨 Notification updated event received:', event);
+      
+      if (!event.data) return;
+      
       // Check if notification is for this company (global or company-specific)
       const isForThisCompany = 
-        event.data.isGlobal || 
-        (event.data.targetCompanyId && event.data.targetCompanyId === currentCompanyId);
+        event.data.isGlobal === true || 
+        (event.data.targetCompanyId && event.data.targetCompanyId === currentCompanyId) ||
+        (event.companyId === 'all') ||
+        (event.companyId === currentCompanyId);
       
-      if (isForThisCompany && event.data.isActive) {
+      // Check date validity
+      const now = new Date();
+      const isValidDate = 
+        (!event.data.startDate || new Date(event.data.startDate) <= now) &&
+        (!event.data.endDate || new Date(event.data.endDate) >= now);
+      
+      if (isForThisCompany && event.data.isActive && isValidDate) {
         // Update notification in the list
         setNotifications((prev) =>
           prev.map((n) => (n.id === event.entityId ? event.data : n))
@@ -101,7 +149,7 @@ export function NotificationBanner() {
         // If notification is no longer active or not for this company, remove it
         setNotifications((prev) => prev.filter((n) => n.id !== event.entityId));
       }
-      // Refresh to get all active notifications (backend will filter correctly)
+      // Always refresh to get all active notifications (backend will filter correctly)
       fetchNotifications();
     });
 

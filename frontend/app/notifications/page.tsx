@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { MainLayout } from '@/components/layout/main-layout';
 import { Button } from '@/components/ui/button';
 import { DataTable } from '@/components/ui/data-table';
@@ -13,6 +13,7 @@ import toast from 'react-hot-toast';
 import { useAuth } from '@/hooks/use-auth';
 import { NotificationForm } from '@/components/notifications/notification-form';
 import { format } from 'date-fns';
+import { useRealtime } from '@/lib/contexts/realtime-context';
 
 const TYPE_ICONS = {
   info: Info,
@@ -39,6 +40,7 @@ const PRIORITY_COLORS = {
 
 export default function NotificationsPage() {
   const { isSuperAdmin } = useAuth();
+  const { subscribe, isConnected } = useRealtime();
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [loading, setLoading] = useState(true);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -48,11 +50,7 @@ export default function NotificationsPage() {
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
 
-  useEffect(() => {
-    fetchNotifications();
-  }, [page, isSuperAdmin]);
-
-  const fetchNotifications = async () => {
+  const fetchNotifications = useCallback(async () => {
     setLoading(true);
     try {
       if (isSuperAdmin()) {
@@ -74,7 +72,37 @@ export default function NotificationsPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [page, isSuperAdmin]);
+
+  useEffect(() => {
+    fetchNotifications();
+  }, [fetchNotifications]);
+
+  // Subscribe to real-time notification updates
+  useEffect(() => {
+    if (!isConnected) return;
+
+    const unsubscribeCreated = subscribe('notification.created', () => {
+      // Refresh notifications when a new one is created
+      fetchNotifications();
+    });
+
+    const unsubscribeUpdated = subscribe('notification.updated', () => {
+      // Refresh notifications when one is updated
+      fetchNotifications();
+    });
+
+    const unsubscribeDeleted = subscribe('notification.deleted', () => {
+      // Refresh notifications when one is deleted
+      fetchNotifications();
+    });
+
+    return () => {
+      unsubscribeCreated();
+      unsubscribeUpdated();
+      unsubscribeDeleted();
+    };
+  }, [isConnected, subscribe, fetchNotifications]);
 
   const handleCreate = () => {
     setSelectedNotification(null);

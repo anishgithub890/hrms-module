@@ -69,17 +69,23 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
       const currentCompanyId = user?.companyId || user?.company?.id;
       
       // Filter notification events by company
+      // Note: We allow events through and let subscribers (like notification banner) do final filtering
+      // This is because events are already filtered by Socket.io rooms, but we add extra safety
       if (event.type.startsWith('notification.')) {
-        // Check if this notification is for the current user's company
+        const notificationData = event.data;
+        const isGlobalNotification = notificationData?.isGlobal === true || event.companyId === 'all';
         const isForThisCompany = 
-          event.companyId === 'all' || // Global notification
-          event.companyId === currentCompanyId || // Company-specific notification
-          (event.data?.isGlobal === true); // Global flag in data
+          isGlobalNotification || // Global notification
+          !currentCompanyId || // No company ID (shouldn't happen, but allow through)
+          event.companyId === currentCompanyId || // Company-specific notification (emitted to company room)
+          (notificationData?.targetCompanyId && notificationData.targetCompanyId === currentCompanyId); // Company-specific by targetCompanyId
         
-        if (!isForThisCompany) {
-          console.log(`🚫 Filtered out notification event for different company: ${event.companyId} (current: ${currentCompanyId})`);
+        // Only filter out if we're certain it's not for this company
+        if (!isForThisCompany && currentCompanyId && event.companyId && event.companyId !== 'all') {
+          console.log(`🚫 Filtered out notification event for different company: ${event.companyId} (current: ${currentCompanyId}, targetCompanyId: ${notificationData?.targetCompanyId})`);
           return; // Don't process notifications for other companies
         }
+        // Otherwise, let it through - subscribers will do final filtering
       }
       
       // Emit to all subscribers of this event type

@@ -180,17 +180,21 @@ export default function ApiKeysPage() {
       key: 'apiKey',
       header: 'API Key',
       render: (row: ApiKey) => {
-        if (row.status === 'active' && row.plainKey) {
+        // Check both plainKey and plainApiKey for compatibility
+        const apiKey = row.plainKey || row.plainApiKey;
+        
+        if (row.status === 'active' && apiKey) {
+          // Show complete API key without hiding
           return (
             <div className="flex items-center gap-2">
               <code className="text-sm font-mono bg-muted px-2 py-1 rounded break-all">
-                {row.plainKey}
+                {apiKey}
               </code>
               <Button
                 size="sm"
                 variant="ghost"
                 onClick={() => {
-                  copyToClipboard(row.plainKey || '');
+                  copyToClipboard(apiKey);
                 }}
                 className="h-6 w-6 p-0 shrink-0"
                 title="Copy API key"
@@ -200,9 +204,22 @@ export default function ApiKeysPage() {
             </div>
           );
         }
+        
+        if (row.status === 'active' && !apiKey) {
+          // Active key but plain key not available - this shouldn't happen for company admins
+          // but show a helpful message
+          return (
+            <span className="text-muted-foreground text-sm">
+              Key exists but cannot be displayed. Please contact support.
+            </span>
+          );
+        }
+        
         if (row.status === 'pending') {
           return <span className="text-muted-foreground text-sm">Pending approval</span>;
         }
+        
+        // For expired, revoked, or other statuses
         return <span className="text-muted-foreground text-sm">Not available</span>;
       },
     },

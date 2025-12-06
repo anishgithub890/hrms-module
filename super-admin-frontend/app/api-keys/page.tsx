@@ -152,27 +152,46 @@ export default function ApiKeysPage() {
       render: (row: ApiKey) => {
         // Check both plainKey and plainApiKey for compatibility
         const apiKey = row.plainKey || row.plainApiKey;
-        if (row.status === 'active' && apiKey) {
-          return (
-            <div className="flex items-center gap-2">
-              <code className="text-sm font-mono bg-muted px-2 py-1 rounded break-all">
-                {apiKey}
-              </code>
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => copyToClipboard(apiKey || '')}
-                className="h-6 w-6 p-0 shrink-0"
-                title="Copy API key"
-              >
-                <Copy className="h-3 w-3" />
-              </Button>
-            </div>
-          );
+        
+        if (row.status === 'active') {
+          if (apiKey) {
+            // Plain key is available (just generated or decrypted successfully)
+            return (
+              <div className="flex items-center gap-2">
+                <code className="text-sm font-mono bg-muted px-2 py-1 rounded break-all">
+                  {apiKey}
+                </code>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => copyToClipboard(apiKey)}
+                  className="h-6 w-6 p-0 shrink-0"
+                  title="Copy API key"
+                >
+                  <Copy className="h-3 w-3" />
+                </Button>
+              </div>
+            );
+          } else {
+            // Active key exists but plain key is not available (already generated, can't be shown again)
+            return (
+              <div className="flex items-center gap-2">
+                <code className="text-sm font-mono bg-muted px-2 py-1 rounded">
+                  sk_live_••••••••••••••••••••••••••••••••
+                </code>
+                <span className="text-xs text-muted-foreground" title="API key exists but cannot be displayed for security reasons">
+                  (Hidden)
+                </span>
+              </div>
+            );
+          }
         }
+        
         if (row.status === 'pending') {
           return <span className="text-muted-foreground text-sm">Pending approval</span>;
         }
+        
+        // For expired, revoked, or other statuses
         return <span className="text-muted-foreground text-sm">Not available</span>;
       },
     },
