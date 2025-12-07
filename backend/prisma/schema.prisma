@@ -15,60 +15,138 @@ datasource db {
 // ==================== AUTHENTICATION & AUTHORIZATION ====================
 
 model User {
-  id              String    @id @default(cuid())
-  email           String    @unique
-  password        String? // Nullable for OAuth users
-  firstName       String
-  lastName        String
-  phone           String?
-  avatar          String?
-  isEmailVerified Boolean   @default(false)
-  isActive        Boolean   @default(true)
-  isCompanyAdmin  Boolean   @default(false) // True if user is company admin
-  isSuperAdmin    Boolean   @default(false) // True if user is super admin
-  lastLoginAt     DateTime?
-  googleId        String?   @unique
+  id                   String    @id @default(cuid())
+  email                String    @unique
+  password             String? // Nullable for OAuth users
+  firstName            String
+  lastName             String
+  phone                String?
+  avatar               String?
+  isEmailVerified      Boolean   @default(false)
+  isActive             Boolean   @default(true)
+  isCompanyAdmin       Boolean   @default(false) // True if user is company admin
+  isSuperAdmin         Boolean   @default(false) // True if user is super admin
+  lastLoginAt          DateTime?
+  googleId             String?   @unique
   // 2FA fields
-  twoFactorEnabled Boolean  @default(false)
-  twoFactorSecret  String?  // TOTP secret key
-  twoFactorBackupCodes String? @db.Text // JSON array of backup codes
-  companyId       String
-  roleId          String
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
+  twoFactorEnabled     Boolean   @default(false)
+  twoFactorSecret      String? // TOTP secret key
+  twoFactorBackupCodes String?   @db.Text // JSON array of backup codes
+  companyId            String
+  roleId               String
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
 
   // Relations
-  company               Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  role                  Role              @relation(fields: [roleId], references: [id])
-  userPermissions       UserPermission[]
-  sessions              Session[]
-  activities            Activity[]
-  dashboardWidgets      DashboardWidget[]
-  createdLeads          Lead[]            @relation("LeadCreator")
-  assignedLeads         Lead[]            @relation("LeadAssignee")
-  createdContacts       Contact[]         @relation("ContactCreator")
-  createdDeals          Deal[]            @relation("DealCreator")
-  assignedDeals         Deal[]            @relation("DealAssignee")
-  createdAccounts       Account[]         @relation("AccountCreator")
-  employees             Employee[]
-  createdInvoices       Invoice[]         @relation("InvoiceCreator")
-  payments              Payment[]
-  kanbanBoards          KanbanBoard[]
-  assignedKanbanCards   KanbanCard[]      @relation("KanbanCardAssignee")
-  createdKanbanCards    KanbanCard[]      @relation("KanbanCardCreator")
-  importLogs            ImportLog[]
-  exportLogs            ExportLog[]
-  editLogs              EditLog[]
-  uploadedAttachments   Attachment[]      @relation("AttachmentUploader")
-  createdNotes          Note[]            @relation("NoteCreator")
-  createdEmailTemplates EmailTemplate[]   @relation("EmailTemplateCreator")
-  createdProducts       Product[]         @relation("ProductCreator")
-  createdNotifications  Notification[]    @relation("NotificationCreator")
-  createdFollowups      LeadFollowup[]    @relation("FollowupCreator")
-  delegatedLeads        LeadDelegation[]  @relation("LeadDelegation")
-  companyAdminPermissions CompanyAdminPermission[] @relation("CompanyAdminPermissions")
-  requestedApiKeys      ApiKey[]          @relation("ApiKeyRequester")
-  generatedApiKeys      ApiKey[]          @relation("ApiKeyGenerator")
+  company                          Company                    @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  role                             Role                       @relation(fields: [roleId], references: [id])
+  userPermissions                  UserPermission[]
+  sessions                         Session[]
+  activities                       Activity[]
+  dashboardWidgets                 DashboardWidget[]
+  createdLeads                     Lead[]                     @relation("LeadCreator")
+  assignedLeads                    Lead[]                     @relation("LeadAssignee")
+  createdContacts                  Contact[]                  @relation("ContactCreator")
+  createdDeals                     Deal[]                     @relation("DealCreator")
+  assignedDeals                    Deal[]                     @relation("DealAssignee")
+  createdAccounts                  Account[]                  @relation("AccountCreator")
+  employees                        Employee[]
+  createdInvoices                  Invoice[]                  @relation("InvoiceCreator")
+  payments                         Payment[]
+  kanbanBoards                     KanbanBoard[]
+  assignedKanbanCards              KanbanCard[]               @relation("KanbanCardAssignee")
+  createdKanbanCards               KanbanCard[]               @relation("KanbanCardCreator")
+  importLogs                       ImportLog[]
+  exportLogs                       ExportLog[]
+  editLogs                         EditLog[]
+  uploadedAttachments              Attachment[]               @relation("AttachmentUploader")
+  createdNotes                     Note[]                     @relation("NoteCreator")
+  createdEmailTemplates            EmailTemplate[]            @relation("EmailTemplateCreator")
+  createdProducts                  Product[]                  @relation("ProductCreator")
+  createdNotifications             Notification[]             @relation("NotificationCreator")
+  createdFollowups                 LeadFollowup[]             @relation("FollowupCreator")
+  delegatedLeads                   LeadDelegation[]           @relation("LeadDelegation")
+  companyAdminPermissions          CompanyAdminPermission[]   @relation("CompanyAdminPermissions")
+  requestedApiKeys                 ApiKey[]                   @relation("ApiKeyRequester")
+  generatedApiKeys                 ApiKey[]                   @relation("ApiKeyGenerator")
+  // Recruitment
+  createdJobRequisitions           JobRequisition[]           @relation("JobRequisitionCreator")
+  createdJobPostings               JobPosting[]               @relation("JobPostingCreator")
+  createdCandidates                Candidate[]                @relation("CandidateCreator")
+  createdInterviews                Interview[]                @relation("InterviewCreator")
+  interviewFeedbacks               InterviewFeedback[]        @relation("InterviewFeedbackProvider")
+  createdOffers                    Offer[]                    @relation("OfferCreator")
+  // Onboarding/Offboarding
+  createdOnboardingPlans           OnboardingPlan[]           @relation("OnboardingPlanCreator")
+  createdOnboardingInstances       OnboardingInstance[]       @relation("OnboardingInstanceCreator")
+  createdOffboardingPlans          OffboardingPlan[]          @relation("OffboardingPlanCreator")
+  createdOffboardingInstances      OffboardingInstance[]      @relation("OffboardingInstanceCreator")
+  // Performance & Goals
+  createdPerformanceCycles         PerformanceCycle[]         @relation("PerformanceCycleCreator")
+  performanceReviews               PerformanceReview[]        @relation("PerformanceReviewer")
+  createdGoals                     Goal[]                     @relation("GoalCreator")
+  goalUpdates                      GoalUpdate[]               @relation("GoalUpdateCreator")
+  goalCheckIns                     GoalCheckIn[]              @relation("GoalCheckInCreator")
+  // Learning
+  createdCourses                   Course[]                   @relation("CourseCreator")
+  // Succession & Development
+  createdSuccessionPlans           SuccessionPlan[]           @relation("SuccessionPlanCreator")
+  createdDevelopmentPlans          DevelopmentPlan[]          @relation("DevelopmentPlanCreator")
+  createdMentorships               Mentorship[]               @relation("MentorshipCreator")
+  // Compensation
+  createdCompensationPlans         CompensationPlan[]         @relation("CompensationPlanCreator")
+  createdCompensationAllocations   CompensationAllocation[]   @relation("CompensationAllocationCreator")
+  createdStockOptions              StockOption[]              @relation("StockOptionCreator")
+  // Time & Attendance
+  createdRosters                   Roster[]                   @relation("RosterCreator")
+  // Workforce Planning
+  createdWorkforcePlans            WorkforcePlan[]            @relation("WorkforcePlanCreator")
+  // People Analytics
+  createdPeopleAnalyticsReports    PeopleAnalyticsReport[]    @relation("PeopleAnalyticsReportCreator")
+  createdPeopleAnalyticsDashboards PeopleAnalyticsDashboard[] @relation("PeopleAnalyticsDashboardCreator")
+  // Journey Management
+  createdEmployeeJourneys          EmployeeJourney[]          @relation("EmployeeJourneyCreator")
+  // Service Center
+  createdServiceRequests           ServiceRequest[]           @relation("ServiceRequestCreator")
+  assignedServiceRequests          ServiceRequest[]           @relation("ServiceRequestAssignee")
+  serviceRequestComments           ServiceRequestComment[]    @relation("ServiceRequestCommentCreator")
+  serviceRequestHistory            ServiceRequestHistory[]    @relation("ServiceRequestHistoryCreator")
+  // Knowledge Base
+  createdKnowledgeBase             KnowledgeBase[]            @relation("KnowledgeBaseCreator")
+  // Travel
+  createdTravelRequests            TravelRequest[]            @relation("TravelRequestCreator")
+  // Contingent Workforce
+  createdContingentWorkers         ContingentWorker[]         @relation("ContingentWorkerCreator")
+  createdContingentPayments        ContingentPayment[]        @relation("ContingentPaymentCreator")
+  // Advanced CRM
+  createdCampaigns                 Campaign[]                 @relation("CampaignCreator")
+  createdSalesForecasts            SalesForecast[]            @relation("SalesForecastCreator")
+  salesForecastItems               SalesForecastItem[]        @relation("SalesForecastItemOwner")
+  createdSalesForecastAdjustments  SalesForecastAdjustment[]  @relation("SalesForecastAdjustmentCreator")
+  createdTerritoryAssignments      TerritoryAssignment[]      @relation("TerritoryAssignmentCreator")
+  createdPartners                  Partner[]                  @relation("PartnerCreator")
+  createdPartnerPrograms           PartnerProgram[]           @relation("PartnerProgramCreator")
+  createdContracts                 Contract[]                 @relation("ContractCreator")
+  createdContractRenewals          ContractRenewal[]          @relation("ContractRenewalCreator")
+  createdContractAmendments        ContractAmendment[]        @relation("ContractAmendmentCreator")
+  createdQuotes                    Quote[]                    @relation("QuoteCreator")
+  createdQuoteVersions             QuoteVersion[]             @relation("QuoteVersionCreator")
+  createdOpportunities             Opportunity[]              @relation("OpportunityCreator")
+  assignedOpportunities            Opportunity[]              @relation("OpportunityAssignee")
+  createdSalesOrders               SalesOrder[]               @relation("SalesOrderCreator")
+  createdShipments                 Shipment[]                 @relation("ShipmentCreator")
+  createdCases                     Case[]                     @relation("CaseCreator")
+  assignedCases                    Case[]                     @relation("CaseAssignee")
+  caseComments                     CaseComment[]              @relation("CaseCommentCreator")
+  createdLeadScoringRules          LeadScoringRule[]          @relation("LeadScoringRuleCreator")
+  createdLeadRoutingRules          LeadRoutingRule[]          @relation("LeadRoutingRuleCreator")
+  leadRoutingRuleAssignments       LeadRoutingRule[]          @relation("LeadRoutingRuleAssignee")
+  createdAccountRelationships      AccountRelationship[]      @relation("AccountRelationshipCreator")
+  createdContactRelationships      ContactRelationship[]      @relation("ContactRelationshipCreator")
+  createdPriceBooks                PriceBook[]                @relation("PriceBookCreator")
+  createdSalesProcesses            SalesProcess[]             @relation("SalesProcessCreator")
+  createdCrmReports                CrmReport[]                @relation("CrmReportCreator")
+  createdCrmDashboards             CrmDashboard[]             @relation("CrmDashboardCreator")
 
   @@index([companyId])
   @@index([email])
@@ -77,20 +155,20 @@ model User {
 }
 
 model Session {
-  id           String   @id @default(cuid())
-  userId       String
-  token        String   @unique @db.VarChar(1000)
-  refreshToken String?  @unique @db.VarChar(1000)
-  deviceInfo   String?  @db.VarChar(500)
-  deviceType   String?  @db.VarChar(50) // desktop, mobile, tablet
-  browser      String?  @db.VarChar(100)
-  os           String?  @db.VarChar(100)
-  location     String?  @db.VarChar(200) // City, Country
-  ipAddress    String?  @db.VarChar(45)
-  isActive     Boolean  @default(true) // Can be revoked
+  id             String   @id @default(cuid())
+  userId         String
+  token          String   @unique @db.VarChar(1000)
+  refreshToken   String?  @unique @db.VarChar(1000)
+  deviceInfo     String?  @db.VarChar(500)
+  deviceType     String?  @db.VarChar(50) // desktop, mobile, tablet
+  browser        String?  @db.VarChar(100)
+  os             String?  @db.VarChar(100)
+  location       String?  @db.VarChar(200) // City, Country
+  ipAddress      String?  @db.VarChar(45)
+  isActive       Boolean  @default(true) // Can be revoked
   lastActivityAt DateTime @default(now()) // Last time session was used
-  expiresAt    DateTime
-  createdAt    DateTime @default(now())
+  expiresAt      DateTime
+  createdAt      DateTime @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -104,69 +182,185 @@ model Session {
 // ==================== COMPANY & TENANT MANAGEMENT ====================
 
 model Company {
-  id                String    @id @default(cuid())
-  name              String
-  slug              String    @unique
-  email             String
-  phone             String?
-  address           String?
-  city              String?
-  state             String?
-  country           String?
-  zipCode           String?
-  logo              String?
-  website           String?
-  taxId             String?
-  maxUsers          Int       @default(10) // User limit set by super admin
-  currentUserCount  Int       @default(0)
-  isActive          Boolean   @default(true)
-  subscriptionPlan  String    @default("basic") // basic, premium, enterprise
-  licenseExpiryDate DateTime?
-  editLogEnabled    Boolean   @default(false) // Enable/disable edit logging
-  currency          String    @default("AED") // Default currency for the company
-  employeeUserLinkingEnabled Boolean @default(true) // Enable/disable employee-user linking for transactions
-  deletedAt         DateTime? // Soft delete - company moved to trash
-  createdAt         DateTime  @default(now())
-  updatedAt         DateTime  @updatedAt
+  id                         String    @id @default(cuid())
+  name                       String
+  slug                       String    @unique
+  email                      String
+  phone                      String?
+  address                    String?
+  city                       String?
+  state                      String?
+  country                    String?
+  zipCode                    String?
+  logo                       String?
+  website                    String?
+  taxId                      String?
+  maxUsers                   Int       @default(10) // User limit set by super admin
+  currentUserCount           Int       @default(0)
+  isActive                   Boolean   @default(true)
+  subscriptionPlan           String    @default("basic") // basic, premium, enterprise
+  licenseExpiryDate          DateTime?
+  editLogEnabled             Boolean   @default(false) // Enable/disable edit logging
+  currency                   String    @default("AED") // Default currency for the company
+  employeeUserLinkingEnabled Boolean   @default(true) // Enable/disable employee-user linking for transactions
+  deletedAt                  DateTime? // Soft delete - company moved to trash
+  createdAt                  DateTime  @default(now())
+  updatedAt                  DateTime  @updatedAt
 
   // Relations
-  users                 User[]
-  roles                 Role[]
-  leads                 Lead[]
-  contacts              Contact[]
-  deals                 Deal[]
-  accounts              Account[]
-  activities            Activity[]
-  employees             Employee[]
-  departments           Department[]
-  designations          Designation[]
-  attendanceRecords     Attendance[]
-  leaveRequests         LeaveRequest[]
-  leaveConfiguration    LeaveConfiguration?
-  leaveTypes            LeaveType[]
-  payrolls              Payroll[]
-  payrollTransactions   PayrollTransaction[]
-  invoices              Invoice[]
-  currencyExchangeRates CurrencyExchangeRate[]
-  payrollConfigurations PayrollConfiguration[]
-  payrollTemplates      PayrollTemplate[]
-  currencies            Currency[]
-  payments              Payment[]
-  kanbanBoards          KanbanBoard[]
-  customFields          CustomField[]
-  activitySources       ActivitySource[]
-  statuses              Status[]
-  dashboards            Dashboard[]
-  editLogs              EditLog[]
-  tags                  Tag[]
-  attachments           Attachment[]
-  notes                 Note[]
-  emailTemplates        EmailTemplate[]
-  products              Product[]
-  notifications         Notification[]
-  leadFollowups         LeadFollowup[]
-  companyAdminPermissions CompanyAdminPermission[]
-  apiKeys               ApiKey[]
+  users                         User[]
+  roles                         Role[]
+  leads                         Lead[]
+  contacts                      Contact[]
+  deals                         Deal[]
+  accounts                      Account[]
+  activities                    Activity[]
+  employees                     Employee[]
+  departments                   Department[]
+  designations                  Designation[]
+  attendanceRecords             Attendance[]
+  leaveRequests                 LeaveRequest[]
+  leaveConfiguration            LeaveConfiguration?
+  leaveTypes                    LeaveType[]
+  payrolls                      Payroll[]
+  payrollTransactions           PayrollTransaction[]
+  invoices                      Invoice[]
+  currencyExchangeRates         CurrencyExchangeRate[]
+  payrollConfigurations         PayrollConfiguration[]
+  payrollTemplates              PayrollTemplate[]
+  currencies                    Currency[]
+  payments                      Payment[]
+  kanbanBoards                  KanbanBoard[]
+  customFields                  CustomField[]
+  activitySources               ActivitySource[]
+  statuses                      Status[]
+  dashboards                    Dashboard[]
+  editLogs                      EditLog[]
+  tags                          Tag[]
+  attachments                   Attachment[]
+  notes                         Note[]
+  emailTemplates                EmailTemplate[]
+  products                      Product[]
+  notifications                 Notification[]
+  leadFollowups                 LeadFollowup[]
+  companyAdminPermissions       CompanyAdminPermission[]
+  apiKeys                       ApiKey[]
+  // Advanced CRM
+  campaigns                     Campaign[]
+  salesForecasts                SalesForecast[]
+  territories                   Territory[]
+  partners                      Partner[]
+  partnerPrograms               PartnerProgram[]
+  contracts                     Contract[]
+  quotes                        Quote[]
+  opportunities                 Opportunity[]
+  salesOrders                   SalesOrder[]
+  cases                         Case[]
+  leadScoringRules              LeadScoringRule[]
+  leadRoutingRules              LeadRoutingRule[]
+  accountRelationships          AccountRelationship[]
+  contactRelationships          ContactRelationship[]
+  priceBooks                    PriceBook[]
+  salesProcesses                SalesProcess[]
+  crmReports                    CrmReport[]
+  crmDashboards                 CrmDashboard[]
+  socialProfiles                SocialProfile[]
+  socialInteractions            SocialInteraction[]
+  // Advanced HRMS
+  jobRequisitions               JobRequisition[]
+  jobPostings                   JobPosting[]
+  candidates                    Candidate[]
+  applications                  Application[]
+  interviews                    Interview[]
+  interviewFeedbacks            InterviewFeedback[]
+  offers                        Offer[]
+  onboardingPlans               OnboardingPlan[]
+  onboardingTasks               OnboardingTask[]
+  onboardingInstances           OnboardingInstance[]
+  onboardingTaskInstances       OnboardingTaskInstance[]
+  onboardingDocuments           OnboardingDocument[]
+  offboardingPlans              OffboardingPlan[]
+  offboardingTasks              OffboardingTask[]
+  offboardingInstances          OffboardingInstance[]
+  offboardingTaskInstances      OffboardingTaskInstance[]
+  performanceCycles             PerformanceCycle[]
+  performanceReviews            PerformanceReview[]
+  competencies                  Competency[]
+  performanceReviewCompetencies PerformanceReviewCompetency[]
+  goals                         Goal[]
+  goalUpdates                   GoalUpdate[]
+  goalCheckIns                  GoalCheckIn[]
+  courses                       Course[]
+  courseModules                 CourseModule[]
+  enrollments                   Enrollment[]
+  moduleProgresses              ModuleProgress[]
+  quizzes                       Quiz[]
+  quizQuestions                 QuizQuestion[]
+  quizAttempts                  QuizAttempt[]
+  quizAnswers                   QuizAnswer[]
+  certificates                  Certificate[]
+  successionPlans               SuccessionPlan[]
+  successionCandidates          SuccessionCandidate[]
+  developmentPlans              DevelopmentPlan[]
+  developmentActivities         DevelopmentActivity[]
+  developmentMilestones         DevelopmentMilestone[]
+  mentorships                   Mentorship[]
+  mentorshipSessions            MentorshipSession[]
+  compensationPlans             CompensationPlan[]
+  compensationComponents        CompensationComponent[]
+  compensationAllocations       CompensationAllocation[]
+  stockOptions                  StockOption[]
+  totalRewardsStatements        TotalRewardsStatement[]
+  shifts                        Shift[]
+  rosters                       Roster[]
+  rosterShifts                  RosterShift[]
+  timeTrackings                 TimeTracking[]
+  positions                     Position[]
+  jobProfiles                   JobProfile[]
+  costCenters                   CostCenter[]
+  organizationalUnits           OrganizationalUnit[]
+  workforcePlans                WorkforcePlan[]
+  workforcePlanPositions        WorkforcePlanPosition[]
+  workforceBudgets              WorkforceBudget[]
+  peopleAnalyticsReports        PeopleAnalyticsReport[]
+  peopleAnalyticsDashboards     PeopleAnalyticsDashboard[]
+  peopleAnalyticsWidgets        PeopleAnalyticsWidget[]
+  employeeJourneys              EmployeeJourney[]
+  employeeJourneySteps          EmployeeJourneyStep[]
+  employeeJourneyInstances      EmployeeJourneyInstance[]
+  employeeJourneyStepInstances  EmployeeJourneyStepInstance[]
+  serviceRequests               ServiceRequest[]
+  serviceRequestComments        ServiceRequestComment[]
+  serviceRequestHistories       ServiceRequestHistory[]
+  knowledgeBaseArticles         KnowledgeBase[]
+  travelRequests                TravelRequest[]
+  travelExpenses                TravelExpense[]
+  travelAdvances                TravelAdvance[]
+  contingentWorkers             ContingentWorker[]
+  contingentTimesheets          ContingentTimesheet[]
+  contingentTimesheetEntries    ContingentTimesheetEntry[]
+  contingentPayments            ContingentPayment[]
+  // Additional CRM relations
+  opportunityProducts           OpportunityProduct[]
+  opportunityCompetitors        OpportunityCompetitor[]
+  salesOrderLineItems           SalesOrderLineItem[]
+  shipments                     Shipment[]
+  shipmentItems                 ShipmentItem[]
+  caseComments                  CaseComment[]
+  priceBookEntries              PriceBookEntry[]
+  priceBookAssignments          PriceBookAssignment[]
+  salesProcessStages            SalesProcessStage[]
+  crmDashboardWidgets           CrmDashboardWidget[]
+  CampaignMember                CampaignMember[]
+  SalesForecastItem             SalesForecastItem[]
+  SalesForecastAdjustment       SalesForecastAdjustment[]
+  TerritoryAssignment           TerritoryAssignment[]
+  PartnerReferral               PartnerReferral[]
+  ContractLineItem              ContractLineItem[]
+  ContractRenewal               ContractRenewal[]
+  ContractAmendment             ContractAmendment[]
+  QuoteLineItem                 QuoteLineItem[]
+  QuoteVersion                  QuoteVersion[]
 
   @@index([slug])
   @@index([email])
@@ -196,17 +390,17 @@ model Role {
 }
 
 model Permission {
-  id                   String   @id @default(cuid())
-  name                 String   @unique
-  slug                 String   @unique
-  module               String // crm, hrms, admin, etc.
-  description          String?
-  createdBySuperAdmin  Boolean  @default(false) // Track if created by Super Admin
-  createdAt            DateTime @default(now())
+  id                  String   @id @default(cuid())
+  name                String   @unique
+  slug                String   @unique
+  module              String // crm, hrms, admin, etc.
+  description         String?
+  createdBySuperAdmin Boolean  @default(false) // Track if created by Super Admin
+  createdAt           DateTime @default(now())
 
   // Relations
   rolePermissions         RolePermission[]
-  userPermissions        UserPermission[]
+  userPermissions         UserPermission[]
   companyAdminPermissions CompanyAdminPermission[]
 
   @@map("permissions")
@@ -231,7 +425,7 @@ model UserPermission {
   id           String   @id @default(cuid())
   userId       String
   permissionId String
-  assignedBy   String?  // User ID who assigned this permission (Company Admin)
+  assignedBy   String? // User ID who assigned this permission (Company Admin)
   createdAt    DateTime @default(now())
 
   // Relations
@@ -246,9 +440,9 @@ model UserPermission {
 model CompanyAdminPermission {
   id           String   @id @default(cuid())
   companyId    String
-  adminId      String   // User ID of the Company Admin
+  adminId      String // User ID of the Company Admin
   permissionId String
-  assignedBy   String?  // User ID who assigned this permission (Super Admin)
+  assignedBy   String? // User ID who assigned this permission (Super Admin)
   createdAt    DateTime @default(now())
 
   // Relations
@@ -303,18 +497,23 @@ model Lead {
   updatedAt            DateTime  @updatedAt
 
   // Relations
-  company      Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  createdBy    User              @relation("LeadCreator", fields: [createdById], references: [id])
-  assignedTo   User?             @relation("LeadAssignee", fields: [assignedToId], references: [id])
-  duplicateOf  Lead?             @relation("LeadDuplicates", fields: [duplicateOfId], references: [id], onDelete: SetNull)
-  duplicates   Lead[]            @relation("LeadDuplicates")
-  activities   Activity[]
-  attachments  Attachment[]      @relation("LeadAttachments")
-  tags         LeadTag[]
-  noteEntries  Note[]            @relation("LeadNotes")
-  customFields LeadCustomField[]
-  followups    LeadFollowup[]    // All follow-ups for this lead
-  delegations   LeadDelegation[]  @relation("LeadDelegation")
+  company          Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdBy        User              @relation("LeadCreator", fields: [createdById], references: [id])
+  assignedTo       User?             @relation("LeadAssignee", fields: [assignedToId], references: [id])
+  duplicateOf      Lead?             @relation("LeadDuplicates", fields: [duplicateOfId], references: [id], onDelete: SetNull)
+  duplicates       Lead[]            @relation("LeadDuplicates")
+  activities       Activity[]
+  attachments      Attachment[]      @relation("LeadAttachments")
+  tags             LeadTag[]
+  noteEntries      Note[]            @relation("LeadNotes")
+  customFields     LeadCustomField[]
+  followups        LeadFollowup[] // All follow-ups for this lead
+  delegations      LeadDelegation[]  @relation("LeadDelegation")
+  // Advanced CRM
+  campaigns        Campaign[]
+  partnerReferrals PartnerReferral[]
+  opportunities    Opportunity[]
+  socialProfiles   SocialProfile[]
 
   @@index([companyId])
   @@index([status])
@@ -343,23 +542,23 @@ model LeadDelegation {
 }
 
 model LeadFollowup {
-  id          String   @id @default(cuid())
+  id          String    @id @default(cuid())
   leadId      String
-  type        String   // call, email, meeting, note, task, etc.
-  status      String   // scheduled, completed, cancelled, missed
+  type        String // call, email, meeting, note, task, etc.
+  status      String // scheduled, completed, cancelled, missed
   subject     String?
-  description String?  @db.Text
+  description String?   @db.Text
   scheduledAt DateTime? // When the follow-up is scheduled
   completedAt DateTime? // When the follow-up was completed
-  outcome     String?  // positive, negative, neutral, no_answer, etc.
-  nextAction  String?  @db.Text // What to do next
+  outcome     String? // positive, negative, neutral, no_answer, etc.
+  nextAction  String?   @db.Text // What to do next
   companyId   String
   createdById String
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
 
   // Relations
-  lead      Lead   @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  lead      Lead    @relation(fields: [leadId], references: [id], onDelete: Cascade)
   company   Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
   createdBy User    @relation("FollowupCreator", fields: [createdById], references: [id])
 
@@ -406,17 +605,27 @@ model Contact {
   updatedAt        DateTime  @updatedAt
 
   // Relations
-  company      Company              @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  account      Account?             @relation(fields: [accountId], references: [id], onDelete: SetNull)
-  createdBy    User                 @relation("ContactCreator", fields: [createdById], references: [id])
-  duplicateOf  Contact?             @relation("ContactDuplicates", fields: [duplicateOfId], references: [id], onDelete: SetNull)
-  duplicates   Contact[]            @relation("ContactDuplicates")
-  activities   Activity[]
-  deals        Deal[]
-  attachments  Attachment[]         @relation("ContactAttachments")
-  tags         ContactTag[]
-  noteEntries  Note[]               @relation("ContactNotes")
-  customFields ContactCustomField[]
+  company                     Company               @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  account                     Account?              @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  createdBy                   User                  @relation("ContactCreator", fields: [createdById], references: [id])
+  duplicateOf                 Contact?              @relation("ContactDuplicates", fields: [duplicateOfId], references: [id], onDelete: SetNull)
+  duplicates                  Contact[]             @relation("ContactDuplicates")
+  activities                  Activity[]
+  deals                       Deal[]
+  attachments                 Attachment[]          @relation("ContactAttachments")
+  tags                        ContactTag[]
+  noteEntries                 Note[]                @relation("ContactNotes")
+  customFields                ContactCustomField[]
+  // Advanced CRM
+  campaigns                   Campaign[]
+  contracts                   Contract[]
+  quotes                      Quote[]
+  opportunities               Opportunity[]
+  salesOrders                 SalesOrder[]
+  cases                       Case[]
+  contactRelationships        ContactRelationship[] @relation("ContactRelationships")
+  relatedContactRelationships ContactRelationship[] @relation("RelatedContactRelationships")
+  socialProfiles              SocialProfile[]
 
   @@index([companyId])
   @@index([email])
@@ -469,19 +678,31 @@ model Account {
   updatedAt        DateTime  @updatedAt
 
   // Relations
-  company       Company              @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  createdBy     User                 @relation("AccountCreator", fields: [createdById], references: [id])
-  parentAccount Account?             @relation("AccountHierarchy", fields: [parentAccountId], references: [id], onDelete: SetNull)
-  childAccounts Account[]            @relation("AccountHierarchy")
-  duplicateOf   Account?             @relation("AccountDuplicates", fields: [duplicateOfId], references: [id], onDelete: SetNull)
-  duplicates    Account[]            @relation("AccountDuplicates")
-  contacts      Contact[]
-  deals         Deal[]
-  activities    Activity[]
-  attachments   Attachment[]         @relation("AccountAttachments")
-  tags          AccountTag[]
-  noteEntries   Note[]               @relation("AccountNotes")
-  customFields  AccountCustomField[]
+  company                     Company               @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdBy                   User                  @relation("AccountCreator", fields: [createdById], references: [id])
+  parentAccount               Account?              @relation("AccountHierarchy", fields: [parentAccountId], references: [id], onDelete: SetNull)
+  childAccounts               Account[]             @relation("AccountHierarchy")
+  duplicateOf                 Account?              @relation("AccountDuplicates", fields: [duplicateOfId], references: [id], onDelete: SetNull)
+  duplicates                  Account[]             @relation("AccountDuplicates")
+  contacts                    Contact[]
+  deals                       Deal[]
+  activities                  Activity[]
+  attachments                 Attachment[]          @relation("AccountAttachments")
+  tags                        AccountTag[]
+  noteEntries                 Note[]                @relation("AccountNotes")
+  customFields                AccountCustomField[]
+  // Advanced CRM
+  campaigns                   Campaign[]
+  contracts                   Contract[]
+  quotes                      Quote[]
+  opportunities               Opportunity[]
+  salesOrders                 SalesOrder[]
+  cases                       Case[]
+  partners                    Partner[]
+  priceBookAssignments        PriceBookAssignment[]
+  territoryAssignments        TerritoryAssignment[]
+  accountRelationships        AccountRelationship[] @relation("AccountRelationships")
+  relatedAccountRelationships AccountRelationship[] @relation("RelatedAccountRelationships")
 
   @@index([companyId])
   @@index([name])
@@ -522,18 +743,26 @@ model Deal {
   updatedAt         DateTime  @updatedAt
 
   // Relations
-  company      Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  account      Account?          @relation(fields: [accountId], references: [id], onDelete: SetNull)
-  contact      Contact?          @relation(fields: [contactId], references: [id], onDelete: SetNull)
-  createdBy    User              @relation("DealCreator", fields: [createdById], references: [id])
-  assignedTo   User?             @relation("DealAssignee", fields: [assignedToId], references: [id])
-  kanbanCard   KanbanCard?       @relation(fields: [kanbanCardId], references: [id], onDelete: SetNull)
-  activities   Activity[]
-  products     DealProduct[]
-  attachments  Attachment[]      @relation("DealAttachments")
-  tags         DealTag[]
-  noteEntries  Note[]            @relation("DealNotes")
-  customFields DealCustomField[]
+  company          Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  account          Account?          @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  contact          Contact?          @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  createdBy        User              @relation("DealCreator", fields: [createdById], references: [id])
+  assignedTo       User?             @relation("DealAssignee", fields: [assignedToId], references: [id])
+  kanbanCard       KanbanCard?       @relation(fields: [kanbanCardId], references: [id], onDelete: SetNull)
+  activities       Activity[]
+  products         DealProduct[]
+  attachments      Attachment[]      @relation("DealAttachments")
+  tags             DealTag[]
+  noteEntries      Note[]            @relation("DealNotes")
+  customFields     DealCustomField[]
+  // Advanced CRM
+  partnerReferrals PartnerReferral[]
+  contracts        Contract[]
+  quotes           Quote[]
+  opportunities    Opportunity[]
+  salesOrders      SalesOrder[]
+  Partner          Partner?          @relation(fields: [partnerId], references: [id])
+  partnerId        String?
 
   @@index([companyId])
   @@index([stage])
@@ -572,6 +801,9 @@ model Activity {
   contactId      String?
   accountId      String?
   dealId         String?
+  campaignId     String?
+  opportunityId  String?
+  caseId         String?
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 
@@ -582,6 +814,9 @@ model Activity {
   contact     Contact?     @relation(fields: [contactId], references: [id], onDelete: Cascade)
   account     Account?     @relation(fields: [accountId], references: [id], onDelete: Cascade)
   deal        Deal?        @relation(fields: [dealId], references: [id], onDelete: Cascade)
+  campaign    Campaign?    @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  opportunity Opportunity? @relation(fields: [opportunityId], references: [id], onDelete: SetNull)
+  case        Case?        @relation(fields: [caseId], references: [id], onDelete: SetNull)
   attachments Attachment[] @relation("ActivityAttachments")
 
   @@index([companyId])
@@ -697,20 +932,26 @@ model Attachment {
   updatedAt    DateTime @updatedAt
 
   // Polymorphic relations (only one will be set based on entityType)
-  leadId     String?
-  contactId  String?
-  accountId  String?
-  dealId     String?
-  activityId String?
+  leadId        String?
+  contactId     String?
+  accountId     String?
+  dealId        String?
+  activityId    String?
+  opportunityId String?
+  salesOrderId  String?
+  caseId        String?
 
   // Relations
-  company    Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  uploadedBy User      @relation("AttachmentUploader", fields: [uploadedById], references: [id])
-  lead       Lead?     @relation("LeadAttachments", fields: [leadId], references: [id], onDelete: Cascade)
-  contact    Contact?  @relation("ContactAttachments", fields: [contactId], references: [id], onDelete: Cascade)
-  account    Account?  @relation("AccountAttachments", fields: [accountId], references: [id], onDelete: Cascade)
-  deal       Deal?     @relation("DealAttachments", fields: [dealId], references: [id], onDelete: Cascade)
-  activity   Activity? @relation("ActivityAttachments", fields: [activityId], references: [id], onDelete: Cascade)
+  company     Company      @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  uploadedBy  User         @relation("AttachmentUploader", fields: [uploadedById], references: [id])
+  lead        Lead?        @relation("LeadAttachments", fields: [leadId], references: [id], onDelete: Cascade)
+  contact     Contact?     @relation("ContactAttachments", fields: [contactId], references: [id], onDelete: Cascade)
+  account     Account?     @relation("AccountAttachments", fields: [accountId], references: [id], onDelete: Cascade)
+  deal        Deal?        @relation("DealAttachments", fields: [dealId], references: [id], onDelete: Cascade)
+  activity    Activity?    @relation("ActivityAttachments", fields: [activityId], references: [id], onDelete: Cascade)
+  opportunity Opportunity? @relation("OpportunityAttachments", fields: [opportunityId], references: [id], onDelete: Cascade)
+  salesOrder  SalesOrder?  @relation("SalesOrderAttachments", fields: [salesOrderId], references: [id], onDelete: Cascade)
+  case        Case?        @relation("CaseAttachments", fields: [caseId], references: [id], onDelete: Cascade)
 
   @@index([companyId])
   @@index([entityType, entityId])
@@ -720,6 +961,9 @@ model Attachment {
   @@index([accountId])
   @@index([dealId])
   @@index([activityId])
+  @@index([opportunityId])
+  @@index([salesOrderId])
+  @@index([caseId])
   @@map("attachments")
 }
 
@@ -798,9 +1042,16 @@ model Product {
   updatedAt   DateTime @updatedAt
 
   // Relations
-  company      Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  createdBy    User          @relation("ProductCreator", fields: [createdById], references: [id])
-  dealProducts DealProduct[]
+  company             Company              @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdBy           User                 @relation("ProductCreator", fields: [createdById], references: [id])
+  dealProducts        DealProduct[]
+  // Advanced CRM
+  contractLineItems   ContractLineItem[]
+  quoteLineItems      QuoteLineItem[]
+  opportunityProducts OpportunityProduct[]
+  salesOrderLineItems SalesOrderLineItem[]
+  priceBookEntries    PriceBookEntry[]
+  cases               Case[]
 
   @@index([companyId])
   @@index([sku])
@@ -828,6 +1079,1106 @@ model DealProduct {
   @@index([dealId])
   @@index([productId])
   @@map("deal_products")
+}
+
+// ==================== ADVANCED CRM MODULES ====================
+
+// ==================== CAMPAIGN MANAGEMENT ====================
+
+model Campaign {
+  id              String   @id @default(cuid())
+  name            String
+  description     String?  @db.Text
+  type            String   @default("email") // email, social, event, webinar, trade_show, etc.
+  status          String   @default("draft") // draft, scheduled, active, completed, cancelled
+  startDate       DateTime
+  endDate         DateTime
+  budget          Decimal? @db.Decimal(10, 2)
+  currency        String   @default("AED")
+  actualCost      Decimal? @default(0) @db.Decimal(10, 2)
+  expectedRevenue Decimal? @db.Decimal(10, 2)
+  actualRevenue   Decimal? @default(0) @db.Decimal(10, 2)
+  targetAudience  Json? // Target criteria
+  companyId       String
+  createdById     String
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  // Relations
+  company    Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdBy  User             @relation("CampaignCreator", fields: [createdById], references: [id])
+  members    CampaignMember[]
+  activities Activity[]
+  Lead       Lead?            @relation(fields: [leadId], references: [id])
+  leadId     String?
+  Contact    Contact?         @relation(fields: [contactId], references: [id])
+  contactId  String?
+  Account    Account?         @relation(fields: [accountId], references: [id])
+  accountId  String?
+
+  @@index([companyId])
+  @@index([status])
+  @@index([startDate])
+  @@index([endDate])
+  @@map("campaigns")
+}
+
+model CampaignMember {
+  id          String    @id @default(cuid())
+  campaignId  String
+  entityType  String // lead, contact, account
+  entityId    String
+  status      String    @default("subscribed") // subscribed, unsubscribed, bounced, responded
+  respondedAt DateTime?
+  companyId   String
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  // Relations
+  company  Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  campaign Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+
+  @@unique([campaignId, entityType, entityId])
+  @@index([companyId])
+  @@index([campaignId])
+  @@map("campaign_members")
+}
+
+// ==================== SALES FORECASTING & PIPELINE ====================
+
+model SalesForecast {
+  id           String   @id @default(cuid())
+  name         String
+  period       String // monthly, quarterly, yearly
+  startDate    DateTime
+  endDate      DateTime
+  forecastType String   @default("revenue") // revenue, quantity, units
+  target       Decimal  @db.Decimal(15, 2)
+  currency     String   @default("AED")
+  actual       Decimal? @default(0) @db.Decimal(15, 2)
+  variance     Decimal? @db.Decimal(15, 2) // actual - target
+  status       String   @default("draft") // draft, submitted, approved, closed
+  companyId    String
+  createdById  String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  // Relations
+  company     Company                   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdBy   User                      @relation("SalesForecastCreator", fields: [createdById], references: [id])
+  items       SalesForecastItem[]
+  adjustments SalesForecastAdjustment[]
+
+  @@index([companyId])
+  @@index([period])
+  @@index([status])
+  @@map("sales_forecasts")
+}
+
+model SalesForecastItem {
+  id          String   @id @default(cuid())
+  forecastId  String
+  userId      String? // Sales rep
+  territoryId String? // Territory
+  category    String? // Product category, deal type, etc.
+  target      Decimal  @db.Decimal(15, 2)
+  committed   Decimal? @db.Decimal(15, 2)
+  bestCase    Decimal? @db.Decimal(15, 2)
+  actual      Decimal? @default(0) @db.Decimal(15, 2)
+  notes       String?  @db.Text
+  companyId   String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  company                 Company                   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  forecast                SalesForecast             @relation(fields: [forecastId], references: [id], onDelete: Cascade)
+  user                    User?                     @relation("SalesForecastItemOwner", fields: [userId], references: [id], onDelete: SetNull)
+  territory               Territory?                @relation(fields: [territoryId], references: [id], onDelete: SetNull)
+  SalesForecastAdjustment SalesForecastAdjustment[]
+
+  @@index([companyId])
+  @@index([forecastId])
+  @@map("sales_forecast_items")
+}
+
+model SalesForecastAdjustment {
+  id             String   @id @default(cuid())
+  forecastId     String
+  itemId         String?
+  adjustmentType String // increase, decrease, override
+  amount         Decimal  @db.Decimal(15, 2)
+  reason         String?  @db.Text
+  adjustedBy     String // User ID
+  companyId      String
+  createdAt      DateTime @default(now())
+
+  // Relations
+  company        Company            @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  forecast       SalesForecast      @relation(fields: [forecastId], references: [id], onDelete: Cascade)
+  item           SalesForecastItem? @relation(fields: [itemId], references: [id], onDelete: SetNull)
+  adjustedByUser User               @relation("SalesForecastAdjustmentCreator", fields: [adjustedBy], references: [id])
+
+  @@index([companyId])
+  @@index([forecastId])
+  @@map("sales_forecast_adjustments")
+}
+
+// ==================== TERRITORY MANAGEMENT ====================
+
+model Territory {
+  id          String   @id @default(cuid())
+  name        String
+  code        String?
+  description String?  @db.Text
+  type        String   @default("geographic") // geographic, industry, account_based, product_based
+  parentId    String? // Parent territory for hierarchy
+  managerId   String? // Territory manager user ID
+  isActive    Boolean  @default(true)
+  companyId   String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  company          Company               @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  parent           Territory?            @relation("TerritoryHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
+  children         Territory[]           @relation("TerritoryHierarchy")
+  assignments      TerritoryAssignment[]
+  forecastItems    SalesForecastItem[]
+  leadRoutingRules LeadRoutingRule[]
+
+  @@unique([companyId, code])
+  @@index([companyId])
+  @@index([parentId])
+  @@map("territories")
+}
+
+model TerritoryAssignment {
+  id          String   @id @default(cuid())
+  territoryId String
+  entityType  String // account, lead, contact
+  entityId    String
+  assignedAt  DateTime @default(now())
+  assignedBy  String? // User ID who made the assignment
+  companyId   String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  company        Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  territory      Territory @relation(fields: [territoryId], references: [id], onDelete: Cascade)
+  assignedByUser User?     @relation("TerritoryAssignmentCreator", fields: [assignedBy], references: [id], onDelete: SetNull)
+  Account        Account?  @relation(fields: [accountId], references: [id])
+  accountId      String?
+
+  @@unique([territoryId, entityType, entityId])
+  @@index([companyId])
+  @@index([territoryId])
+  @@map("territory_assignments")
+}
+
+// ==================== PARTNER/CHANNEL MANAGEMENT ====================
+
+model Partner {
+  id               String    @id @default(cuid())
+  name             String
+  type             String    @default("reseller") // reseller, distributor, integrator, referral, etc.
+  tier             String? // bronze, silver, gold, platinum
+  status           String    @default("active") // active, inactive, suspended
+  accountId        String? // Linked account
+  partnerProgramId String? // Partner program
+  commissionRate   Decimal?  @db.Decimal(5, 2) // Commission percentage
+  startDate        DateTime
+  endDate          DateTime?
+  notes            String?   @db.Text
+  companyId        String
+  createdById      String
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  // Relations
+  company   Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdBy User              @relation("PartnerCreator", fields: [createdById], references: [id])
+  account   Account?          @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  program   PartnerProgram?   @relation(fields: [partnerProgramId], references: [id], onDelete: SetNull)
+  deals     Deal[]
+  referrals PartnerReferral[]
+
+  @@index([companyId])
+  @@index([type])
+  @@index([status])
+  @@map("partners")
+}
+
+model PartnerProgram {
+  id                  String   @id @default(cuid())
+  name                String
+  description         String?  @db.Text
+  type                String // reseller, referral, affiliate, etc.
+  commissionStructure Json? // Commission rules
+  requirements        Json? // Partner requirements
+  isActive            Boolean  @default(true)
+  companyId           String
+  createdById         String
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  // Relations
+  company   Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdBy User      @relation("PartnerProgramCreator", fields: [createdById], references: [id])
+  partners  Partner[]
+
+  @@index([companyId])
+  @@map("partner_programs")
+}
+
+model PartnerReferral {
+  id           String    @id @default(cuid())
+  partnerId    String
+  leadId       String?
+  dealId       String?
+  referralType String    @default("lead") // lead, deal, opportunity
+  status       String    @default("pending") // pending, qualified, converted, rejected
+  commission   Decimal?  @db.Decimal(10, 2)
+  currency     String    @default("AED")
+  paidAt       DateTime?
+  notes        String?   @db.Text
+  companyId    String
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  // Relations
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  partner Partner @relation(fields: [partnerId], references: [id], onDelete: Cascade)
+  lead    Lead?   @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  deal    Deal?   @relation(fields: [dealId], references: [id], onDelete: SetNull)
+
+  @@index([companyId])
+  @@index([partnerId])
+  @@index([status])
+  @@map("partner_referrals")
+}
+
+// ==================== CONTRACT MANAGEMENT ====================
+
+model Contract {
+  id             String    @id @default(cuid())
+  contractNumber String    @unique
+  name           String
+  type           String    @default("customer") // customer, partner, vendor, etc.
+  status         String    @default("draft") // draft, sent, approved, active, expired, cancelled, terminated
+  startDate      DateTime
+  endDate        DateTime
+  renewalDate    DateTime?
+  value          Decimal   @db.Decimal(15, 2)
+  currency       String    @default("AED")
+  terms          String?   @db.Text
+  autoRenew      Boolean   @default(false)
+  renewalTerm    String? // months, years
+  accountId      String?
+  contactId      String?
+  dealId         String? // If converted from deal
+  companyId      String
+  createdById    String
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  // Relations
+  company    Company             @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdBy  User                @relation("ContractCreator", fields: [createdById], references: [id])
+  account    Account?            @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  contact    Contact?            @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  deal       Deal?               @relation(fields: [dealId], references: [id], onDelete: SetNull)
+  lineItems  ContractLineItem[]
+  renewals   ContractRenewal[]
+  amendments ContractAmendment[]
+
+  @@index([companyId])
+  @@index([accountId])
+  @@index([status])
+  @@index([endDate])
+  @@index([contractNumber])
+  @@map("contracts")
+}
+
+model ContractLineItem {
+  id          String    @id @default(cuid())
+  contractId  String
+  productId   String?
+  name        String
+  description String?   @db.Text
+  quantity    Decimal   @db.Decimal(10, 2)
+  unitPrice   Decimal   @db.Decimal(10, 2)
+  discount    Decimal?  @default(0) @db.Decimal(5, 2)
+  totalPrice  Decimal   @db.Decimal(10, 2)
+  startDate   DateTime?
+  endDate     DateTime?
+  companyId   String
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  // Relations
+  company  Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  contract Contract @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  product  Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@index([companyId])
+  @@index([contractId])
+  @@map("contract_line_items")
+}
+
+model ContractRenewal {
+  id                 String   @id @default(cuid())
+  contractId         String
+  originalContractId String // Reference to original contract
+  renewalDate        DateTime
+  newEndDate         DateTime
+  value              Decimal  @db.Decimal(15, 2)
+  currency           String   @default("AED")
+  status             String   @default("pending") // pending, approved, active, rejected
+  notes              String?  @db.Text
+  companyId          String
+  createdById        String
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  // Relations
+  company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdBy User     @relation("ContractRenewalCreator", fields: [createdById], references: [id])
+  contract  Contract @relation(fields: [contractId], references: [id], onDelete: Cascade)
+
+  @@index([companyId])
+  @@index([contractId])
+  @@map("contract_renewals")
+}
+
+model ContractAmendment {
+  id            String   @id @default(cuid())
+  contractId    String
+  amendmentType String // price_change, term_change, scope_change, etc.
+  description   String?  @db.Text
+  effectiveDate DateTime
+  status        String   @default("pending") // pending, approved, rejected
+  changes       Json? // Detailed changes
+  companyId     String
+  createdById   String
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  // Relations
+  company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdBy User     @relation("ContractAmendmentCreator", fields: [createdById], references: [id])
+  contract  Contract @relation(fields: [contractId], references: [id], onDelete: Cascade)
+
+  @@index([companyId])
+  @@index([contractId])
+  @@map("contract_amendments")
+}
+
+// ==================== QUOTE MANAGEMENT ====================
+
+model Quote {
+  id            String   @id @default(cuid())
+  quoteNumber   String   @unique
+  name          String
+  status        String   @default("draft") // draft, sent, approved, rejected, accepted, expired, cancelled
+  validUntil    DateTime
+  totalAmount   Decimal  @db.Decimal(10, 2)
+  currency      String   @default("AED")
+  discount      Decimal? @default(0) @db.Decimal(5, 2)
+  tax           Decimal? @default(0) @db.Decimal(10, 2)
+  finalAmount   Decimal  @db.Decimal(10, 2)
+  terms         String?  @db.Text
+  notes         String?  @db.Text
+  accountId     String?
+  contactId     String?
+  dealId        String? // If linked to a deal
+  opportunityId String? // If linked to opportunity
+  companyId     String
+  createdById   String
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  // Relations
+  company     Company         @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdBy   User            @relation("QuoteCreator", fields: [createdById], references: [id])
+  account     Account?        @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  contact     Contact?        @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  deal        Deal?           @relation(fields: [dealId], references: [id], onDelete: SetNull)
+  opportunity Opportunity?
+  lineItems   QuoteLineItem[]
+  versions    QuoteVersion[]
+  salesOrders SalesOrder[]
+
+  @@index([companyId])
+  @@index([accountId])
+  @@index([status])
+  @@index([validUntil])
+  @@index([quoteNumber])
+  @@map("quotes")
+}
+
+model QuoteLineItem {
+  id          String   @id @default(cuid())
+  quoteId     String
+  productId   String?
+  name        String
+  description String?  @db.Text
+  quantity    Decimal  @db.Decimal(10, 2)
+  unitPrice   Decimal  @db.Decimal(10, 2)
+  discount    Decimal? @default(0) @db.Decimal(5, 2)
+  totalPrice  Decimal  @db.Decimal(10, 2)
+  companyId   String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  company Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  quote   Quote    @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  product Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@index([companyId])
+  @@index([quoteId])
+  @@map("quote_line_items")
+}
+
+model QuoteVersion {
+  id          String   @id @default(cuid())
+  quoteId     String
+  version     Int
+  changes     Json? // What changed in this version
+  createdById String
+  companyId   String
+  createdAt   DateTime @default(now())
+
+  // Relations
+  company   Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdBy User    @relation("QuoteVersionCreator", fields: [createdById], references: [id])
+  quote     Quote   @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+
+  @@unique([quoteId, version])
+  @@index([companyId])
+  @@index([quoteId])
+  @@map("quote_versions")
+}
+
+// ==================== OPPORTUNITY MANAGEMENT ====================
+
+model Opportunity {
+  id                String    @id @default(cuid())
+  name              String
+  stage             String    @default("prospecting") // prospecting, qualification, needs_analysis, proposal, negotiation, closed_won, closed_lost
+  probability       Int       @default(0) // 0-100
+  amount            Decimal   @db.Decimal(15, 2)
+  currency          String    @default("AED")
+  expectedCloseDate DateTime?
+  actualCloseDate   DateTime?
+  type              String? // new_business, existing_business, renewal, upsell
+  source            String?
+  nextStep          String?   @db.Text
+  description       String?   @db.Text
+  accountId         String?
+  contactId         String?
+  leadId            String? // If converted from lead
+  dealId            String? // If converted to deal
+  quoteId           String?   @unique // Linked quote (one-to-one)
+  companyId         String
+  createdById       String
+  assignedToId      String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  // Relations
+  company     Company                 @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdBy   User                    @relation("OpportunityCreator", fields: [createdById], references: [id])
+  assignedTo  User?                   @relation("OpportunityAssignee", fields: [assignedToId], references: [id])
+  account     Account?                @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  contact     Contact?                @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  lead        Lead?                   @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  deal        Deal?                   @relation(fields: [dealId], references: [id], onDelete: SetNull)
+  quote       Quote?                  @relation(fields: [quoteId], references: [id], onDelete: SetNull)
+  products    OpportunityProduct[]
+  salesOrders SalesOrder[]
+  activities  Activity[]
+  competitors OpportunityCompetitor[]
+  attachments Attachment[]            @relation("OpportunityAttachments")
+
+  @@index([companyId])
+  @@index([stage])
+  @@index([assignedToId])
+  @@index([expectedCloseDate])
+  @@map("opportunities")
+}
+
+model OpportunityProduct {
+  id            String   @id @default(cuid())
+  opportunityId String
+  productId     String
+  quantity      Decimal  @db.Decimal(10, 2)
+  unitPrice     Decimal  @db.Decimal(10, 2)
+  discount      Decimal? @default(0) @db.Decimal(5, 2)
+  totalPrice    Decimal  @db.Decimal(10, 2)
+  companyId     String
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  // Relations
+  company     Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  opportunity Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  product     Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([opportunityId, productId])
+  @@index([companyId])
+  @@index([opportunityId])
+  @@map("opportunity_products")
+}
+
+model OpportunityCompetitor {
+  id             String   @id @default(cuid())
+  opportunityId  String
+  competitorName String
+  strength       String?  @db.Text
+  weakness       String?  @db.Text
+  companyId      String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  // Relations
+  company     Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  opportunity Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+
+  @@index([companyId])
+  @@index([opportunityId])
+  @@map("opportunity_competitors")
+}
+
+// ==================== ORDER MANAGEMENT ====================
+
+model SalesOrder {
+  id              String    @id @default(cuid())
+  orderNumber     String    @unique
+  status          String    @default("draft") // draft, submitted, approved, processing, shipped, delivered, cancelled, returned
+  orderDate       DateTime  @default(now())
+  requiredDate    DateTime?
+  shippedDate     DateTime?
+  deliveredDate   DateTime?
+  totalAmount     Decimal   @db.Decimal(10, 2)
+  currency        String    @default("AED")
+  discount        Decimal?  @default(0) @db.Decimal(5, 2)
+  tax             Decimal?  @default(0) @db.Decimal(10, 2)
+  shippingCost    Decimal?  @default(0) @db.Decimal(10, 2)
+  finalAmount     Decimal   @db.Decimal(10, 2)
+  shippingAddress String?   @db.Text
+  billingAddress  String?   @db.Text
+  paymentTerms    String?
+  notes           String?   @db.Text
+  quoteId         String? // If converted from quote
+  dealId          String? // If converted from deal
+  opportunityId   String? // If converted from opportunity
+  accountId       String?
+  contactId       String?
+  companyId       String
+  createdById     String
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  // Relations
+  company     Company              @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdBy   User                 @relation("SalesOrderCreator", fields: [createdById], references: [id])
+  quote       Quote?               @relation(fields: [quoteId], references: [id], onDelete: SetNull)
+  deal        Deal?                @relation(fields: [dealId], references: [id], onDelete: SetNull)
+  opportunity Opportunity?         @relation(fields: [opportunityId], references: [id], onDelete: SetNull)
+  account     Account?             @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  contact     Contact?             @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  lineItems   SalesOrderLineItem[]
+  shipments   Shipment[]
+  invoices    Invoice[]
+  attachments Attachment[]         @relation("SalesOrderAttachments")
+
+  @@index([companyId])
+  @@index([accountId])
+  @@index([status])
+  @@index([orderDate])
+  @@index([orderNumber])
+  @@map("sales_orders")
+}
+
+model SalesOrderLineItem {
+  id              String   @id @default(cuid())
+  orderId         String
+  productId       String
+  name            String
+  description     String?  @db.Text
+  quantity        Decimal  @db.Decimal(10, 2)
+  unitPrice       Decimal  @db.Decimal(10, 2)
+  discount        Decimal? @default(0) @db.Decimal(5, 2)
+  totalPrice      Decimal  @db.Decimal(10, 2)
+  shippedQuantity Decimal? @default(0) @db.Decimal(10, 2)
+  companyId       String
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  // Relations
+  company       Company        @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  order         SalesOrder     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product       Product        @relation(fields: [productId], references: [id], onDelete: Cascade)
+  shipmentItems ShipmentItem[]
+
+  @@index([companyId])
+  @@index([orderId])
+  @@map("sales_order_line_items")
+}
+
+model Shipment {
+  id              String    @id @default(cuid())
+  orderId         String
+  shipmentNumber  String    @unique
+  carrier         String? // Shipping carrier
+  trackingNumber  String?
+  status          String    @default("pending") // pending, shipped, in_transit, delivered, returned
+  shippedDate     DateTime?
+  deliveredDate   DateTime?
+  shippingAddress String?   @db.Text
+  notes           String?   @db.Text
+  companyId       String
+  createdById     String
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  // Relations
+  company   Company        @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdBy User           @relation("ShipmentCreator", fields: [createdById], references: [id])
+  order     SalesOrder     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  items     ShipmentItem[]
+
+  @@index([companyId])
+  @@index([orderId])
+  @@index([status])
+  @@index([shipmentNumber])
+  @@map("shipments")
+}
+
+model ShipmentItem {
+  id              String   @id @default(cuid())
+  shipmentId      String
+  orderLineItemId String
+  quantity        Decimal  @db.Decimal(10, 2)
+  companyId       String
+  createdAt       DateTime @default(now())
+
+  // Relations
+  company       Company            @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  shipment      Shipment           @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+  orderLineItem SalesOrderLineItem @relation(fields: [orderLineItemId], references: [id], onDelete: Cascade)
+
+  @@index([companyId])
+  @@index([shipmentId])
+  @@map("shipment_items")
+}
+
+// ==================== CASE MANAGEMENT (SERVICE CRM) ====================
+
+model Case {
+  id           String    @id @default(cuid())
+  caseNumber   String    @unique
+  subject      String
+  description  String?   @db.Text
+  type         String? // question, problem, feature_request, complaint, etc.
+  priority     String    @default("medium") // low, medium, high, critical
+  status       String    @default("new") // new, in_progress, waiting, resolved, closed, cancelled
+  origin       String? // email, phone, web, chat, social, etc.
+  reason       String? // Why case was created
+  resolution   String?   @db.Text
+  resolvedAt   DateTime?
+  closedAt     DateTime?
+  accountId    String?
+  contactId    String?
+  productId    String? // If related to a product
+  assignedToId String?
+  companyId    String
+  createdById  String
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  // Relations
+  company     Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdBy   User          @relation("CaseCreator", fields: [createdById], references: [id])
+  assignedTo  User?         @relation("CaseAssignee", fields: [assignedToId], references: [id])
+  account     Account?      @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  contact     Contact?      @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  product     Product?      @relation(fields: [productId], references: [id], onDelete: SetNull)
+  activities  Activity[]
+  comments    CaseComment[]
+  attachments Attachment[]  @relation("CaseAttachments")
+
+  @@index([companyId])
+  @@index([accountId])
+  @@index([contactId])
+  @@index([assignedToId])
+  @@index([status])
+  @@index([priority])
+  @@index([caseNumber])
+  @@map("cases")
+}
+
+model CaseComment {
+  id         String   @id @default(cuid())
+  caseId     String
+  comment    String   @db.Text
+  isPublic   Boolean  @default(true) // Public (visible to customer) or internal
+  isSolution Boolean  @default(false) // Marked as solution
+  userId     String
+  companyId  String
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  // Relations
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  case    Case    @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  user    User    @relation("CaseCommentCreator", fields: [userId], references: [id])
+
+  @@index([companyId])
+  @@index([caseId])
+  @@map("case_comments")
+}
+
+// ==================== LEAD SCORING & ROUTING ====================
+
+model LeadScoringRule {
+  id          String   @id @default(cuid())
+  name        String
+  description String?  @db.Text
+  criteria    Json // Scoring criteria (field, operator, value, points)
+  isActive    Boolean  @default(true)
+  priority    Int      @default(0) // Execution order
+  companyId   String
+  createdById String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  company   Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdBy User    @relation("LeadScoringRuleCreator", fields: [createdById], references: [id])
+
+  @@index([companyId])
+  @@index([isActive])
+  @@map("lead_scoring_rules")
+}
+
+model LeadRoutingRule {
+  id          String   @id @default(cuid())
+  name        String
+  description String?  @db.Text
+  criteria    Json // Routing criteria
+  routingType String   @default("round_robin") // round_robin, load_balance, skill_based, territory_based
+  assignToId  String? // Specific user or team
+  territoryId String? // Territory-based routing
+  isActive    Boolean  @default(true)
+  priority    Int      @default(0)
+  companyId   String
+  createdById String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  company   Company    @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdBy User       @relation("LeadRoutingRuleCreator", fields: [createdById], references: [id])
+  assignTo  User?      @relation("LeadRoutingRuleAssignee", fields: [assignToId], references: [id], onDelete: SetNull)
+  territory Territory? @relation(fields: [territoryId], references: [id], onDelete: SetNull)
+
+  @@index([companyId])
+  @@index([isActive])
+  @@map("lead_routing_rules")
+}
+
+// ==================== ACCOUNT & CONTACT RELATIONSHIPS ====================
+
+model AccountRelationship {
+  id               String   @id @default(cuid())
+  accountId        String
+  relatedAccountId String
+  relationshipType String // parent, subsidiary, partner, competitor, vendor, etc.
+  description      String?  @db.Text
+  isActive         Boolean  @default(true)
+  companyId        String
+  createdById      String
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  // Relations
+  company        Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdBy      User    @relation("AccountRelationshipCreator", fields: [createdById], references: [id])
+  account        Account @relation("AccountRelationships", fields: [accountId], references: [id], onDelete: Cascade)
+  relatedAccount Account @relation("RelatedAccountRelationships", fields: [relatedAccountId], references: [id], onDelete: Cascade)
+
+  @@unique([accountId, relatedAccountId, relationshipType])
+  @@index([companyId])
+  @@index([accountId])
+  @@map("account_relationships")
+}
+
+model ContactRelationship {
+  id               String   @id @default(cuid())
+  contactId        String
+  relatedContactId String
+  relationshipType String // colleague, manager, assistant, influencer, decision_maker, etc.
+  description      String?  @db.Text
+  isActive         Boolean  @default(true)
+  companyId        String
+  createdById      String
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  // Relations
+  company        Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdBy      User    @relation("ContactRelationshipCreator", fields: [createdById], references: [id])
+  contact        Contact @relation("ContactRelationships", fields: [contactId], references: [id], onDelete: Cascade)
+  relatedContact Contact @relation("RelatedContactRelationships", fields: [relatedContactId], references: [id], onDelete: Cascade)
+
+  @@unique([contactId, relatedContactId, relationshipType])
+  @@index([companyId])
+  @@index([contactId])
+  @@map("contact_relationships")
+}
+
+// ==================== PRICE BOOKS & PRICING ====================
+
+model PriceBook {
+  id          String    @id @default(cuid())
+  name        String
+  description String?   @db.Text
+  currency    String    @default("AED")
+  isActive    Boolean   @default(true)
+  isStandard  Boolean   @default(false) // Standard price book
+  validFrom   DateTime?
+  validTo     DateTime?
+  companyId   String
+  createdById String
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  // Relations
+  company     Company               @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdBy   User                  @relation("PriceBookCreator", fields: [createdById], references: [id])
+  entries     PriceBookEntry[]
+  assignments PriceBookAssignment[]
+
+  @@index([companyId])
+  @@index([isActive])
+  @@map("price_books")
+}
+
+model PriceBookEntry {
+  id          String   @id @default(cuid())
+  priceBookId String
+  productId   String
+  unitPrice   Decimal  @db.Decimal(10, 2)
+  currency    String   @default("AED")
+  isActive    Boolean  @default(true)
+  companyId   String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  company   Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  priceBook PriceBook @relation(fields: [priceBookId], references: [id], onDelete: Cascade)
+  product   Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([priceBookId, productId])
+  @@index([companyId])
+  @@index([priceBookId])
+  @@map("price_book_entries")
+}
+
+model PriceBookAssignment {
+  id          String   @id @default(cuid())
+  priceBookId String
+  entityType  String // account, territory, partner, user
+  entityId    String
+  companyId   String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  company   Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  priceBook PriceBook @relation(fields: [priceBookId], references: [id], onDelete: Cascade)
+  Account   Account?  @relation(fields: [accountId], references: [id])
+  accountId String?
+
+  @@unique([priceBookId, entityType, entityId])
+  @@index([companyId])
+  @@index([priceBookId])
+  @@map("price_book_assignments")
+}
+
+// ==================== SALES PROCESS & WORKFLOW ====================
+
+model SalesProcess {
+  id          String   @id @default(cuid())
+  name        String
+  description String?  @db.Text
+  entityType  String   @default("deal") // deal, opportunity, lead
+  isActive    Boolean  @default(true)
+  isDefault   Boolean  @default(false)
+  companyId   String
+  createdById String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  company   Company             @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdBy User                @relation("SalesProcessCreator", fields: [createdById], references: [id])
+  stages    SalesProcessStage[]
+
+  @@index([companyId])
+  @@index([entityType])
+  @@map("sales_processes")
+}
+
+model SalesProcessStage {
+  id           String   @id @default(cuid())
+  processId    String
+  name         String
+  description  String?  @db.Text
+  order        Int
+  probability  Int      @default(0) // 0-100
+  isRequired   Boolean  @default(false)
+  exitCriteria Json? // Criteria to move to next stage
+  companyId    String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  // Relations
+  company Company      @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  process SalesProcess @relation(fields: [processId], references: [id], onDelete: Cascade)
+
+  @@unique([processId, order])
+  @@index([companyId])
+  @@index([processId])
+  @@map("sales_process_stages")
+}
+
+// ==================== CRM ANALYTICS & REPORTS ====================
+
+model CrmReport {
+  id          String   @id @default(cuid())
+  name        String
+  type        String // pipeline, conversion, revenue, activity, etc.
+  description String?  @db.Text
+  filters     Json? // Report filters
+  metrics     Json? // Calculated metrics
+  data        Json? // Report data
+  chartConfig Json? // Chart configuration
+  isPublic    Boolean  @default(false)
+  companyId   String
+  createdById String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  company   Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdBy User    @relation("CrmReportCreator", fields: [createdById], references: [id])
+
+  @@index([companyId])
+  @@index([type])
+  @@map("crm_reports")
+}
+
+model CrmDashboard {
+  id          String   @id @default(cuid())
+  name        String
+  description String?  @db.Text
+  layout      Json? // Dashboard layout
+  isDefault   Boolean  @default(false)
+  isPublic    Boolean  @default(false)
+  companyId   String
+  createdById String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  company   Company              @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdBy User                 @relation("CrmDashboardCreator", fields: [createdById], references: [id])
+  widgets   CrmDashboardWidget[]
+
+  @@index([companyId])
+  @@map("crm_dashboards")
+}
+
+model CrmDashboardWidget {
+  id          String   @id @default(cuid())
+  dashboardId String
+  type        String // chart, metric, table, etc.
+  title       String
+  config      Json // Widget configuration
+  position    Json? // Position in dashboard
+  size        Json? // Size of widget
+  companyId   String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  company   Company      @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  dashboard CrmDashboard @relation(fields: [dashboardId], references: [id], onDelete: Cascade)
+
+  @@index([companyId])
+  @@index([dashboardId])
+  @@map("crm_dashboard_widgets")
+}
+
+// ==================== SOCIAL CRM ====================
+
+model SocialProfile {
+  id           String    @id @default(cuid())
+  entityType   String // lead, contact, account
+  entityId     String
+  platform     String // linkedin, twitter, facebook, instagram, etc.
+  profileUrl   String
+  profileId    String? // Platform-specific ID
+  username     String?
+  followers    Int?      @default(0)
+  following    Int?      @default(0)
+  posts        Int?      @default(0)
+  isVerified   Boolean   @default(false)
+  lastSyncedAt DateTime?
+  companyId    String
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  // Relations
+  company      Company             @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  interactions SocialInteraction[]
+  Lead         Lead?               @relation(fields: [leadId], references: [id])
+  leadId       String?
+  Contact      Contact?            @relation(fields: [contactId], references: [id])
+  contactId    String?
+
+  @@unique([entityType, entityId, platform])
+  @@index([companyId])
+  @@index([entityType, entityId])
+  @@map("social_profiles")
+}
+
+model SocialInteraction {
+  id              String   @id @default(cuid())
+  socialProfileId String
+  type            String // post, comment, like, share, mention, message
+  content         String?  @db.Text
+  url             String?
+  postedAt        DateTime
+  engagement      Json? // Likes, shares, comments count
+  sentiment       String? // positive, negative, neutral
+  companyId       String
+  createdAt       DateTime @default(now())
+
+  // Relations
+  company       Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  socialProfile SocialProfile @relation(fields: [socialProfileId], references: [id], onDelete: Cascade)
+
+  @@index([companyId])
+  @@index([socialProfileId])
+  @@index([postedAt])
+  @@map("social_interactions")
 }
 
 // ==================== HRMS MODULES ====================
@@ -863,14 +2214,46 @@ model Employee {
   updatedAt             DateTime  @updatedAt
 
   // Relations
-  company           Company               @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  user              User?                 @relation(fields: [userId], references: [id], onDelete: SetNull)
-  department        Department?           @relation(fields: [departmentId], references: [id], onDelete: SetNull)
-  designation       Designation?          @relation(fields: [designationId], references: [id], onDelete: SetNull)
-  attendanceRecords Attendance[]
-  leaveRequests     LeaveRequest[]
-  payrolls          Payroll[]
-  customFields      EmployeeCustomField[]
+  company                 Company                   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  user                    User?                     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  department              Department?               @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  designation             Designation?              @relation(fields: [designationId], references: [id], onDelete: SetNull)
+  attendanceRecords       Attendance[]
+  leaveRequests           LeaveRequest[]
+  payrolls                Payroll[]
+  customFields            EmployeeCustomField[]
+  // Recruitment
+  offers                  Offer[]
+  // Onboarding/Offboarding
+  onboardingInstances     OnboardingInstance[]
+  offboardingInstances    OffboardingInstance[]
+  // Performance & Goals
+  performanceReviews      PerformanceReview[]
+  goals                   Goal[]
+  // Learning
+  enrollments             Enrollment[]
+  certificates            Certificate[]
+  // Succession & Development
+  successionPlans         SuccessionPlan[]
+  successionCandidates    SuccessionCandidate[]
+  developmentPlans        DevelopmentPlan[]
+  mentorshipsAsMentor     Mentorship[]              @relation("Mentor")
+  mentorshipsAsMentee     Mentorship[]              @relation("Mentee")
+  // Compensation
+  compensationAllocations CompensationAllocation[]
+  stockOptions            StockOption[]
+  totalRewardsStatements  TotalRewardsStatement[]
+  // Time & Attendance
+  rosterShifts            RosterShift[]
+  timeTracking            TimeTracking[]
+  // Position
+  position                Position?
+  // Journey Management
+  journeyInstances        EmployeeJourneyInstance[]
+  // Service Center
+  serviceRequests         ServiceRequest[]
+  // Travel
+  travelRequests          TravelRequest[]
 
   @@index([companyId])
   @@index([employeeId])
@@ -889,9 +2272,22 @@ model Department {
   updatedAt   DateTime @updatedAt
 
   // Relations
-  company      Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  employees    Employee[]
-  designations Designation[]
+  company                Company                 @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  employees              Employee[]
+  designations           Designation[]
+  // Recruitment
+  jobRequisitions        JobRequisition[]
+  // Onboarding
+  onboardingPlans        OnboardingPlan[]
+  // Rosters
+  rosters                Roster[]
+  // Contingent Workforce
+  contingentWorkers      ContingentWorker[]
+  // Offers
+  offers                 Offer[]
+  // Workforce Planning
+  workforcePlanPositions WorkforcePlanPosition[]
+  Position               Position[]
 
   @@unique([companyId, name])
   @@index([companyId])
@@ -909,9 +2305,16 @@ model Designation {
   updatedAt    DateTime @updatedAt
 
   // Relations
-  company    Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  department Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
-  employees  Employee[]
+  company           Company            @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  department        Department?        @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  employees         Employee[]
+  // Recruitment
+  jobRequisitions   JobRequisition[]
+  offers            Offer[]
+  // Onboarding
+  onboardingPlans   OnboardingPlan[]
+  // Contingent Workforce
+  contingentWorkers ContingentWorker[]
 
   @@unique([companyId, name])
   @@index([companyId])
@@ -1063,9 +2466,9 @@ model Payroll {
   updatedAt          DateTime  @updatedAt
 
   // Relations
-  employee        Employee         @relation(fields: [employeeId], references: [id], onDelete: Cascade)
-  company         Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  payrollTemplate PayrollTemplate? @relation(fields: [payrollTemplateId], references: [id], onDelete: SetNull)
+  employee        Employee             @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  company         Company              @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  payrollTemplate PayrollTemplate?     @relation(fields: [payrollTemplateId], references: [id], onDelete: SetNull)
   transactions    PayrollTransaction[]
 
   @@unique([employeeId, month, year])
@@ -1077,15 +2480,15 @@ model Payroll {
 
 // Payroll Transaction Linking - Links payroll to transactions like leave requests
 model PayrollTransaction {
-  id            String   @id @default(cuid())
-  payrollId     String
+  id              String   @id @default(cuid())
+  payrollId       String
   transactionType String // leave_request, attendance, etc.
-  transactionId String // ID of the linked transaction (e.g., leave request ID)
-  amount        Decimal? @db.Decimal(10, 2) // Optional: amount associated with this transaction
-  notes         String?  @db.Text
-  companyId     String
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  transactionId   String // ID of the linked transaction (e.g., leave request ID)
+  amount          Decimal? @db.Decimal(10, 2) // Optional: amount associated with this transaction
+  notes           String?  @db.Text
+  companyId       String
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
 
   // Relations
   payroll Payroll @relation(fields: [payrollId], references: [id], onDelete: Cascade)
@@ -1206,6 +2609,7 @@ model Invoice {
   invoiceNumber     String    @unique
   companyId         String
   customerCompanyId String? // If billing another company
+  orderId           String? // If linked to a sales order
   amount            Decimal   @db.Decimal(10, 2)
   tax               Decimal   @default(0) @db.Decimal(10, 2)
   totalAmount       Decimal   @db.Decimal(10, 2)
@@ -1220,12 +2624,14 @@ model Invoice {
   updatedAt         DateTime  @updatedAt
 
   // Relations
-  company   Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  createdBy User      @relation("InvoiceCreator", fields: [createdById], references: [id])
+  company   Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdBy User        @relation("InvoiceCreator", fields: [createdById], references: [id])
+  order     SalesOrder? @relation(fields: [orderId], references: [id], onDelete: SetNull)
   payments  Payment[]
 
   @@index([companyId])
   @@index([invoiceNumber])
+  @@index([orderId])
   @@index([status])
   @@map("invoices")
 }
@@ -1329,7 +2735,7 @@ model Dashboard {
   id          String   @id @default(cuid())
   name        String
   description String?
-  companyId   String?  // Null for templates
+  companyId   String? // Null for templates
   isDefault   Boolean  @default(false)
   isTemplate  Boolean  @default(false) // True for super admin templates
   layout      Json? // Dashboard layout configuration
@@ -1599,23 +3005,23 @@ model EditLog {
 // ==================== NOTIFICATIONS ====================
 
 model Notification {
-  id          String   @id @default(cuid())
-  title       String
-  message     String   @db.Text
-  type        String   @default("info") // info, warning, error, maintenance, success
-  category    String   @default("general") // general, backend_maintenance, frontend_maintenance, system_update
-  priority    String   @default("normal") // low, normal, high, urgent
-  isActive    Boolean  @default(true) // Whether notification is currently active
-  isGlobal    Boolean  @default(false) // If true, shown to all users; if false, only to specific companies
-  startDate   DateTime? // When notification should start showing
-  endDate     DateTime? // When notification should stop showing
+  id              String    @id @default(cuid())
+  title           String
+  message         String    @db.Text
+  type            String    @default("info") // info, warning, error, maintenance, success
+  category        String    @default("general") // general, backend_maintenance, frontend_maintenance, system_update
+  priority        String    @default("normal") // low, normal, high, urgent
+  isActive        Boolean   @default(true) // Whether notification is currently active
+  isGlobal        Boolean   @default(false) // If true, shown to all users; if false, only to specific companies
+  startDate       DateTime? // When notification should start showing
+  endDate         DateTime? // When notification should stop showing
   targetCompanyId String? // If not global, which company to show to
-  createdById String // Super admin who created the notification
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdById     String // Super admin who created the notification
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
 
   // Relations
-  createdBy User    @relation("NotificationCreator", fields: [createdById], references: [id])
+  createdBy User     @relation("NotificationCreator", fields: [createdById], references: [id])
   company   Company? @relation(fields: [targetCompanyId], references: [id], onDelete: Cascade)
 
   @@index([isActive])
@@ -1631,26 +3037,27 @@ model Notification {
 // ==================== API KEY MANAGEMENT ====================
 
 model ApiKey {
-  id            String    @id @default(cuid())
-  keyHash       String    @unique // Hashed API key (never store plain key)
+  id                String    @id @default(cuid())
+  keyHash           String    @unique // Hashed API key (never store plain key)
   plainKeyEncrypted String? // Encrypted plain key for display (optional)
-  name          String? // Optional name/description for the API key
-  companyId     String
-  requestedById String // Company admin who requested API access
-  generatedById String? // Super admin who generated the key
-  status        String    @default("pending") // pending, approved, active, expired, revoked
-  expiresAt     DateTime? // Expiration date (null = no expiration)
-  lastUsedAt    DateTime? // Last time the API key was used
-  requestDate   DateTime  @default(now())
-  approvedAt    DateTime?
-  revokedAt     DateTime?
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  sKey              String? // Generated key (stored securely)
+  name              String? // Optional name/description for the API key
+  companyId         String
+  requestedById     String // Company admin who requested API access
+  generatedById     String? // Super admin who generated the key
+  status            String    @default("pending") // pending, approved, active, expired, revoked
+  expiresAt         DateTime? // Expiration date (null = no expiration)
+  lastUsedAt        DateTime? // Last time the API key was used
+  requestDate       DateTime  @default(now())
+  approvedAt        DateTime?
+  revokedAt         DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
 
   // Relations
-  company      Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  requestedBy  User    @relation("ApiKeyRequester", fields: [requestedById], references: [id], onDelete: Cascade)
-  generatedBy  User?   @relation("ApiKeyGenerator", fields: [generatedById], references: [id], onDelete: SetNull)
+  company     Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  requestedBy User    @relation("ApiKeyRequester", fields: [requestedById], references: [id], onDelete: Cascade)
+  generatedBy User?   @relation("ApiKeyGenerator", fields: [generatedById], references: [id], onDelete: SetNull)
 
   @@index([companyId])
   @@index([requestedById])
@@ -1658,4 +3065,1990 @@ model ApiKey {
   @@index([expiresAt])
   @@index([keyHash])
   @@map("api_keys")
+}
+
+// ==================== RECRUITMENT MANAGEMENT ====================
+
+model JobRequisition {
+  id               String    @id @default(cuid())
+  title            String
+  departmentId     String?
+  designationId    String?
+  jobProfileId     String? // Reference to job profile
+  positionId       String? // Reference to position
+  description      String?   @db.Text
+  requirements     String?   @db.Text
+  responsibilities String?   @db.Text
+  location         String?
+  employmentType   String? // full-time, part-time, contract, temporary
+  salaryRangeMin   Decimal?  @db.Decimal(10, 2)
+  salaryRangeMax   Decimal?  @db.Decimal(10, 2)
+  currency         String    @default("AED")
+  status           String    @default("draft") // draft, open, closed, cancelled, filled
+  priority         String    @default("normal") // low, normal, high, urgent
+  numberOfOpenings Int       @default(1)
+  filledPositions  Int       @default(0)
+  hiringManagerId  String? // User ID of hiring manager
+  recruiterId      String? // User ID of assigned recruiter
+  postedDate       DateTime?
+  closedDate       DateTime?
+  companyId        String
+  createdById      String
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  // Relations
+  company      Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdBy    User          @relation("JobRequisitionCreator", fields: [createdById], references: [id])
+  department   Department?   @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  designation  Designation?  @relation(fields: [designationId], references: [id], onDelete: SetNull)
+  jobProfile   JobProfile?   @relation(fields: [jobProfileId], references: [id], onDelete: SetNull)
+  position     Position?     @relation(fields: [positionId], references: [id], onDelete: SetNull)
+  postings     JobPosting[]
+  applications Application[]
+
+  @@index([companyId])
+  @@index([status])
+  @@index([hiringManagerId])
+  @@index([recruiterId])
+  @@map("job_requisitions")
+}
+
+model JobPosting {
+  id              String    @id @default(cuid())
+  requisitionId   String
+  title           String
+  description     String?   @db.Text
+  location        String?
+  employmentType  String?
+  salaryRange     String? // Display format
+  status          String    @default("draft") // draft, published, closed
+  publishDate     DateTime?
+  closeDate       DateTime?
+  postingChannels Json? // Array of channels: internal, external, job_boards, linkedin, etc.
+  externalUrl     String? // URL if posted externally
+  views           Int       @default(0)
+  applications    Int       @default(0)
+  companyId       String
+  createdById     String
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  // Relations
+  company         Company        @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdBy       User           @relation("JobPostingCreator", fields: [createdById], references: [id])
+  requisition     JobRequisition @relation(fields: [requisitionId], references: [id], onDelete: Cascade)
+  jobApplications Application[]  @relation("JobPostingApplications")
+
+  @@index([companyId])
+  @@index([requisitionId])
+  @@index([status])
+  @@map("job_postings")
+}
+
+model Candidate {
+  id             String   @id @default(cuid())
+  firstName      String
+  lastName       String
+  email          String
+  phone          String?
+  mobile         String?
+  address        String?
+  city           String?
+  state          String?
+  country        String?
+  zipCode        String?
+  linkedinUrl    String?
+  portfolioUrl   String?
+  resumeUrl      String? // Resume file path/URL
+  coverLetterUrl String? // Cover letter file path/URL
+  source         String? // referral, website, job_board, linkedin, etc.
+  status         String   @default("new") // new, screening, interview, offer, hired, rejected
+  rating         Int? // 1-5 star rating
+  notes          String?  @db.Text
+  tags           Json? // Array of tags for categorization
+  companyId      String
+  createdById    String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  // Relations
+  company      Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdBy    User          @relation("CandidateCreator", fields: [createdById], references: [id])
+  applications Application[]
+  interviews   Interview[]
+  offers       Offer[]
+
+  @@index([companyId])
+  @@index([email])
+  @@index([status])
+  @@index([source])
+  @@map("candidates")
+}
+
+model Application {
+  id             String   @id @default(cuid())
+  requisitionId  String
+  postingId      String?
+  candidateId    String
+  status         String   @default("applied") // applied, screening, interview, offer, hired, rejected, withdrawn
+  stage          String? // current_stage, phone_screen, technical_interview, final_interview, etc.
+  source         String? // Where they applied from
+  resumeUrl      String? // Resume file path/URL
+  coverLetterUrl String? // Cover letter file path/URL
+  notes          String?  @db.Text
+  rating         Int? // 1-5 star rating
+  appliedDate    DateTime @default(now())
+  companyId      String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  // Relations
+  company     Company        @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  requisition JobRequisition @relation(fields: [requisitionId], references: [id], onDelete: Cascade)
+  posting     JobPosting?    @relation("JobPostingApplications", fields: [postingId], references: [id], onDelete: SetNull)
+  candidate   Candidate      @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  interviews  Interview[]
+  offer       Offer?
+
+  @@index([companyId])
+  @@index([requisitionId])
+  @@index([candidateId])
+  @@index([status])
+  @@index([appliedDate])
+  @@map("applications")
+}
+
+model Interview {
+  id             String   @id @default(cuid())
+  applicationId  String
+  candidateId    String
+  type           String // phone_screen, technical, behavioral, panel, final, etc.
+  stage          String? // screening, interview_round_1, interview_round_2, etc.
+  scheduledAt    DateTime
+  duration       Int? // Duration in minutes
+  location       String? // Physical location or video link
+  interviewers   Json? // Array of interviewer user IDs
+  status         String   @default("scheduled") // scheduled, completed, cancelled, no_show, rescheduled
+  feedback       String?  @db.Text
+  rating         Int? // 1-5 star rating
+  recommendation String? // hire, maybe, reject
+  notes          String?  @db.Text
+  companyId      String
+  createdById    String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  // Relations
+  company     Company             @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdBy   User                @relation("InterviewCreator", fields: [createdById], references: [id])
+  application Application         @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  candidate   Candidate           @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  feedbacks   InterviewFeedback[]
+
+  @@index([companyId])
+  @@index([applicationId])
+  @@index([candidateId])
+  @@index([scheduledAt])
+  @@index([status])
+  @@map("interviews")
+}
+
+model InterviewFeedback {
+  id             String   @id @default(cuid())
+  interviewId    String
+  interviewerId  String // User ID of the interviewer
+  rating         Int // 1-5 star rating
+  feedback       String?  @db.Text
+  strengths      String?  @db.Text
+  weaknesses     String?  @db.Text
+  recommendation String? // hire, maybe, reject
+  companyId      String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  // Relations
+  company     Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  interview   Interview @relation(fields: [interviewId], references: [id], onDelete: Cascade)
+  interviewer User      @relation("InterviewFeedbackProvider", fields: [interviewerId], references: [id])
+
+  @@unique([interviewId, interviewerId])
+  @@index([companyId])
+  @@index([interviewId])
+  @@map("interview_feedbacks")
+}
+
+model Offer {
+  id            String    @id @default(cuid())
+  applicationId String    @unique
+  candidateId   String
+  position      String
+  departmentId  String?
+  designationId String?
+  startDate     DateTime
+  salary        Decimal   @db.Decimal(10, 2)
+  currency      String    @default("AED")
+  benefits      Json? // Benefits package details
+  status        String    @default("pending") // pending, sent, accepted, rejected, expired, withdrawn
+  offerDate     DateTime  @default(now())
+  expiryDate    DateTime?
+  sentDate      DateTime?
+  acceptedDate  DateTime?
+  rejectedDate  DateTime?
+  notes         String?   @db.Text
+  companyId     String
+  createdById   String
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  // Relations
+  company     Company      @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdBy   User         @relation("OfferCreator", fields: [createdById], references: [id])
+  application Application  @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  candidate   Candidate    @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  department  Department?  @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  designation Designation? @relation(fields: [designationId], references: [id], onDelete: SetNull)
+  Employee    Employee?    @relation(fields: [employeeId], references: [id])
+  employeeId  String?
+
+  @@index([companyId])
+  @@index([candidateId])
+  @@index([status])
+  @@index([offerDate])
+  @@map("offers")
+}
+
+// ==================== ONBOARDING & OFFBOARDING ====================
+
+model OnboardingPlan {
+  id            String   @id @default(cuid())
+  name          String
+  description   String?  @db.Text
+  departmentId  String? // Department-specific plan
+  designationId String? // Designation-specific plan
+  isDefault     Boolean  @default(false)
+  isActive      Boolean  @default(true)
+  companyId     String
+  createdById   String
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  // Relations
+  company     Company              @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdBy   User                 @relation("OnboardingPlanCreator", fields: [createdById], references: [id])
+  department  Department?          @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  designation Designation?         @relation(fields: [designationId], references: [id], onDelete: SetNull)
+  tasks       OnboardingTask[]
+  instances   OnboardingInstance[]
+
+  @@index([companyId])
+  @@index([isDefault])
+  @@map("onboarding_plans")
+}
+
+model OnboardingTask {
+  id                 String   @id @default(cuid())
+  planId             String
+  title              String
+  description        String?  @db.Text
+  type               String   @default("task") // task, form, document, training, etc.
+  assigneeType       String   @default("employee") // employee, manager, hr, buddy, etc.
+  assigneeId         String? // User ID if assigneeType is specific user
+  dueDays            Int? // Days from start date (null = immediate)
+  isRequired         Boolean  @default(true)
+  order              Int      @default(0)
+  formId             String? // Reference to form if type is form
+  documentTemplateId String? // Reference to document template
+  trainingId         String? // Reference to training/course
+  companyId          String
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  // Relations
+  company   Company                  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  plan      OnboardingPlan           @relation(fields: [planId], references: [id], onDelete: Cascade)
+  instances OnboardingTaskInstance[]
+
+  @@index([companyId])
+  @@index([planId])
+  @@map("onboarding_tasks")
+}
+
+model OnboardingInstance {
+  id          String    @id @default(cuid())
+  employeeId  String
+  planId      String
+  startDate   DateTime
+  endDate     DateTime?
+  status      String    @default("in_progress") // not_started, in_progress, completed, cancelled
+  progress    Int       @default(0) // Percentage 0-100
+  buddyId     String? // Assigned onboarding buddy
+  managerId   String? // Assigned manager
+  companyId   String
+  createdById String
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  // Relations
+  company   Company                  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdBy User                     @relation("OnboardingInstanceCreator", fields: [createdById], references: [id])
+  employee  Employee                 @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  plan      OnboardingPlan           @relation(fields: [planId], references: [id], onDelete: Cascade)
+  tasks     OnboardingTaskInstance[]
+  documents OnboardingDocument[]
+
+  @@index([companyId])
+  @@index([employeeId])
+  @@index([status])
+  @@map("onboarding_instances")
+}
+
+model OnboardingTaskInstance {
+  id          String    @id @default(cuid())
+  instanceId  String
+  taskId      String
+  status      String    @default("pending") // pending, in_progress, completed, skipped
+  completedAt DateTime?
+  notes       String?   @db.Text
+  assigneeId  String? // User who should complete this task
+  companyId   String
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  // Relations
+  company  Company            @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  instance OnboardingInstance @relation(fields: [instanceId], references: [id], onDelete: Cascade)
+  task     OnboardingTask     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@unique([instanceId, taskId])
+  @@index([companyId])
+  @@index([instanceId])
+  @@map("onboarding_task_instances")
+}
+
+model OnboardingDocument {
+  id          String    @id @default(cuid())
+  instanceId  String
+  name        String
+  type        String // contract, id_copy, certificate, policy_acknowledgment, etc.
+  fileUrl     String
+  status      String    @default("pending") // pending, submitted, verified, rejected
+  submittedAt DateTime?
+  verifiedAt  DateTime?
+  verifiedBy  String? // User ID who verified
+  notes       String?   @db.Text
+  companyId   String
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  // Relations
+  company  Company            @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  instance OnboardingInstance @relation(fields: [instanceId], references: [id], onDelete: Cascade)
+
+  @@index([companyId])
+  @@index([instanceId])
+  @@index([status])
+  @@map("onboarding_documents")
+}
+
+model OffboardingPlan {
+  id          String   @id @default(cuid())
+  name        String
+  description String?  @db.Text
+  isDefault   Boolean  @default(false)
+  isActive    Boolean  @default(true)
+  companyId   String
+  createdById String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  company   Company               @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdBy User                  @relation("OffboardingPlanCreator", fields: [createdById], references: [id])
+  tasks     OffboardingTask[]
+  instances OffboardingInstance[]
+
+  @@index([companyId])
+  @@map("offboarding_plans")
+}
+
+model OffboardingTask {
+  id           String   @id @default(cuid())
+  planId       String
+  title        String
+  description  String?  @db.Text
+  type         String   @default("task") // task, form, exit_interview, asset_return, access_revocation, etc.
+  assigneeType String   @default("hr") // employee, manager, hr, it, finance, etc.
+  assigneeId   String? // User ID if assigneeType is specific user
+  dueDays      Int? // Days from end date (null = immediate)
+  isRequired   Boolean  @default(true)
+  order        Int      @default(0)
+  companyId    String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  // Relations
+  company   Company                   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  plan      OffboardingPlan           @relation(fields: [planId], references: [id], onDelete: Cascade)
+  instances OffboardingTaskInstance[]
+
+  @@index([companyId])
+  @@index([planId])
+  @@map("offboarding_tasks")
+}
+
+model OffboardingInstance {
+  id                     String   @id @default(cuid())
+  employeeId             String
+  planId                 String
+  startDate              DateTime
+  endDate                DateTime
+  lastWorkingDate        DateTime
+  reason                 String? // resignation, termination, retirement, etc.
+  status                 String   @default("in_progress") // not_started, in_progress, completed
+  progress               Int      @default(0) // Percentage 0-100
+  exitInterviewCompleted Boolean  @default(false)
+  exitInterviewNotes     String?  @db.Text
+  companyId              String
+  createdById            String
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+
+  // Relations
+  company   Company                   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdBy User                      @relation("OffboardingInstanceCreator", fields: [createdById], references: [id])
+  employee  Employee                  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  plan      OffboardingPlan           @relation(fields: [planId], references: [id], onDelete: Cascade)
+  tasks     OffboardingTaskInstance[]
+
+  @@index([companyId])
+  @@index([employeeId])
+  @@index([status])
+  @@map("offboarding_instances")
+}
+
+model OffboardingTaskInstance {
+  id          String    @id @default(cuid())
+  instanceId  String
+  taskId      String
+  status      String    @default("pending") // pending, in_progress, completed, skipped
+  completedAt DateTime?
+  notes       String?   @db.Text
+  assigneeId  String? // User who should complete this task
+  companyId   String
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  // Relations
+  company  Company             @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  instance OffboardingInstance @relation(fields: [instanceId], references: [id], onDelete: Cascade)
+  task     OffboardingTask     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@unique([instanceId, taskId])
+  @@index([companyId])
+  @@index([instanceId])
+  @@map("offboarding_task_instances")
+}
+
+// ==================== PERFORMANCE & GOALS ====================
+
+model PerformanceCycle {
+  id          String   @id @default(cuid())
+  name        String
+  description String?  @db.Text
+  startDate   DateTime
+  endDate     DateTime
+  status      String   @default("draft") // draft, active, closed
+  type        String   @default("annual") // annual, semi_annual, quarterly, monthly
+  companyId   String
+  createdById String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  company   Company             @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdBy User                @relation("PerformanceCycleCreator", fields: [createdById], references: [id])
+  reviews   PerformanceReview[]
+  goals     Goal[]
+
+  @@index([companyId])
+  @@index([status])
+  @@map("performance_cycles")
+}
+
+model PerformanceReview {
+  id              String    @id @default(cuid())
+  cycleId         String
+  employeeId      String
+  reviewerId      String? // Manager/Reviewer user ID
+  status          String    @default("draft") // draft, in_progress, submitted, completed, cancelled
+  overallRating   Decimal?  @db.Decimal(3, 2) // 1.00 to 5.00
+  selfRating      Decimal?  @db.Decimal(3, 2) // Employee self-rating
+  managerRating   Decimal?  @db.Decimal(3, 2) // Manager rating
+  peerRatings     Json? // Array of peer ratings
+  startDate       DateTime
+  endDate         DateTime?
+  submittedAt     DateTime?
+  completedAt     DateTime?
+  feedback        String?   @db.Text
+  strengths       String?   @db.Text
+  weaknesses      String?   @db.Text
+  developmentPlan String?   @db.Text
+  companyId       String
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  // Relations
+  company      Company                       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  cycle        PerformanceCycle              @relation(fields: [cycleId], references: [id], onDelete: Cascade)
+  employee     Employee                      @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  reviewer     User?                         @relation("PerformanceReviewer", fields: [reviewerId], references: [id])
+  competencies PerformanceReviewCompetency[]
+  goals        Goal[]
+
+  @@index([companyId])
+  @@index([cycleId])
+  @@index([employeeId])
+  @@index([status])
+  @@map("performance_reviews")
+}
+
+model Competency {
+  id          String   @id @default(cuid())
+  name        String
+  description String?  @db.Text
+  category    String? // technical, behavioral, leadership, etc.
+  level       Int? // 1-5 competency level
+  companyId   String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  company            Company                       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  reviewCompetencies PerformanceReviewCompetency[]
+
+  @@index([companyId])
+  @@index([category])
+  @@map("competencies")
+}
+
+model PerformanceReviewCompetency {
+  id           String   @id @default(cuid())
+  reviewId     String
+  competencyId String
+  rating       Decimal  @db.Decimal(3, 2) // 1.00 to 5.00
+  comments     String?  @db.Text
+  companyId    String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  // Relations
+  company    Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  review     PerformanceReview @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  competency Competency        @relation(fields: [competencyId], references: [id], onDelete: Cascade)
+
+  @@unique([reviewId, competencyId])
+  @@index([companyId])
+  @@index([reviewId])
+  @@map("performance_review_competencies")
+}
+
+model Goal {
+  id           String   @id @default(cuid())
+  title        String
+  description  String?  @db.Text
+  type         String   @default("individual") // individual, team, company, okr
+  category     String? // performance, development, project, etc.
+  targetValue  Decimal? @db.Decimal(10, 2)
+  currentValue Decimal? @default(0) @db.Decimal(10, 2)
+  unit         String? // percentage, amount, count, etc.
+  startDate    DateTime
+  endDate      DateTime
+  status       String   @default("not_started") // not_started, in_progress, completed, cancelled, on_hold
+  progress     Int      @default(0) // Percentage 0-100
+  priority     String   @default("medium") // low, medium, high
+  isPublic     Boolean  @default(false) // Visible to team/company
+  employeeId   String? // Individual goal owner
+  teamId       String? // Team goal (if applicable)
+  cycleId      String? // Performance cycle
+  reviewId     String? // Performance review
+  parentGoalId String? // For cascading goals
+  companyId    String
+  createdById  String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  // Relations
+  company    Company            @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdBy  User               @relation("GoalCreator", fields: [createdById], references: [id])
+  employee   Employee?          @relation(fields: [employeeId], references: [id], onDelete: SetNull)
+  cycle      PerformanceCycle?  @relation(fields: [cycleId], references: [id], onDelete: SetNull)
+  review     PerformanceReview? @relation(fields: [reviewId], references: [id], onDelete: SetNull)
+  parentGoal Goal?              @relation("GoalHierarchy", fields: [parentGoalId], references: [id], onDelete: SetNull)
+  childGoals Goal[]             @relation("GoalHierarchy")
+  updates    GoalUpdate[]
+  checkIns   GoalCheckIn[]
+
+  @@index([companyId])
+  @@index([employeeId])
+  @@index([status])
+  @@index([startDate])
+  @@index([endDate])
+  @@map("goals")
+}
+
+model GoalUpdate {
+  id           String   @id @default(cuid())
+  goalId       String
+  currentValue Decimal? @db.Decimal(10, 2)
+  progress     Int? // Percentage 0-100
+  notes        String?  @db.Text
+  companyId    String
+  createdById  String
+  createdAt    DateTime @default(now())
+
+  // Relations
+  company   Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdBy User    @relation("GoalUpdateCreator", fields: [createdById], references: [id])
+  goal      Goal    @relation(fields: [goalId], references: [id], onDelete: Cascade)
+
+  @@index([companyId])
+  @@index([goalId])
+  @@map("goal_updates")
+}
+
+model GoalCheckIn {
+  id          String   @id @default(cuid())
+  goalId      String
+  status      String   @default("on_track") // on_track, at_risk, off_track, completed
+  progress    Int // Percentage 0-100
+  notes       String?  @db.Text
+  nextSteps   String?  @db.Text
+  companyId   String
+  createdById String
+  createdAt   DateTime @default(now())
+
+  // Relations
+  company   Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdBy User    @relation("GoalCheckInCreator", fields: [createdById], references: [id])
+  goal      Goal    @relation(fields: [goalId], references: [id], onDelete: Cascade)
+
+  @@index([companyId])
+  @@index([goalId])
+  @@map("goal_check_ins")
+}
+
+// ==================== LEARNING MANAGEMENT ====================
+
+model Course {
+  id           String   @id @default(cuid())
+  title        String
+  description  String?  @db.Text
+  category     String? // technical, soft_skills, compliance, leadership, etc.
+  level        String? // beginner, intermediate, advanced
+  duration     Int? // Duration in minutes
+  language     String?  @default("en")
+  thumbnailUrl String?
+  isPublished  Boolean  @default(false)
+  isMandatory  Boolean  @default(false)
+  passingScore Int? // Minimum score to pass (percentage)
+  maxAttempts  Int? // Maximum attempts allowed
+  companyId    String
+  createdById  String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  // Relations
+  company      Company        @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdBy    User           @relation("CourseCreator", fields: [createdById], references: [id])
+  modules      CourseModule[]
+  enrollments  Enrollment[]
+  certificates Certificate[]
+
+  @@index([companyId])
+  @@index([category])
+  @@index([isPublished])
+  @@map("courses")
+}
+
+model CourseModule {
+  id          String   @id @default(cuid())
+  courseId    String
+  title       String
+  description String?  @db.Text
+  order       Int      @default(0)
+  duration    Int? // Duration in minutes
+  contentType String   @default("video") // video, reading, quiz, assignment, etc.
+  contentUrl  String? // URL or file path
+  contentText String?  @db.Text // Text content for reading modules
+  isRequired  Boolean  @default(true)
+  companyId   String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  company  Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  course   Course           @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  progress ModuleProgress[]
+  quizzes  Quiz[]
+
+  @@index([companyId])
+  @@index([courseId])
+  @@map("course_modules")
+}
+
+model Enrollment {
+  id          String    @id @default(cuid())
+  courseId    String
+  employeeId  String
+  status      String    @default("enrolled") // enrolled, in_progress, completed, dropped, failed
+  progress    Int       @default(0) // Percentage 0-100
+  enrolledAt  DateTime  @default(now())
+  startedAt   DateTime?
+  completedAt DateTime?
+  score       Decimal?  @db.Decimal(5, 2) // Final score
+  attempts    Int       @default(0)
+  companyId   String
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  // Relations
+  company          Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  course           Course           @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  employee         Employee         @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  moduleProgresses ModuleProgress[]
+  quizAttempts     QuizAttempt[]
+  certificate      Certificate?
+
+  @@unique([courseId, employeeId])
+  @@index([companyId])
+  @@index([employeeId])
+  @@index([status])
+  @@map("enrollments")
+}
+
+model ModuleProgress {
+  id           String    @id @default(cuid())
+  enrollmentId String
+  moduleId     String
+  status       String    @default("not_started") // not_started, in_progress, completed
+  progress     Int       @default(0) // Percentage 0-100
+  startedAt    DateTime?
+  completedAt  DateTime?
+  timeSpent    Int       @default(0) // Time spent in minutes
+  companyId    String
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  // Relations
+  company    Company      @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  enrollment Enrollment   @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  module     CourseModule @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+
+  @@unique([enrollmentId, moduleId])
+  @@index([companyId])
+  @@index([enrollmentId])
+  @@map("module_progress")
+}
+
+model Quiz {
+  id           String   @id @default(cuid())
+  moduleId     String
+  title        String
+  description  String?  @db.Text
+  passingScore Int      @default(70) // Percentage
+  timeLimit    Int? // Time limit in minutes
+  maxAttempts  Int      @default(3)
+  order        Int      @default(0)
+  companyId    String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  // Relations
+  company   Company        @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  module    CourseModule   @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  questions QuizQuestion[]
+  attempts  QuizAttempt[]
+
+  @@index([companyId])
+  @@index([moduleId])
+  @@map("quizzes")
+}
+
+model QuizQuestion {
+  id            String   @id @default(cuid())
+  quizId        String
+  question      String   @db.Text
+  type          String   @default("multiple_choice") // multiple_choice, true_false, short_answer
+  options       Json? // Array of options for multiple choice
+  correctAnswer String?  @db.Text
+  points        Int      @default(1)
+  order         Int      @default(0)
+  explanation   String?  @db.Text
+  companyId     String
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  // Relations
+  company Company      @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  quiz    Quiz         @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  answers QuizAnswer[]
+
+  @@index([companyId])
+  @@index([quizId])
+  @@map("quiz_questions")
+}
+
+model QuizAttempt {
+  id           String    @id @default(cuid())
+  quizId       String
+  enrollmentId String
+  score        Decimal?  @db.Decimal(5, 2)
+  percentage   Decimal?  @db.Decimal(5, 2)
+  passed       Boolean?
+  startedAt    DateTime  @default(now())
+  completedAt  DateTime?
+  timeSpent    Int? // Time spent in minutes
+  companyId    String
+  createdAt    DateTime  @default(now())
+
+  // Relations
+  company    Company      @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  quiz       Quiz         @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  enrollment Enrollment   @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  answers    QuizAnswer[]
+
+  @@index([companyId])
+  @@index([quizId])
+  @@index([enrollmentId])
+  @@map("quiz_attempts")
+}
+
+model QuizAnswer {
+  id         String   @id @default(cuid())
+  attemptId  String
+  questionId String
+  answer     String   @db.Text
+  isCorrect  Boolean?
+  points     Decimal? @db.Decimal(5, 2)
+  companyId  String
+  createdAt  DateTime @default(now())
+
+  // Relations
+  company  Company      @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  attempt  QuizAttempt  @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  question QuizQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([attemptId, questionId])
+  @@index([companyId])
+  @@index([attemptId])
+  @@map("quiz_answers")
+}
+
+model Certificate {
+  id                String    @id @default(cuid())
+  enrollmentId      String    @unique
+  courseId          String
+  employeeId        String
+  certificateNumber String    @unique
+  issuedAt          DateTime  @default(now())
+  expiryDate        DateTime?
+  pdfUrl            String? // Generated certificate PDF URL
+  companyId         String
+  createdAt         DateTime  @default(now())
+
+  // Relations
+  company    Company    @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  enrollment Enrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  course     Course     @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  employee   Employee   @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@index([companyId])
+  @@index([employeeId])
+  @@index([certificateNumber])
+  @@map("certificates")
+}
+
+// ==================== SUCCESSION & DEVELOPMENT ====================
+
+model SuccessionPlan {
+  id          String   @id @default(cuid())
+  name        String
+  description String?  @db.Text
+  positionId  String? // Position being planned for
+  employeeId  String? // Current position holder
+  status      String   @default("draft") // draft, active, completed, cancelled
+  priority    String   @default("medium") // low, medium, high, critical
+  companyId   String
+  createdById String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  company          Company               @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdBy        User                  @relation("SuccessionPlanCreator", fields: [createdById], references: [id])
+  position         Position?             @relation(fields: [positionId], references: [id], onDelete: SetNull)
+  employee         Employee?             @relation(fields: [employeeId], references: [id], onDelete: SetNull)
+  candidates       SuccessionCandidate[]
+  developmentPlans DevelopmentPlan[]
+
+  @@index([companyId])
+  @@index([positionId])
+  @@index([employeeId])
+  @@map("succession_plans")
+}
+
+model SuccessionCandidate {
+  id         String   @id @default(cuid())
+  planId     String
+  employeeId String
+  readiness  String   @default("low") // low, medium, high, ready
+  potential  String   @default("medium") // low, medium, high
+  risk       String   @default("low") // low, medium, high
+  notes      String?  @db.Text
+  companyId  String
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  // Relations
+  company  Company        @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  plan     SuccessionPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  employee Employee       @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@unique([planId, employeeId])
+  @@index([companyId])
+  @@index([planId])
+  @@map("succession_candidates")
+}
+
+model DevelopmentPlan {
+  id               String   @id @default(cuid())
+  employeeId       String
+  title            String
+  description      String?  @db.Text
+  type             String   @default("career") // career, skill, leadership, succession
+  startDate        DateTime
+  endDate          DateTime
+  status           String   @default("draft") // draft, active, completed, cancelled
+  progress         Int      @default(0) // Percentage 0-100
+  successionPlanId String? // If part of succession planning
+  companyId        String
+  createdById      String
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  // Relations
+  company        Company                @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdBy      User                   @relation("DevelopmentPlanCreator", fields: [createdById], references: [id])
+  employee       Employee               @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  successionPlan SuccessionPlan?        @relation(fields: [successionPlanId], references: [id], onDelete: SetNull)
+  activities     DevelopmentActivity[]
+  milestones     DevelopmentMilestone[]
+
+  @@index([companyId])
+  @@index([employeeId])
+  @@index([status])
+  @@map("development_plans")
+}
+
+model DevelopmentActivity {
+  id          String    @id @default(cuid())
+  planId      String
+  title       String
+  description String?   @db.Text
+  type        String    @default("training") // training, assignment, mentoring, project, course
+  status      String    @default("not_started") // not_started, in_progress, completed, cancelled
+  startDate   DateTime?
+  endDate     DateTime?
+  completedAt DateTime?
+  notes       String?   @db.Text
+  companyId   String
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  // Relations
+  company Company         @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  plan    DevelopmentPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+
+  @@index([companyId])
+  @@index([planId])
+  @@map("development_activities")
+}
+
+model DevelopmentMilestone {
+  id          String    @id @default(cuid())
+  planId      String
+  title       String
+  description String?   @db.Text
+  targetDate  DateTime
+  status      String    @default("pending") // pending, achieved, missed
+  achievedAt  DateTime?
+  companyId   String
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  // Relations
+  company Company         @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  plan    DevelopmentPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+
+  @@index([companyId])
+  @@index([planId])
+  @@map("development_milestones")
+}
+
+model Mentorship {
+  id          String    @id @default(cuid())
+  mentorId    String // Employee ID of mentor
+  menteeId    String // Employee ID of mentee
+  status      String    @default("active") // active, completed, cancelled
+  startDate   DateTime
+  endDate     DateTime?
+  goals       String?   @db.Text
+  notes       String?   @db.Text
+  companyId   String
+  createdById String
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  // Relations
+  company   Company             @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdBy User                @relation("MentorshipCreator", fields: [createdById], references: [id])
+  mentor    Employee            @relation("Mentor", fields: [mentorId], references: [id], onDelete: Cascade)
+  mentee    Employee            @relation("Mentee", fields: [menteeId], references: [id], onDelete: Cascade)
+  sessions  MentorshipSession[]
+
+  @@unique([mentorId, menteeId])
+  @@index([companyId])
+  @@index([mentorId])
+  @@index([menteeId])
+  @@map("mentorships")
+}
+
+model MentorshipSession {
+  id           String    @id @default(cuid())
+  mentorshipId String
+  scheduledAt  DateTime
+  duration     Int? // Duration in minutes
+  status       String    @default("scheduled") // scheduled, completed, cancelled, no_show
+  completedAt  DateTime?
+  notes        String?   @db.Text
+  feedback     String?   @db.Text
+  companyId    String
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  // Relations
+  company    Company    @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  mentorship Mentorship @relation(fields: [mentorshipId], references: [id], onDelete: Cascade)
+
+  @@index([companyId])
+  @@index([mentorshipId])
+  @@map("mentorship_sessions")
+}
+
+// ==================== COMPENSATION MANAGEMENT ====================
+
+model CompensationPlan {
+  id                  String   @id @default(cuid())
+  name                String
+  description         String?  @db.Text
+  type                String   @default("variable_pay") // variable_pay, bonus, commission, stock, long_term_incentive
+  status              String   @default("draft") // draft, active, closed
+  startDate           DateTime
+  endDate             DateTime
+  eligibilityCriteria Json? // Eligibility rules
+  calculationMethod   String? // formula, percentage, fixed, etc.
+  companyId           String
+  createdById         String
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  // Relations
+  company     Company                  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdBy   User                     @relation("CompensationPlanCreator", fields: [createdById], references: [id])
+  components  CompensationComponent[]
+  allocations CompensationAllocation[]
+
+  @@index([companyId])
+  @@index([status])
+  @@map("compensation_plans")
+}
+
+model CompensationComponent {
+  id                String   @id @default(cuid())
+  planId            String
+  name              String
+  description       String?  @db.Text
+  type              String // base_salary, bonus, commission, stock_option, allowance, etc.
+  calculationMethod String? // formula, percentage, fixed
+  formula           String?  @db.Text // Calculation formula
+  order             Int      @default(0)
+  companyId         String
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  // Relations
+  company     Company                  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  plan        CompensationPlan         @relation(fields: [planId], references: [id], onDelete: Cascade)
+  allocations CompensationAllocation[]
+
+  @@index([companyId])
+  @@index([planId])
+  @@map("compensation_components")
+}
+
+model CompensationAllocation {
+  id          String    @id @default(cuid())
+  planId      String
+  componentId String?
+  employeeId  String
+  amount      Decimal   @db.Decimal(10, 2)
+  currency    String    @default("AED")
+  percentage  Decimal?  @db.Decimal(5, 2) // If percentage-based
+  status      String    @default("pending") // pending, approved, paid, cancelled
+  approvedAt  DateTime?
+  paidAt      DateTime?
+  notes       String?   @db.Text
+  companyId   String
+  createdById String
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  // Relations
+  company   Company                @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdBy User                   @relation("CompensationAllocationCreator", fields: [createdById], references: [id])
+  plan      CompensationPlan       @relation(fields: [planId], references: [id], onDelete: Cascade)
+  component CompensationComponent? @relation(fields: [componentId], references: [id], onDelete: SetNull)
+  employee  Employee               @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@index([companyId])
+  @@index([employeeId])
+  @@index([planId])
+  @@index([status])
+  @@map("compensation_allocations")
+}
+
+model StockOption {
+  id             String    @id @default(cuid())
+  employeeId     String
+  grantDate      DateTime
+  vestingDate    DateTime
+  exerciseDate   DateTime?
+  numberOfShares Int
+  exercisePrice  Decimal   @db.Decimal(10, 2)
+  currentPrice   Decimal?  @db.Decimal(10, 2)
+  status         String    @default("granted") // granted, vested, exercised, expired, cancelled
+  expiryDate     DateTime?
+  notes          String?   @db.Text
+  companyId      String
+  createdById    String
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  // Relations
+  company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdBy User     @relation("StockOptionCreator", fields: [createdById], references: [id])
+  employee  Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@index([companyId])
+  @@index([employeeId])
+  @@index([status])
+  @@map("stock_options")
+}
+
+model TotalRewardsStatement {
+  id           String   @id @default(cuid())
+  employeeId   String
+  year         Int
+  period       String? // annual, half_year, quarterly
+  baseSalary   Decimal  @db.Decimal(10, 2)
+  variablePay  Decimal  @default(0) @db.Decimal(10, 2)
+  benefits     Decimal  @default(0) @db.Decimal(10, 2)
+  totalRewards Decimal  @db.Decimal(10, 2)
+  currency     String   @default("AED")
+  breakdown    Json? // Detailed breakdown
+  companyId    String
+  generatedAt  DateTime @default(now())
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  // Relations
+  company  Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@unique([employeeId, year, period])
+  @@index([companyId])
+  @@index([employeeId])
+  @@map("total_rewards_statements")
+}
+
+// ==================== ADVANCED TIME & ATTENDANCE ====================
+
+model Shift {
+  id            String   @id @default(cuid())
+  name          String
+  code          String?
+  startTime     DateTime // Time of day
+  endTime       DateTime // Time of day
+  breakDuration Int      @default(0) // Break duration in minutes
+  isNightShift  Boolean  @default(false)
+  isFlexible    Boolean  @default(false)
+  companyId     String
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  // Relations
+  company Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  rosters RosterShift[]
+
+  @@unique([companyId, code])
+  @@index([companyId])
+  @@map("shifts")
+}
+
+model Roster {
+  id           String   @id @default(cuid())
+  name         String
+  periodStart  DateTime
+  periodEnd    DateTime
+  status       String   @default("draft") // draft, published, active, closed
+  departmentId String?
+  companyId    String
+  createdById  String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  // Relations
+  company    Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdBy  User          @relation("RosterCreator", fields: [createdById], references: [id])
+  department Department?   @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  shifts     RosterShift[]
+
+  @@index([companyId])
+  @@index([departmentId])
+  @@index([status])
+  @@map("rosters")
+}
+
+model RosterShift {
+  id          String   @id @default(cuid())
+  rosterId    String
+  shiftId     String
+  employeeId  String
+  date        DateTime @db.Date
+  status      String   @default("scheduled") // scheduled, confirmed, swapped, cancelled
+  swappedWith String? // Employee ID if swapped
+  notes       String?  @db.Text
+  companyId   String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  company  Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  roster   Roster   @relation(fields: [rosterId], references: [id], onDelete: Cascade)
+  shift    Shift    @relation(fields: [shiftId], references: [id], onDelete: Cascade)
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@unique([rosterId, employeeId, date])
+  @@index([companyId])
+  @@index([rosterId])
+  @@index([employeeId])
+  @@index([date])
+  @@map("roster_shifts")
+}
+
+model TimeTracking {
+  id            String    @id @default(cuid())
+  employeeId    String
+  projectId     String? // If time tracking for projects
+  taskId        String? // If time tracking for tasks
+  date          DateTime  @db.Date
+  startTime     DateTime
+  endTime       DateTime?
+  duration      Int? // Duration in minutes
+  breakDuration Int       @default(0)
+  description   String?   @db.Text
+  billable      Boolean   @default(false)
+  approved      Boolean   @default(false)
+  approvedBy    String? // User ID who approved
+  approvedAt    DateTime?
+  companyId     String
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  // Relations
+  company  Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@index([companyId])
+  @@index([employeeId])
+  @@index([date])
+  @@index([approved])
+  @@map("time_tracking")
+}
+
+// ==================== ORGANIZATIONAL MANAGEMENT ====================
+
+model Position {
+  id           String    @id @default(cuid())
+  code         String
+  title        String
+  jobProfileId String?
+  departmentId String?
+  costCenterId String?
+  reportsToId  String? // Position ID this reports to
+  employeeId   String?   @unique // Current position holder
+  status       String    @default("vacant") // vacant, filled, on_hold
+  isActive     Boolean   @default(true)
+  startDate    DateTime?
+  endDate      DateTime?
+  companyId    String
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  // Relations
+  company               Company                 @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  jobProfile            JobProfile?             @relation(fields: [jobProfileId], references: [id], onDelete: SetNull)
+  department            Department?             @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  costCenter            CostCenter?             @relation(fields: [costCenterId], references: [id], onDelete: SetNull)
+  employee              Employee?               @relation(fields: [employeeId], references: [id], onDelete: SetNull)
+  reportsTo             Position?               @relation("PositionHierarchy", fields: [reportsToId], references: [id], onDelete: SetNull)
+  reportsFrom           Position[]              @relation("PositionHierarchy")
+  requisitions          JobRequisition[]
+  successionPlans       SuccessionPlan[]
+  WorkforcePlanPosition WorkforcePlanPosition[]
+
+  @@unique([companyId, code])
+  @@index([companyId])
+  @@index([departmentId])
+  @@index([costCenterId])
+  @@map("positions")
+}
+
+model JobProfile {
+  id               String   @id @default(cuid())
+  code             String
+  title            String
+  description      String?  @db.Text
+  requirements     String?  @db.Text
+  responsibilities String?  @db.Text
+  qualifications   String?  @db.Text
+  experienceLevel  String? // entry, mid, senior, executive
+  salaryRangeMin   Decimal? @db.Decimal(10, 2)
+  salaryRangeMax   Decimal? @db.Decimal(10, 2)
+  currency         String   @default("AED")
+  isActive         Boolean  @default(true)
+  companyId        String
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  // Relations
+  company                Company                 @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  positions              Position[]
+  requisitions           JobRequisition[]
+  workforcePlanPositions WorkforcePlanPosition[]
+
+  @@unique([companyId, code])
+  @@index([companyId])
+  @@map("job_profiles")
+}
+
+model CostCenter {
+  id          String   @id @default(cuid())
+  code        String
+  name        String
+  description String?  @db.Text
+  parentId    String? // Parent cost center for hierarchy
+  managerId   String? // Cost center manager user ID
+  isActive    Boolean  @default(true)
+  companyId   String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  company   Company      @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  parent    CostCenter?  @relation("CostCenterHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
+  children  CostCenter[] @relation("CostCenterHierarchy")
+  positions Position[]
+
+  @@unique([companyId, code])
+  @@index([companyId])
+  @@index([parentId])
+  @@map("cost_centers")
+}
+
+model OrganizationalUnit {
+  id          String   @id @default(cuid())
+  code        String
+  name        String
+  type        String   @default("department") // department, division, business_unit, region, etc.
+  parentId    String? // Parent organizational unit
+  managerId   String? // Unit manager user ID
+  description String?  @db.Text
+  isActive    Boolean  @default(true)
+  companyId   String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  company  Company              @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  parent   OrganizationalUnit?  @relation("OrgUnitHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
+  children OrganizationalUnit[] @relation("OrgUnitHierarchy")
+
+  @@unique([companyId, code])
+  @@index([companyId])
+  @@index([parentId])
+  @@map("organizational_units")
+}
+
+// ==================== WORKFORCE PLANNING ====================
+
+model WorkforcePlan {
+  id          String   @id @default(cuid())
+  name        String
+  description String?  @db.Text
+  type        String   @default("strategic") // strategic, headcount, budget, scenario
+  startDate   DateTime
+  endDate     DateTime
+  status      String   @default("draft") // draft, active, approved, closed
+  scenario    String? // base_case, optimistic, pessimistic
+  companyId   String
+  createdById String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  company   Company                 @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdBy User                    @relation("WorkforcePlanCreator", fields: [createdById], references: [id])
+  positions WorkforcePlanPosition[]
+  budgets   WorkforceBudget[]
+
+  @@index([companyId])
+  @@index([status])
+  @@map("workforce_plans")
+}
+
+model WorkforcePlanPosition {
+  id               String   @id @default(cuid())
+  planId           String
+  positionId       String?
+  jobProfileId     String?
+  departmentId     String?
+  currentHeadcount Int      @default(0)
+  plannedHeadcount Int
+  gap              Int // planned - current
+  quarter          Int? // 1-4 for quarterly planning
+  year             Int
+  reason           String?  @db.Text
+  priority         String   @default("medium") // low, medium, high
+  companyId        String
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  // Relations
+  company    Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  plan       WorkforcePlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  position   Position?     @relation(fields: [positionId], references: [id], onDelete: SetNull)
+  jobProfile JobProfile?   @relation(fields: [jobProfileId], references: [id], onDelete: SetNull)
+  department Department?   @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+
+  @@index([companyId])
+  @@index([planId])
+  @@map("workforce_plan_positions")
+}
+
+model WorkforceBudget {
+  id        String   @id @default(cuid())
+  planId    String
+  category  String // salary, benefits, training, recruitment, etc.
+  amount    Decimal  @db.Decimal(15, 2)
+  currency  String   @default("AED")
+  quarter   Int? // 1-4 for quarterly budgeting
+  year      Int
+  notes     String?  @db.Text
+  companyId String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  company Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  plan    WorkforcePlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+
+  @@index([companyId])
+  @@index([planId])
+  @@map("workforce_budgets")
+}
+
+// ==================== PEOPLE ANALYTICS ====================
+
+model PeopleAnalyticsReport {
+  id          String   @id @default(cuid())
+  name        String
+  type        String // turnover, retention, diversity, engagement, performance, etc.
+  description String?  @db.Text
+  filters     Json? // Report filters
+  metrics     Json? // Calculated metrics
+  data        Json? // Report data
+  chartConfig Json? // Chart configuration
+  isPublic    Boolean  @default(false)
+  companyId   String
+  createdById String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  company   Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdBy User    @relation("PeopleAnalyticsReportCreator", fields: [createdById], references: [id])
+
+  @@index([companyId])
+  @@index([type])
+  @@map("people_analytics_reports")
+}
+
+model PeopleAnalyticsDashboard {
+  id          String   @id @default(cuid())
+  name        String
+  description String?  @db.Text
+  layout      Json? // Dashboard layout
+  isDefault   Boolean  @default(false)
+  isPublic    Boolean  @default(false)
+  companyId   String
+  createdById String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  company   Company                 @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdBy User                    @relation("PeopleAnalyticsDashboardCreator", fields: [createdById], references: [id])
+  widgets   PeopleAnalyticsWidget[]
+
+  @@index([companyId])
+  @@map("people_analytics_dashboards")
+}
+
+model PeopleAnalyticsWidget {
+  id          String   @id @default(cuid())
+  dashboardId String
+  type        String // chart, metric, table, etc.
+  title       String
+  config      Json // Widget configuration
+  position    Json? // Position in dashboard
+  size        Json? // Size of widget
+  companyId   String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  company   Company                  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  dashboard PeopleAnalyticsDashboard @relation(fields: [dashboardId], references: [id], onDelete: Cascade)
+
+  @@index([companyId])
+  @@index([dashboardId])
+  @@map("people_analytics_widgets")
+}
+
+// ==================== JOURNEY MANAGEMENT ====================
+
+model EmployeeJourney {
+  id          String   @id @default(cuid())
+  name        String
+  description String?  @db.Text
+  trigger     String   @default("manual") // manual, hire, promotion, transfer, etc.
+  isActive    Boolean  @default(true)
+  companyId   String
+  createdById String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  company   Company                   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdBy User                      @relation("EmployeeJourneyCreator", fields: [createdById], references: [id])
+  steps     EmployeeJourneyStep[]
+  instances EmployeeJourneyInstance[]
+
+  @@index([companyId])
+  @@map("employee_journeys")
+}
+
+model EmployeeJourneyStep {
+  id           String   @id @default(cuid())
+  journeyId    String
+  title        String
+  description  String?  @db.Text
+  type         String   @default("task") // task, form, notification, approval, etc.
+  order        Int      @default(0)
+  dueDays      Int? // Days from journey start
+  isRequired   Boolean  @default(true)
+  assigneeType String? // employee, manager, hr, system, etc.
+  action       String? // email, sms, task, form, etc.
+  config       Json? // Step configuration
+  companyId    String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  // Relations
+  company   Company                       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  journey   EmployeeJourney               @relation(fields: [journeyId], references: [id], onDelete: Cascade)
+  instances EmployeeJourneyStepInstance[]
+
+  @@index([companyId])
+  @@index([journeyId])
+  @@map("employee_journey_steps")
+}
+
+model EmployeeJourneyInstance {
+  id          String    @id @default(cuid())
+  journeyId   String
+  employeeId  String
+  status      String    @default("in_progress") // not_started, in_progress, completed, cancelled
+  progress    Int       @default(0) // Percentage 0-100
+  startedAt   DateTime  @default(now())
+  completedAt DateTime?
+  companyId   String
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  // Relations
+  company  Company                       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  journey  EmployeeJourney               @relation(fields: [journeyId], references: [id], onDelete: Cascade)
+  employee Employee                      @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  steps    EmployeeJourneyStepInstance[]
+
+  @@index([companyId])
+  @@index([employeeId])
+  @@index([status])
+  @@map("employee_journey_instances")
+}
+
+model EmployeeJourneyStepInstance {
+  id          String    @id @default(cuid())
+  instanceId  String
+  stepId      String
+  status      String    @default("pending") // pending, in_progress, completed, skipped
+  completedAt DateTime?
+  notes       String?   @db.Text
+  data        Json? // Step data/response
+  companyId   String
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  // Relations
+  company  Company                 @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  instance EmployeeJourneyInstance @relation(fields: [instanceId], references: [id], onDelete: Cascade)
+  step     EmployeeJourneyStep     @relation(fields: [stepId], references: [id], onDelete: Cascade)
+
+  @@unique([instanceId, stepId])
+  @@index([companyId])
+  @@index([instanceId])
+  @@map("employee_journey_step_instances")
+}
+
+// ==================== SERVICE CENTER ====================
+
+model ServiceRequest {
+  id           String    @id @default(cuid())
+  ticketNumber String    @unique
+  title        String
+  description  String?   @db.Text
+  category     String // hr, it, finance, facilities, payroll, etc.
+  priority     String    @default("medium") // low, medium, high, urgent
+  status       String    @default("open") // open, assigned, in_progress, resolved, closed, cancelled
+  employeeId   String? // Requestor employee ID
+  userId       String? // Requestor user ID
+  assignedToId String? // Assigned agent user ID
+  resolvedAt   DateTime?
+  closedAt     DateTime?
+  resolution   String?   @db.Text
+  rating       Int? // 1-5 star rating
+  feedback     String?   @db.Text
+  attachments  Json? // Array of attachment URLs
+  companyId    String
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  // Relations
+  company    Company                 @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  employee   Employee?               @relation(fields: [employeeId], references: [id], onDelete: SetNull)
+  user       User?                   @relation("ServiceRequestCreator", fields: [userId], references: [id], onDelete: SetNull)
+  assignedTo User?                   @relation("ServiceRequestAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  comments   ServiceRequestComment[]
+  history    ServiceRequestHistory[]
+
+  @@index([companyId])
+  @@index([employeeId])
+  @@index([userId])
+  @@index([assignedToId])
+  @@index([status])
+  @@index([category])
+  @@map("service_requests")
+}
+
+model ServiceRequestComment {
+  id         String   @id @default(cuid())
+  requestId  String
+  comment    String   @db.Text
+  isInternal Boolean  @default(false) // Internal comment (not visible to requestor)
+  userId     String
+  companyId  String
+  createdAt  DateTime @default(now())
+
+  // Relations
+  company Company        @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  request ServiceRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  user    User           @relation("ServiceRequestCommentCreator", fields: [userId], references: [id])
+
+  @@index([companyId])
+  @@index([requestId])
+  @@map("service_request_comments")
+}
+
+model ServiceRequestHistory {
+  id        String   @id @default(cuid())
+  requestId String
+  action    String // created, assigned, status_changed, comment_added, etc.
+  oldValue  String?
+  newValue  String?
+  userId    String? // User who performed the action
+  notes     String?  @db.Text
+  companyId String
+  createdAt DateTime @default(now())
+
+  // Relations
+  company Company        @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  request ServiceRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  user    User?          @relation("ServiceRequestHistoryCreator", fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([companyId])
+  @@index([requestId])
+  @@map("service_request_history")
+}
+
+model KnowledgeBase {
+  id          String   @id @default(cuid())
+  title       String
+  content     String   @db.Text
+  category    String
+  tags        Json? // Array of tags
+  views       Int      @default(0)
+  helpful     Int      @default(0)
+  notHelpful  Int      @default(0)
+  isPublished Boolean  @default(false)
+  companyId   String
+  createdById String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  company   Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdBy User    @relation("KnowledgeBaseCreator", fields: [createdById], references: [id])
+
+  @@index([companyId])
+  @@index([category])
+  @@index([isPublished])
+  @@map("knowledge_base")
+}
+
+// ==================== TRAVEL MANAGEMENT ====================
+
+model TravelRequest {
+  id              String    @id @default(cuid())
+  employeeId      String
+  purpose         String
+  destination     String
+  startDate       DateTime
+  endDate         DateTime
+  travelType      String    @default("domestic") // domestic, international
+  status          String    @default("pending") // pending, approved, rejected, cancelled, completed
+  approvedBy      String? // User ID who approved
+  approvedAt      DateTime?
+  rejectionReason String?   @db.Text
+  estimatedCost   Decimal?  @db.Decimal(10, 2)
+  currency        String    @default("AED")
+  notes           String?   @db.Text
+  companyId       String
+  createdById     String
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  // Relations
+  company   Company         @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdBy User            @relation("TravelRequestCreator", fields: [createdById], references: [id])
+  employee  Employee        @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  expenses  TravelExpense[]
+  advances  TravelAdvance[]
+
+  @@index([companyId])
+  @@index([employeeId])
+  @@index([status])
+  @@map("travel_requests")
+}
+
+model TravelExpense {
+  id          String    @id @default(cuid())
+  requestId   String
+  category    String // flight, hotel, meals, transport, other
+  description String
+  amount      Decimal   @db.Decimal(10, 2)
+  currency    String    @default("AED")
+  receiptUrl  String? // Receipt file URL
+  date        DateTime
+  status      String    @default("pending") // pending, approved, rejected, paid
+  approvedBy  String? // User ID who approved
+  approvedAt  DateTime?
+  companyId   String
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  // Relations
+  company Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  request TravelRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+
+  @@index([companyId])
+  @@index([requestId])
+  @@index([status])
+  @@map("travel_expenses")
+}
+
+model TravelAdvance {
+  id         String    @id @default(cuid())
+  requestId  String
+  amount     Decimal   @db.Decimal(10, 2)
+  currency   String    @default("AED")
+  status     String    @default("pending") // pending, approved, paid, settled
+  approvedBy String? // User ID who approved
+  approvedAt DateTime?
+  paidAt     DateTime?
+  settledAt  DateTime? // When advance is settled against expenses
+  notes      String?   @db.Text
+  companyId  String
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  // Relations
+  company Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  request TravelRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+
+  @@index([companyId])
+  @@index([requestId])
+  @@index([status])
+  @@map("travel_advances")
+}
+
+// ==================== CONTINGENT WORKFORCE ====================
+
+model ContingentWorker {
+  id            String    @id @default(cuid())
+  firstName     String
+  lastName      String
+  email         String
+  phone         String?
+  workerType    String    @default("contractor") // contractor, consultant, freelancer, temp
+  companyName   String? // If working through an agency
+  startDate     DateTime
+  endDate       DateTime?
+  status        String    @default("active") // active, completed, terminated
+  hourlyRate    Decimal?  @db.Decimal(10, 2)
+  currency      String    @default("AED")
+  departmentId  String?
+  designationId String?
+  projectId     String? // If assigned to a specific project
+  notes         String?   @db.Text
+  companyId     String
+  createdById   String
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  // Relations
+  company     Company               @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdBy   User                  @relation("ContingentWorkerCreator", fields: [createdById], references: [id])
+  department  Department?           @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  designation Designation?          @relation(fields: [designationId], references: [id], onDelete: SetNull)
+  timesheets  ContingentTimesheet[]
+  payments    ContingentPayment[]
+
+  @@index([companyId])
+  @@index([email])
+  @@index([status])
+  @@index([workerType])
+  @@map("contingent_workers")
+}
+
+model ContingentTimesheet {
+  id              String    @id @default(cuid())
+  workerId        String
+  weekStartDate   DateTime  @db.Date
+  weekEndDate     DateTime  @db.Date
+  totalHours      Decimal   @db.Decimal(10, 2)
+  status          String    @default("draft") // draft, submitted, approved, rejected, paid
+  submittedAt     DateTime?
+  approvedBy      String? // User ID who approved
+  approvedAt      DateTime?
+  rejectionReason String?   @db.Text
+  notes           String?   @db.Text
+  companyId       String
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  // Relations
+  company  Company                    @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  worker   ContingentWorker           @relation(fields: [workerId], references: [id], onDelete: Cascade)
+  entries  ContingentTimesheetEntry[]
+  payments ContingentPayment[]
+
+  @@unique([workerId, weekStartDate])
+  @@index([companyId])
+  @@index([workerId])
+  @@index([status])
+  @@map("contingent_timesheets")
+}
+
+model ContingentTimesheetEntry {
+  id          String   @id @default(cuid())
+  timesheetId String
+  date        DateTime @db.Date
+  hours       Decimal  @db.Decimal(5, 2)
+  projectId   String? // If billable to a project
+  task        String? // Task description
+  companyId   String
+  createdAt   DateTime @default(now())
+
+  // Relations
+  company   Company             @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  timesheet ContingentTimesheet @relation(fields: [timesheetId], references: [id], onDelete: Cascade)
+
+  @@index([companyId])
+  @@index([timesheetId])
+  @@index([date])
+  @@map("contingent_timesheet_entries")
+}
+
+model ContingentPayment {
+  id            String    @id @default(cuid())
+  workerId      String
+  timesheetId   String?
+  amount        Decimal   @db.Decimal(10, 2)
+  currency      String    @default("AED")
+  periodStart   DateTime
+  periodEnd     DateTime
+  status        String    @default("pending") // pending, processed, paid, failed
+  processedAt   DateTime?
+  paidAt        DateTime?
+  paymentMethod String? // bank_transfer, cheque, etc.
+  transactionId String?
+  notes         String?   @db.Text
+  companyId     String
+  createdById   String
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  // Relations
+  company   Company              @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdBy User                 @relation("ContingentPaymentCreator", fields: [createdById], references: [id])
+  worker    ContingentWorker     @relation(fields: [workerId], references: [id], onDelete: Cascade)
+  timesheet ContingentTimesheet? @relation(fields: [timesheetId], references: [id], onDelete: SetNull)
+
+  @@index([companyId])
+  @@index([workerId])
+  @@index([status])
+  @@map("contingent_payments")
 }

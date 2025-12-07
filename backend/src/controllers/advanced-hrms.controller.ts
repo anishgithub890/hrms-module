@@ -1,0 +1,347 @@
+import { Response, NextFunction } from 'express';
+import { AuthRequest } from '../types';
+import { sendSuccess, sendError, sendPaginated, getPaginationParams } from '../utils/response';
+import { AdvancedHRMSService } from '../services/advanced-hrms.service';
+
+const advancedHRMSService = new AdvancedHRMSService();
+
+export class AdvancedHRMSController {
+  // ==================== RECRUITMENT METHODS ====================
+  async createJobRequisition(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const requisition = await advancedHRMSService.createJobRequisition({
+        ...req.body,
+        companyId: req.user.companyId,
+        createdById: req.user.id,
+      });
+      sendSuccess(res, requisition, 'Job requisition created successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getJobRequisitions(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const pagination = getPaginationParams(req.query);
+      const filters = {
+        search: req.query.search as string,
+        status: req.query.status as string,
+        departmentId: req.query.departmentId as string,
+        designationId: req.query.designationId as string,
+        hiringManagerId: req.query.hiringManagerId as string,
+      };
+      const result = await advancedHRMSService.getJobRequisitions(req.user.companyId, pagination, filters);
+      sendPaginated(res, result.requisitions, { ...pagination, total: result.total });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getJobRequisitionById(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const requisition = await advancedHRMSService.getJobRequisitionById(req.params.id, req.user.companyId);
+      sendSuccess(res, requisition);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async updateJobRequisition(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const requisition = await advancedHRMSService.updateJobRequisition(req.params.id, req.user.companyId, req.body);
+      sendSuccess(res, requisition, 'Job requisition updated successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async deleteJobRequisition(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const result = await advancedHRMSService.deleteJobRequisition(req.params.id, req.user.companyId);
+      sendSuccess(res, result, 'Job requisition deleted successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async createCandidate(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const candidate = await advancedHRMSService.createCandidate({
+        ...req.body,
+        companyId: req.user.companyId,
+        createdById: req.user.id,
+      });
+      sendSuccess(res, candidate, 'Candidate created successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getCandidates(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const pagination = getPaginationParams(req.query);
+      const filters = {
+        search: req.query.search as string,
+        status: req.query.status as string,
+        source: req.query.source as string,
+      };
+      const result = await advancedHRMSService.getCandidates(req.user.companyId, pagination, filters);
+      sendPaginated(res, result.candidates, { ...pagination, total: result.total });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async createApplication(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const application = await advancedHRMSService.createApplication({
+        ...req.body,
+        companyId: req.user.companyId,
+      });
+      sendSuccess(res, application, 'Application created successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getApplications(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const pagination = getPaginationParams(req.query);
+      const filters = {
+        requisitionId: req.query.requisitionId as string,
+        candidateId: req.query.candidateId as string,
+        status: req.query.status as string,
+      };
+      const result = await advancedHRMSService.getApplications(req.user.companyId, pagination, filters);
+      sendPaginated(res, result.applications, { ...pagination, total: result.total });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // ==================== ONBOARDING METHODS ====================
+  async createOnboardingPlan(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const plan = await advancedHRMSService.createOnboardingPlan({
+        ...req.body,
+        companyId: req.user.companyId,
+        createdById: req.user.id,
+      });
+      sendSuccess(res, plan, 'Onboarding plan created successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getOnboardingPlans(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const pagination = getPaginationParams(req.query);
+      const filters = {
+        search: req.query.search as string,
+        isActive: req.query.isActive ? req.query.isActive === 'true' : undefined,
+        departmentId: req.query.departmentId as string,
+        designationId: req.query.designationId as string,
+      };
+      const result = await advancedHRMSService.getOnboardingPlans(req.user.companyId, pagination, filters);
+      sendPaginated(res, result.plans, { ...pagination, total: result.total });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async createOnboardingInstance(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const instance = await advancedHRMSService.createOnboardingInstance({
+        ...req.body,
+        companyId: req.user.companyId,
+        createdById: req.user.id,
+      });
+      sendSuccess(res, instance, 'Onboarding instance created successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getOnboardingInstances(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const pagination = getPaginationParams(req.query);
+      const filters = {
+        employeeId: req.query.employeeId as string,
+        planId: req.query.planId as string,
+        status: req.query.status as string,
+      };
+      const result = await advancedHRMSService.getOnboardingInstances(req.user.companyId, pagination, filters);
+      sendPaginated(res, result.instances, { ...pagination, total: result.total });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // ==================== PERFORMANCE & GOALS METHODS ====================
+  async createPerformanceCycle(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const cycle = await advancedHRMSService.createPerformanceCycle({
+        ...req.body,
+        companyId: req.user.companyId,
+        createdById: req.user.id,
+      });
+      sendSuccess(res, cycle, 'Performance cycle created successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getPerformanceCycles(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const pagination = getPaginationParams(req.query);
+      const filters = {
+        status: req.query.status as string,
+        type: req.query.type as string,
+      };
+      const result = await advancedHRMSService.getPerformanceCycles(req.user.companyId, pagination, filters);
+      sendPaginated(res, result.cycles, { ...pagination, total: result.total });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async createPerformanceReview(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const review = await advancedHRMSService.createPerformanceReview({
+        ...req.body,
+        companyId: req.user.companyId,
+      });
+      sendSuccess(res, review, 'Performance review created successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getPerformanceReviews(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const pagination = getPaginationParams(req.query);
+      const filters = {
+        employeeId: req.query.employeeId as string,
+        cycleId: req.query.cycleId as string,
+        status: req.query.status as string,
+        reviewerId: req.query.reviewerId as string,
+      };
+      const result = await advancedHRMSService.getPerformanceReviews(req.user.companyId, pagination, filters);
+      sendPaginated(res, result.reviews, { ...pagination, total: result.total });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async createGoal(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const goal = await advancedHRMSService.createGoal({
+        ...req.body,
+        companyId: req.user.companyId,
+        createdById: req.user.id,
+      });
+      sendSuccess(res, goal, 'Goal created successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getGoals(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const pagination = getPaginationParams(req.query);
+      const filters = {
+        employeeId: req.query.employeeId as string,
+        cycleId: req.query.cycleId as string,
+        reviewId: req.query.reviewId as string,
+        status: req.query.status as string,
+        type: req.query.type as string,
+      };
+      const result = await advancedHRMSService.getGoals(req.user.companyId, pagination, filters);
+      sendPaginated(res, result.goals, { ...pagination, total: result.total });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // ==================== LEARNING MANAGEMENT METHODS ====================
+  async createCourse(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const course = await advancedHRMSService.createCourse({
+        ...req.body,
+        companyId: req.user.companyId,
+        createdById: req.user.id,
+      });
+      sendSuccess(res, course, 'Course created successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getCourses(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const pagination = getPaginationParams(req.query);
+      const filters = {
+        search: req.query.search as string,
+        category: req.query.category as string,
+        level: req.query.level as string,
+        isPublished: req.query.isPublished ? req.query.isPublished === 'true' : undefined,
+        isMandatory: req.query.isMandatory ? req.query.isMandatory === 'true' : undefined,
+      };
+      const result = await advancedHRMSService.getCourses(req.user.companyId, pagination, filters);
+      sendPaginated(res, result.courses, { ...pagination, total: result.total });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async enrollEmployee(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const enrollment = await advancedHRMSService.enrollEmployee({
+        ...req.body,
+        companyId: req.user.companyId,
+      });
+      sendSuccess(res, enrollment, 'Employee enrolled successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getEnrollments(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const pagination = getPaginationParams(req.query);
+      const filters = {
+        courseId: req.query.courseId as string,
+        employeeId: req.query.employeeId as string,
+        status: req.query.status as string,
+      };
+      const result = await advancedHRMSService.getEnrollments(req.user.companyId, pagination, filters);
+      sendPaginated(res, result.enrollments, { ...pagination, total: result.total });
+    } catch (error) {
+      next(error);
+    }
+  }
+}
+
