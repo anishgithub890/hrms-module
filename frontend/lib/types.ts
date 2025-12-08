@@ -1693,6 +1693,114 @@ export interface OffboardingTaskInstance {
   task?: OffboardingTask;
 }
 
+// Performance & Goals Types
+export interface PerformanceCycle {
+  id: string;
+  name: string;
+  description?: string;
+  startDate: string;
+  endDate: string;
+  status: string; // draft, active, completed, cancelled
+  type?: string; // annual, semi_annual, quarterly, monthly
+  companyId: string;
+  createdById: string;
+  createdAt: string;
+  updatedAt: string;
+  createdBy?: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+  };
+  _count?: {
+    reviews?: number;
+    goals?: number;
+  };
+}
+
+export interface PerformanceReview {
+  id: string;
+  cycleId: string;
+  employeeId: string;
+  reviewerId?: string;
+  status: string; // draft, in_progress, completed, cancelled
+  startDate: string;
+  endDate?: string;
+  companyId: string;
+  createdAt: string;
+  updatedAt: string;
+  employee?: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+  };
+  reviewer?: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+  };
+  cycle?: {
+    id: string;
+    name: string;
+  };
+  _count?: {
+    competencies?: number;
+    goals?: number;
+  };
+}
+
+export interface Goal {
+  id: string;
+  title: string;
+  description?: string;
+  type?: string; // individual, team, company
+  category?: string;
+  targetValue?: number;
+  currentValue?: number;
+  unit?: string;
+  startDate: string;
+  endDate: string;
+  status: string; // not_started, in_progress, completed, cancelled
+  progress: number; // 0-100
+  priority?: string; // low, medium, high
+  isPublic?: boolean;
+  employeeId?: string;
+  cycleId?: string;
+  reviewId?: string;
+  parentGoalId?: string;
+  companyId: string;
+  createdById: string;
+  createdAt: string;
+  updatedAt: string;
+  createdBy?: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+  };
+  employee?: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+  };
+  cycle?: {
+    id: string;
+    name: string;
+  };
+  parentGoal?: {
+    id: string;
+    title: string;
+  };
+  _count?: {
+    updates?: number;
+    checkIns?: number;
+    childGoals?: number;
+  };
+}
+
 // Pagination
 export interface PaginationParams {
   page?: number;

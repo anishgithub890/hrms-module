@@ -460,6 +460,36 @@ export class AdvancedHRMSController {
     }
   }
 
+  async getPerformanceCycleById(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const cycle = await advancedHRMSService.getPerformanceCycleById(req.params.id, req.user.companyId);
+      sendSuccess(res, cycle);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async updatePerformanceCycle(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const cycle = await advancedHRMSService.updatePerformanceCycle(req.params.id, req.user.companyId, req.body);
+      sendSuccess(res, cycle, 'Performance cycle updated successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async deletePerformanceCycle(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      await advancedHRMSService.deletePerformanceCycle(req.params.id, req.user.companyId);
+      sendSuccess(res, null, 'Performance cycle deleted successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
   async createPerformanceReview(req: AuthRequest, res: Response, next: NextFunction) {
     try {
       if (!req.user) return sendError(res, 'Unauthorized', 401);
@@ -485,6 +515,36 @@ export class AdvancedHRMSController {
       };
       const result = await advancedHRMSService.getPerformanceReviews(req.user.companyId, pagination, filters);
       sendPaginated(res, result.reviews, { ...pagination, total: result.total });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getPerformanceReviewById(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const review = await advancedHRMSService.getPerformanceReviewById(req.params.id, req.user.companyId);
+      sendSuccess(res, review);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async updatePerformanceReview(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const review = await advancedHRMSService.updatePerformanceReview(req.params.id, req.user.companyId, req.body);
+      sendSuccess(res, review, 'Performance review updated successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async deletePerformanceReview(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      await advancedHRMSService.deletePerformanceReview(req.params.id, req.user.companyId);
+      sendSuccess(res, null, 'Performance review deleted successfully');
     } catch (error) {
       next(error);
     }
@@ -517,6 +577,36 @@ export class AdvancedHRMSController {
       };
       const result = await advancedHRMSService.getGoals(req.user.companyId, pagination, filters);
       sendPaginated(res, result.goals, { ...pagination, total: result.total });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getGoalById(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const goal = await advancedHRMSService.getGoalById(req.params.id, req.user.companyId);
+      sendSuccess(res, goal);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async updateGoal(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const goal = await advancedHRMSService.updateGoal(req.params.id, req.user.companyId, req.body);
+      sendSuccess(res, goal, 'Goal updated successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async deleteGoal(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      await advancedHRMSService.deleteGoal(req.params.id, req.user.companyId);
+      sendSuccess(res, null, 'Goal deleted successfully');
     } catch (error) {
       next(error);
     }

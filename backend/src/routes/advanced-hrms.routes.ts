@@ -55,12 +55,21 @@ router.delete('/offboarding-instances/:id', controller.deleteOffboardingInstance
 // ==================== PERFORMANCE & GOALS ROUTES ====================
 router.post('/performance-cycles', controller.createPerformanceCycle.bind(controller) as any);
 router.get('/performance-cycles', controller.getPerformanceCycles.bind(controller) as any);
+router.get('/performance-cycles/:id', controller.getPerformanceCycleById.bind(controller) as any);
+router.put('/performance-cycles/:id', controller.updatePerformanceCycle.bind(controller) as any);
+router.delete('/performance-cycles/:id', controller.deletePerformanceCycle.bind(controller) as any);
 
 router.post('/performance-reviews', controller.createPerformanceReview.bind(controller) as any);
 router.get('/performance-reviews', controller.getPerformanceReviews.bind(controller) as any);
+router.get('/performance-reviews/:id', controller.getPerformanceReviewById.bind(controller) as any);
+router.put('/performance-reviews/:id', controller.updatePerformanceReview.bind(controller) as any);
+router.delete('/performance-reviews/:id', controller.deletePerformanceReview.bind(controller) as any);
 
 router.post('/goals', controller.createGoal.bind(controller) as any);
 router.get('/goals', controller.getGoals.bind(controller) as any);
+router.get('/goals/:id', controller.getGoalById.bind(controller) as any);
+router.put('/goals/:id', controller.updateGoal.bind(controller) as any);
+router.delete('/goals/:id', controller.deleteGoal.bind(controller) as any);
 
 // ==================== LEARNING MANAGEMENT ROUTES ====================
 router.post('/courses', controller.createCourse.bind(controller) as any);

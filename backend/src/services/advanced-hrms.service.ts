@@ -1045,6 +1045,50 @@ export class AdvancedHRMSService {
     return { reviews, total };
   }
 
+  async getPerformanceReviewById(id: string, companyId: string) {
+    const review = await prisma.performanceReview.findFirst({
+      where: { id, companyId },
+      include: {
+        employee: { select: { id: true, firstName: true, lastName: true, email: true } },
+        reviewer: { select: { id: true, firstName: true, lastName: true, email: true } },
+        cycle: { select: { id: true, name: true } },
+        _count: { select: { competencies: true, goals: true } },
+      },
+    });
+    if (!review) throw new AppError('Performance review not found', 404);
+    return review;
+  }
+
+  async updatePerformanceReview(id: string, companyId: string, data: any) {
+    await this.getPerformanceReviewById(id, companyId); // Verify review exists
+    const updated = await prisma.performanceReview.update({
+      where: { id },
+      data: {
+        cycleId: data.cycleId,
+        employeeId: data.employeeId,
+        reviewerId: data.reviewerId,
+        status: data.status,
+        startDate: data.startDate ? new Date(data.startDate) : undefined,
+        endDate: data.endDate ? new Date(data.endDate) : undefined,
+      },
+      include: {
+        employee: { select: { id: true, firstName: true, lastName: true, email: true } },
+        reviewer: { select: { id: true, firstName: true, lastName: true, email: true } },
+        cycle: { select: { id: true, name: true } },
+        _count: { select: { competencies: true, goals: true } },
+      },
+    });
+    WebhookService.emit('performance_review.updated', 'performance_review', id, companyId, updated);
+    return updated;
+  }
+
+  async deletePerformanceReview(id: string, companyId: string) {
+    await this.getPerformanceReviewById(id, companyId); // Verify review exists
+    await prisma.performanceReview.delete({ where: { id } });
+    WebhookService.emit('performance_review.deleted', 'performance_review', id, companyId, { id });
+    return { message: 'Performance review deleted successfully' };
+  }
+
   async createGoal(data: {
     title: string;
     description?: string;
