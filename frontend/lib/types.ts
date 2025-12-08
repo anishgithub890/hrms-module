@@ -924,6 +924,142 @@ export interface QuoteVersion {
   };
 }
 
+// Sales Process Types
+export interface SalesProcess {
+  id: string;
+  name: string;
+  description?: string;
+  entityType?: string; // deal, opportunity, etc.
+  isActive: boolean;
+  isDefault: boolean;
+  companyId: string;
+  createdById: string;
+  createdAt: string;
+  updatedAt: string;
+  createdBy?: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+  };
+  stages?: SalesProcessStage[];
+}
+
+export interface SalesProcessStage {
+  id: string;
+  processId: string;
+  name: string;
+  description?: string;
+  order: number;
+  probability?: number;
+  isRequired?: boolean;
+  exitCriteria?: any;
+  companyId: string;
+  createdAt: string;
+  updatedAt: string;
+  process?: {
+    id: string;
+    name: string;
+  };
+}
+
+// CRM Analytics Types
+export interface CrmReport {
+  id: string;
+  name: string;
+  type: string;
+  description?: string;
+  filters?: any;
+  metrics?: any;
+  data?: any;
+  chartConfig?: any;
+  isPublic: boolean;
+  companyId: string;
+  createdById: string;
+  createdAt: string;
+  updatedAt: string;
+  createdBy?: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+  };
+}
+
+export interface CrmDashboard {
+  id: string;
+  name: string;
+  description?: string;
+  layout?: any;
+  isDefault: boolean;
+  isPublic: boolean;
+  companyId: string;
+  createdById: string;
+  createdAt: string;
+  updatedAt: string;
+  createdBy?: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+  };
+  widgets?: CrmDashboardWidget[];
+}
+
+export interface CrmDashboardWidget {
+  id: string;
+  dashboardId: string;
+  type: string;
+  title: string;
+  config?: any;
+  position?: any;
+  size?: any;
+  companyId: string;
+  createdAt: string;
+  updatedAt: string;
+  dashboard?: {
+    id: string;
+    name: string;
+  };
+}
+
+// Social CRM Types
+export interface SocialProfile {
+  id: string;
+  entityType: string; // lead, contact, account, etc.
+  entityId: string;
+  platform: string; // linkedin, twitter, facebook, etc.
+  profileUrl: string;
+  profileId?: string;
+  username?: string;
+  followers?: number;
+  following?: number;
+  posts?: number;
+  isVerified?: boolean;
+  companyId: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SocialInteraction {
+  id: string;
+  socialProfileId: string;
+  type: string; // post, comment, like, share, etc.
+  content?: string;
+  url?: string;
+  postedAt: string;
+  engagement?: any;
+  sentiment?: string; // positive, negative, neutral
+  companyId: string;
+  createdAt: string;
+  updatedAt: string;
+  socialProfile?: {
+    id: string;
+    platform: string;
+    profileUrl: string;
+  };
+}
+
 // Shipment Types
 export interface Shipment {
   id: string;
