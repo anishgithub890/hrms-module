@@ -1,2458 +1,1997 @@
--- HRMS & CRM Database Schema for MySQL Workbench
--- This SQL file can be used to create the database schema directly in MySQL Workbench
--- Generated from Prisma Schema
---
--- ERROR RECOVERY INSTRUCTIONS:
--- ============================
--- This script uses savepoints for error recovery. If the script fails at any point:
---
--- 1. To rollback to a specific savepoint:
---    ROLLBACK TO SAVEPOINT sp_<savepoint_name>;
---    Then continue from that point
---
--- 2. To rollback entire transaction:
---    ROLLBACK;
---    Then fix the issue and re-run the script
---
--- 3. Available savepoints (in order):
---    - sp_database_created
---    - sp_auth_tables_created
---    - sp_company_tables_created
---    - sp_role_permission_tables_created
---    - sp_crm_core_tables_created
---    - sp_crm_enhancements_created
---    - sp_hrms_core_tables_created
---    - sp_system_tables_created
---    - sp_all_tables_created
---    - sp_foreign_keys_created
---    - api_keys_migrations_start
---    - api_keys_migrations_complete
---    - sp_crm_foreign_keys_complete
---    - sp_hrms_migrations_complete
---    - sp_2fa_session_migrations_complete
---    - sp_dashboard_foreign_keys_complete
---
--- 4. If you need to resume from a savepoint, comment out all code before that savepoint
---    and uncomment the ROLLBACK TO SAVEPOINT line for that savepoint
---
--- 5. After successful completion, the transaction is automatically committed
---
--- NOTE: If you're running this script in parts, you may need to remove the 
--- START TRANSACTION and COMMIT statements and manage transactions manually
+-- =============================================================================
+-- MySQL Schema Generated from Prisma schema.prisma
+-- =============================================================================
+-- This script creates all tables, indexes, and foreign key constraints
+-- It uses transactions and savepoints for safe execution
+-- =============================================================================
 
--- Create Database
-CREATE DATABASE IF NOT EXISTS hrms_crm CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-USE hrms_crm;
+-- ERROR RECOVERY INSTRUCTIONS
+-- =============================================================================
+-- If an error occurs during execution:
+-- 1. Check the error message to identify the problematic statement
+-- 2. Use: ROLLBACK TO SAVEPOINT <savepoint_name>; to rollback to a specific point
+-- 3. Fix the issue and continue from that savepoint
+-- 4. Or use: ROLLBACK; to rollback the entire transaction
+-- =============================================================================
 
--- Start transaction for schema creation
 START TRANSACTION;
 
--- Savepoint after database creation
+SET @dbname = DATABASE();
+
+-- Create database if not exists
+CREATE DATABASE IF NOT EXISTS `hrms_module` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+USE `hrms_module`;
+
 SAVEPOINT sp_database_created;
 
--- ==================== AUTHENTICATION & AUTHORIZATION ====================
+-- =============================================================================
+-- CREATE TABLES
+-- =============================================================================
 
-CREATE TABLE IF NOT EXISTS `users` (
-  `id` VARCHAR(191) NOT NULL,
-  `email` VARCHAR(191) NOT NULL,
-  `password` VARCHAR(191) NULL,
-  `firstName` VARCHAR(191) NOT NULL,
-  `lastName` VARCHAR(191) NOT NULL,
-  `phone` VARCHAR(191) NULL,
-  `avatar` VARCHAR(191) NULL,
-  `isEmailVerified` BOOLEAN NOT NULL DEFAULT FALSE,
-  `isActive` BOOLEAN NOT NULL DEFAULT TRUE,
-  `isCompanyAdmin` BOOLEAN NOT NULL DEFAULT FALSE,
-  `isSuperAdmin` BOOLEAN NOT NULL DEFAULT FALSE,
-  `lastLoginAt` DATETIME(3) NULL,
-  `googleId` VARCHAR(191) NULL,
-  `twoFactorEnabled` BOOLEAN NOT NULL DEFAULT FALSE,
-  `twoFactorSecret` VARCHAR(191) NULL,
-  `twoFactorBackupCodes` TEXT NULL,
-  `companyId` VARCHAR(191) NOT NULL,
-  `roleId` VARCHAR(191) NOT NULL,
-  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `users_email_key` (`email`),
-  UNIQUE KEY `users_googleId_key` (`googleId`),
-  KEY `users_companyId_idx` (`companyId`),
-  KEY `users_email_idx` (`email`),
-  KEY `users_googleId_idx` (`googleId`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
--- Sessions table with updated token column sizes to support JWT tokens
--- NOTE: token and refreshToken are VARCHAR(1000) to accommodate long JWT tokens
--- Unique indexes use prefix length (255) for MySQL compatibility with large VARCHAR columns
-CREATE TABLE IF NOT EXISTS `sessions` (
-  `id` VARCHAR(191) NOT NULL,
-  `userId` VARCHAR(191) NOT NULL,
-  `token` VARCHAR(1000) NOT NULL,
-  `refreshToken` VARCHAR(1000) NULL,
-  `deviceInfo` VARCHAR(500) NULL,
-  `deviceType` VARCHAR(50) NULL,
-  `browser` VARCHAR(100) NULL,
-  `os` VARCHAR(100) NULL,
-  `location` VARCHAR(200) NULL,
-  `ipAddress` VARCHAR(45) NULL,
-  `isActive` BOOLEAN NOT NULL DEFAULT TRUE,
-  `lastActivityAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `expiresAt` DATETIME(3) NOT NULL,
-  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `sessions_token_key` (`token`(255)),
-  UNIQUE KEY `sessions_refreshToken_key` (`refreshToken`(255)),
-  KEY `sessions_userId_idx` (`userId`),
-  KEY `sessions_token_idx` (`token`(255)),
-  KEY `sessions_isActive_idx` (`isActive`),
-  KEY `sessions_lastActivityAt_idx` (`lastActivityAt`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
-SAVEPOINT sp_auth_tables_created;
-
--- ==================== COMPANY & TENANT MANAGEMENT ====================
-
+-- Company
 CREATE TABLE IF NOT EXISTS `companies` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `name` VARCHAR(191) NOT NULL,
-  `slug` VARCHAR(191) NOT NULL,
+  `slug` VARCHAR(191) NOT NULL UNIQUE,
   `email` VARCHAR(191) NOT NULL,
-  `phone` VARCHAR(191) NULL,
-  `address` VARCHAR(191) NULL,
-  `city` VARCHAR(191) NULL,
-  `state` VARCHAR(191) NULL,
-  `country` VARCHAR(191) NULL,
-  `zipCode` VARCHAR(191) NULL,
-  `logo` VARCHAR(191) NULL,
-  `website` VARCHAR(191) NULL,
-  `taxId` VARCHAR(191) NULL,
+  `phone` VARCHAR(191),
+  `address` VARCHAR(191),
+  `city` VARCHAR(191),
+  `state` VARCHAR(191),
+  `country` VARCHAR(191),
+  `zipCode` VARCHAR(191),
+  `logo` VARCHAR(191),
+  `website` VARCHAR(191),
+  `taxId` VARCHAR(191),
   `maxUsers` INT NOT NULL DEFAULT 10,
   `currentUserCount` INT NOT NULL DEFAULT 0,
-  `isActive` BOOLEAN NOT NULL DEFAULT TRUE,
+  `isActive` BOOLEAN NOT NULL DEFAULT 1,
   `subscriptionPlan` VARCHAR(191) NOT NULL DEFAULT 'basic',
-  `licenseExpiryDate` DATETIME(3) NULL,
-  `editLogEnabled` BOOLEAN NOT NULL DEFAULT FALSE,
+  `licenseExpiryDate` DATETIME(3),
+  `editLogEnabled` BOOLEAN NOT NULL DEFAULT 0,
   `currency` VARCHAR(191) NOT NULL DEFAULT 'AED',
-  `employeeUserLinkingEnabled` BOOLEAN NOT NULL DEFAULT TRUE,
-  `deletedAt` DATETIME(3) NULL,
+  `employeeUserLinkingEnabled` BOOLEAN NOT NULL DEFAULT 1,
+  `deletedAt` DATETIME(3),
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `companies_slug_key` (`slug`),
-  KEY `companies_slug_idx` (`slug`),
-  KEY `companies_email_idx` (`email`),
-  KEY `companies_deletedAt_idx` (`deletedAt`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  `leaveConfiguration` VARCHAR(191)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Add deletedAt column to companies table if it doesn't exist
-SET @tablename = 'companies';
-SET @columnname = 'deletedAt';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS 
-   WHERE TABLE_SCHEMA = DATABASE()
-   AND TABLE_NAME = @tablename 
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` DATETIME(3) NULL AFTER `employeeUserLinkingEnabled`, ADD KEY `companies_deletedAt_idx` (`', @columnname, '`);')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SAVEPOINT sp_company_tables_created;
-
--- ==================== ROLE & PERMISSION MANAGEMENT ====================
-
-CREATE TABLE IF NOT EXISTS `roles` (
-  `id` VARCHAR(191) NOT NULL,
-  `name` VARCHAR(191) NOT NULL,
-  `slug` VARCHAR(191) NOT NULL,
-  `description` TEXT NULL,
+-- User
+CREATE TABLE IF NOT EXISTS `users` (
+  `id` VARCHAR(191) PRIMARY KEY,
+  `email` VARCHAR(191) NOT NULL UNIQUE,
+  `password` VARCHAR(191),
+  `firstName` VARCHAR(191) NOT NULL,
+  `lastName` VARCHAR(191) NOT NULL,
+  `phone` VARCHAR(191),
+  `avatar` VARCHAR(191),
+  `isEmailVerified` BOOLEAN NOT NULL DEFAULT 0,
+  `isActive` BOOLEAN NOT NULL DEFAULT 1,
+  `isCompanyAdmin` BOOLEAN NOT NULL DEFAULT 0,
+  `isSuperAdmin` BOOLEAN NOT NULL DEFAULT 0,
+  `lastLoginAt` DATETIME(3),
+  `googleId` VARCHAR(191) UNIQUE,
+  `twoFactorEnabled` BOOLEAN NOT NULL DEFAULT 0,
+  `twoFactorSecret` VARCHAR(191),
+  `twoFactorBackupCodes` TEXT,
   `companyId` VARCHAR(191) NOT NULL,
-  `isSystem` BOOLEAN NOT NULL DEFAULT FALSE,
+  `roleId` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `roles_companyId_slug_key` (`companyId`, `slug`),
-  KEY `roles_companyId_idx` (`companyId`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE IF NOT EXISTS `permissions` (
-  `id` VARCHAR(191) NOT NULL,
+-- Session
+CREATE TABLE IF NOT EXISTS `sessions` (
+  `id` VARCHAR(191) PRIMARY KEY,
+  `userId` VARCHAR(191) NOT NULL,
+  `token` VARCHAR(1000) NOT NULL UNIQUE,
+  `refreshToken` VARCHAR(1000) UNIQUE,
+  `deviceInfo` VARCHAR(500),
+  `deviceType` VARCHAR(50),
+  `browser` VARCHAR(100),
+  `os` VARCHAR(100),
+  `location` VARCHAR(200),
+  `ipAddress` VARCHAR(45),
+  `isActive` BOOLEAN NOT NULL DEFAULT 1,
+  `lastActivityAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `expiresAt` DATETIME(3) NOT NULL,
+  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Role
+CREATE TABLE IF NOT EXISTS `roles` (
+  `id` VARCHAR(191) PRIMARY KEY,
   `name` VARCHAR(191) NOT NULL,
   `slug` VARCHAR(191) NOT NULL,
-  `module` VARCHAR(191) NOT NULL,
-  `description` TEXT NULL,
-  `createdBySuperAdmin` BOOLEAN NOT NULL DEFAULT FALSE,
+  `description` VARCHAR(191),
+  `companyId` VARCHAR(191) NOT NULL,
+  `isSystem` BOOLEAN NOT NULL DEFAULT 0,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `permissions_name_key` (`name`),
-  UNIQUE KEY `permissions_slug_key` (`slug`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Permission
+CREATE TABLE IF NOT EXISTS `permissions` (
+  `id` VARCHAR(191) PRIMARY KEY,
+  `name` VARCHAR(191) NOT NULL UNIQUE,
+  `slug` VARCHAR(191) NOT NULL UNIQUE,
+  `module` VARCHAR(191) NOT NULL,
+  `description` VARCHAR(191),
+  `createdBySuperAdmin` BOOLEAN NOT NULL DEFAULT 0,
+  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- RolePermission
 CREATE TABLE IF NOT EXISTS `role_permissions` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `roleId` VARCHAR(191) NOT NULL,
   `permissionId` VARCHAR(191) NOT NULL,
-  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `role_permissions_roleId_permissionId_key` (`roleId`, `permissionId`),
-  KEY `role_permissions_roleId_idx` (`roleId`)
+  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- UserPermission
 CREATE TABLE IF NOT EXISTS `user_permissions` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `userId` VARCHAR(191) NOT NULL,
   `permissionId` VARCHAR(191) NOT NULL,
-  `assignedBy` VARCHAR(191) NULL,
-  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `user_permissions_userId_permissionId_key` (`userId`, `permissionId`),
-  KEY `user_permissions_userId_idx` (`userId`)
+  `assignedBy` VARCHAR(191),
+  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- CompanyAdminPermission
 CREATE TABLE IF NOT EXISTS `company_admin_permissions` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `companyId` VARCHAR(191) NOT NULL,
   `adminId` VARCHAR(191) NOT NULL,
   `permissionId` VARCHAR(191) NOT NULL,
-  `assignedBy` VARCHAR(191) NULL,
-  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `company_admin_permissions_companyId_adminId_permissionId_key` (`companyId`, `adminId`, `permissionId`),
-  KEY `company_admin_permissions_companyId_idx` (`companyId`),
-  KEY `company_admin_permissions_adminId_idx` (`adminId`),
-  CONSTRAINT `company_admin_permissions_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies` (`id`) ON DELETE CASCADE,
-  CONSTRAINT `company_admin_permissions_adminId_fkey` FOREIGN KEY (`adminId`) REFERENCES `users` (`id`) ON DELETE CASCADE,
-  CONSTRAINT `company_admin_permissions_permissionId_fkey` FOREIGN KEY (`permissionId`) REFERENCES `permissions` (`id`) ON DELETE CASCADE
+  `assignedBy` VARCHAR(191),
+  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-SAVEPOINT sp_role_permission_tables_created;
-
--- ==================== CRM MODULES ====================
-
+-- Lead
 CREATE TABLE IF NOT EXISTS `leads` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `firstName` VARCHAR(191) NOT NULL,
   `lastName` VARCHAR(191) NOT NULL,
   `email` VARCHAR(191) NOT NULL,
-  `phone` VARCHAR(191) NULL,
-  `companyName` VARCHAR(191) NULL,
-  `jobTitle` VARCHAR(191) NULL,
-  `source` VARCHAR(191) NULL,
+  `phone` VARCHAR(191),
+  `companyName` VARCHAR(191),
+  `jobTitle` VARCHAR(191),
+  `source` VARCHAR(191),
   `status` VARCHAR(191) NOT NULL DEFAULT 'new',
-  `value` DECIMAL(10,2) NULL DEFAULT 0,
+  `value` DECIMAL(10, 2) DEFAULT 0,
   `currency` VARCHAR(191) NOT NULL DEFAULT 'AED',
-  `notes` TEXT NULL,
-  `score` INT NULL DEFAULT 0,
-  `budget` DECIMAL(15,2) NULL,
-  `authority` BOOLEAN NULL,
-  `need` TEXT NULL,
-  `timeline` VARCHAR(191) NULL,
-  `linkedinUrl` VARCHAR(191) NULL,
-  `twitterUrl` VARCHAR(191) NULL,
-  `facebookUrl` VARCHAR(191) NULL,
-  `website` VARCHAR(191) NULL,
-  `leadSource` VARCHAR(191) NULL,
-  `campaignId` VARCHAR(191) NULL,
-  `lastContactedAt` DATETIME(3) NULL,
-  `nextFollowUpDate` DATETIME(3) NULL,
-  `isDuplicate` BOOLEAN NOT NULL DEFAULT FALSE,
-  `duplicateOfId` VARCHAR(191) NULL,
+  `notes` TEXT,
+  `score` INT DEFAULT 0,
+  `budget` DECIMAL(15, 2),
+  `authority` BOOLEAN,
+  `need` TEXT,
+  `timeline` VARCHAR(191),
+  `linkedinUrl` VARCHAR(191),
+  `twitterUrl` VARCHAR(191),
+  `facebookUrl` VARCHAR(191),
+  `website` VARCHAR(191),
+  `leadSource` VARCHAR(191),
+  `campaignId` VARCHAR(191),
+  `lastContactedAt` DATETIME(3),
+  `nextFollowUpDate` DATETIME(3),
+  `isDuplicate` BOOLEAN NOT NULL DEFAULT 0,
+  `duplicateOfId` VARCHAR(191),
   `companyId` VARCHAR(191) NOT NULL,
   `createdById` VARCHAR(191) NOT NULL,
-  `assignedToId` VARCHAR(191) NULL,
-  `convertedToContactId` VARCHAR(191) NULL,
-  `convertedToDealId` VARCHAR(191) NULL,
-  `convertedAt` DATETIME(3) NULL,
+  `assignedToId` VARCHAR(191),
+  `convertedToContactId` VARCHAR(191) UNIQUE,
+  `convertedToDealId` VARCHAR(191) UNIQUE,
+  `convertedAt` DATETIME(3),
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `leads_convertedToContactId_key` (`convertedToContactId`),
-  UNIQUE KEY `leads_convertedToDealId_key` (`convertedToDealId`),
-  KEY `leads_companyId_idx` (`companyId`),
-  KEY `leads_status_idx` (`status`),
-  KEY `leads_createdById_idx` (`createdById`),
-  KEY `leads_score_idx` (`score`),
-  KEY `leads_email_idx` (`email`),
-  KEY `leads_nextFollowUpDate_idx` (`nextFollowUpDate`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Lead Follow-ups table
+-- LeadDelegation
+CREATE TABLE IF NOT EXISTS `lead_delegations` (
+  `id` VARCHAR(191) PRIMARY KEY,
+  `leadId` VARCHAR(191) NOT NULL,
+  `userId` VARCHAR(191) NOT NULL,
+  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- LeadFollowup
 CREATE TABLE IF NOT EXISTS `lead_followups` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `leadId` VARCHAR(191) NOT NULL,
   `type` VARCHAR(191) NOT NULL,
   `status` VARCHAR(191) NOT NULL,
-  `subject` VARCHAR(191) NULL,
-  `description` TEXT NULL,
-  `scheduledAt` DATETIME(3) NULL,
-  `completedAt` DATETIME(3) NULL,
-  `outcome` VARCHAR(191) NULL,
-  `nextAction` TEXT NULL,
+  `subject` VARCHAR(191),
+  `description` TEXT,
+  `scheduledAt` DATETIME(3),
+  `completedAt` DATETIME(3),
+  `outcome` VARCHAR(191),
+  `nextAction` TEXT,
   `companyId` VARCHAR(191) NOT NULL,
   `createdById` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `lead_followups_leadId_idx` (`leadId`),
-  KEY `lead_followups_companyId_idx` (`companyId`),
-  KEY `lead_followups_status_idx` (`status`),
-  KEY `lead_followups_scheduledAt_idx` (`scheduledAt`),
-  KEY `lead_followups_createdById_idx` (`createdById`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Lead Delegations table (many-to-many relationship for user delegation)
-CREATE TABLE IF NOT EXISTS `lead_delegations` (
-  `id` VARCHAR(191) NOT NULL,
-  `leadId` VARCHAR(191) NOT NULL,
-  `userId` VARCHAR(191) NOT NULL,
-  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `lead_delegations_leadId_userId_key` (`leadId`, `userId`),
-  KEY `lead_delegations_leadId_idx` (`leadId`),
-  KEY `lead_delegations_userId_idx` (`userId`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
+-- Contact
 CREATE TABLE IF NOT EXISTS `contacts` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `firstName` VARCHAR(191) NOT NULL,
   `lastName` VARCHAR(191) NOT NULL,
   `email` VARCHAR(191) NOT NULL,
-  `phone` VARCHAR(191) NULL,
-  `mobile` VARCHAR(191) NULL,
-  `companyName` VARCHAR(191) NULL,
-  `jobTitle` VARCHAR(191) NULL,
-  `address` VARCHAR(191) NULL,
-  `city` VARCHAR(191) NULL,
-  `state` VARCHAR(191) NULL,
-  `country` VARCHAR(191) NULL,
-  `zipCode` VARCHAR(191) NULL,
-  `website` VARCHAR(191) NULL,
-  `notes` TEXT NULL,
-  `linkedinUrl` VARCHAR(191) NULL,
-  `twitterUrl` VARCHAR(191) NULL,
-  `facebookUrl` VARCHAR(191) NULL,
-  `birthday` DATETIME(3) NULL,
-  `assistantName` VARCHAR(191) NULL,
-  `assistantPhone` VARCHAR(191) NULL,
-  `department` VARCHAR(191) NULL,
-  `lastContactedAt` DATETIME(3) NULL,
-  `nextFollowUpDate` DATETIME(3) NULL,
-  `isDuplicate` BOOLEAN NOT NULL DEFAULT FALSE,
-  `duplicateOfId` VARCHAR(191) NULL,
+  `phone` VARCHAR(191),
+  `mobile` VARCHAR(191),
+  `companyName` VARCHAR(191),
+  `jobTitle` VARCHAR(191),
+  `address` VARCHAR(191),
+  `city` VARCHAR(191),
+  `state` VARCHAR(191),
+  `country` VARCHAR(191),
+  `zipCode` VARCHAR(191),
+  `website` VARCHAR(191),
+  `notes` TEXT,
+  `linkedinUrl` VARCHAR(191),
+  `twitterUrl` VARCHAR(191),
+  `facebookUrl` VARCHAR(191),
+  `birthday` DATETIME(3),
+  `assistantName` VARCHAR(191),
+  `assistantPhone` VARCHAR(191),
+  `department` VARCHAR(191),
+  `lastContactedAt` DATETIME(3),
+  `nextFollowUpDate` DATETIME(3),
+  `isDuplicate` BOOLEAN NOT NULL DEFAULT 0,
+  `duplicateOfId` VARCHAR(191),
   `companyId` VARCHAR(191) NOT NULL,
-  `accountId` VARCHAR(191) NULL,
+  `accountId` VARCHAR(191),
   `createdById` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `contacts_companyId_idx` (`companyId`),
-  KEY `contacts_email_idx` (`email`),
-  KEY `contacts_accountId_idx` (`accountId`),
-  KEY `contacts_nextFollowUpDate_idx` (`nextFollowUpDate`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Account
 CREATE TABLE IF NOT EXISTS `accounts` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `name` VARCHAR(191) NOT NULL,
-  `email` VARCHAR(191) NULL,
-  `phone` VARCHAR(191) NULL,
-  `website` VARCHAR(191) NULL,
-  `industry` VARCHAR(191) NULL,
-  `type` VARCHAR(191) NULL,
-  `annualRevenue` DECIMAL(15,2) NULL,
+  `email` VARCHAR(191),
+  `phone` VARCHAR(191),
+  `website` VARCHAR(191),
+  `industry` VARCHAR(191),
+  `type` VARCHAR(191),
+  `annualRevenue` DECIMAL(15, 2),
   `currency` VARCHAR(191) NOT NULL DEFAULT 'AED',
-  `employees` INT NULL,
-  `address` VARCHAR(191) NULL,
-  `city` VARCHAR(191) NULL,
-  `state` VARCHAR(191) NULL,
-  `country` VARCHAR(191) NULL,
-  `zipCode` VARCHAR(191) NULL,
-  `notes` TEXT NULL,
-  `parentAccountId` VARCHAR(191) NULL,
-  `ownership` VARCHAR(191) NULL,
-  `tickerSymbol` VARCHAR(191) NULL,
-  `description` TEXT NULL,
-  `sicCode` VARCHAR(191) NULL,
-  `naicsCode` VARCHAR(191) NULL,
-  `billingAddress` VARCHAR(191) NULL,
-  `billingCity` VARCHAR(191) NULL,
-  `billingState` VARCHAR(191) NULL,
-  `billingCountry` VARCHAR(191) NULL,
-  `billingZipCode` VARCHAR(191) NULL,
-  `shippingAddress` VARCHAR(191) NULL,
-  `shippingCity` VARCHAR(191) NULL,
-  `shippingState` VARCHAR(191) NULL,
-  `shippingCountry` VARCHAR(191) NULL,
-  `shippingZipCode` VARCHAR(191) NULL,
-  `lastContactedAt` DATETIME(3) NULL,
-  `nextFollowUpDate` DATETIME(3) NULL,
-  `isDuplicate` BOOLEAN NOT NULL DEFAULT FALSE,
-  `duplicateOfId` VARCHAR(191) NULL,
+  `employees` INT,
+  `address` VARCHAR(191),
+  `city` VARCHAR(191),
+  `state` VARCHAR(191),
+  `country` VARCHAR(191),
+  `zipCode` VARCHAR(191),
+  `notes` TEXT,
+  `parentAccountId` VARCHAR(191),
+  `ownership` VARCHAR(191),
+  `tickerSymbol` VARCHAR(191),
+  `description` TEXT,
+  `sicCode` VARCHAR(191),
+  `naicsCode` VARCHAR(191),
+  `billingAddress` VARCHAR(191),
+  `billingCity` VARCHAR(191),
+  `billingState` VARCHAR(191),
+  `billingCountry` VARCHAR(191),
+  `billingZipCode` VARCHAR(191),
+  `shippingAddress` VARCHAR(191),
+  `shippingCity` VARCHAR(191),
+  `shippingState` VARCHAR(191),
+  `shippingCountry` VARCHAR(191),
+  `shippingZipCode` VARCHAR(191),
+  `lastContactedAt` DATETIME(3),
+  `nextFollowUpDate` DATETIME(3),
+  `isDuplicate` BOOLEAN NOT NULL DEFAULT 0,
+  `duplicateOfId` VARCHAR(191),
   `companyId` VARCHAR(191) NOT NULL,
   `createdById` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `accounts_companyId_idx` (`companyId`),
-  KEY `accounts_name_idx` (`name`),
-  KEY `accounts_parentAccountId_idx` (`parentAccountId`),
-  KEY `accounts_nextFollowUpDate_idx` (`nextFollowUpDate`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Deal
 CREATE TABLE IF NOT EXISTS `deals` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `title` VARCHAR(191) NOT NULL,
-  `value` DECIMAL(10,2) NOT NULL,
+  `value` DECIMAL(10, 2) NOT NULL,
   `currency` VARCHAR(191) NOT NULL DEFAULT 'AED',
   `stage` VARCHAR(191) NOT NULL DEFAULT 'prospecting',
   `probability` INT NOT NULL DEFAULT 0,
-  `expectedCloseDate` DATETIME(3) NULL,
-  `actualCloseDate` DATETIME(3) NULL,
-  `source` VARCHAR(191) NULL,
-  `notes` TEXT NULL,
-  `type` VARCHAR(191) NULL,
-  `forecastCategory` VARCHAR(191) NULL,
-  `nextStep` TEXT NULL,
-  `competitor` VARCHAR(191) NULL,
-  `winReason` TEXT NULL,
-  `lossReason` TEXT NULL,
-  `lossCategory` VARCHAR(191) NULL,
-  `contractStartDate` DATETIME(3) NULL,
-  `contractEndDate` DATETIME(3) NULL,
-  `renewalDate` DATETIME(3) NULL,
+  `expectedCloseDate` DATETIME(3),
+  `actualCloseDate` DATETIME(3),
+  `source` VARCHAR(191),
+  `notes` TEXT,
+  `type` VARCHAR(191),
+  `forecastCategory` VARCHAR(191),
+  `nextStep` TEXT,
+  `competitor` VARCHAR(191),
+  `winReason` TEXT,
+  `lossReason` TEXT,
+  `lossCategory` VARCHAR(191),
+  `contractStartDate` DATETIME(3),
+  `contractEndDate` DATETIME(3),
+  `renewalDate` DATETIME(3),
   `companyId` VARCHAR(191) NOT NULL,
-  `accountId` VARCHAR(191) NULL,
-  `contactId` VARCHAR(191) NULL,
+  `accountId` VARCHAR(191),
+  `contactId` VARCHAR(191),
   `createdById` VARCHAR(191) NOT NULL,
-  `assignedToId` VARCHAR(191) NULL,
-  `kanbanCardId` VARCHAR(191) NULL,
+  `assignedToId` VARCHAR(191),
+  `kanbanCardId` VARCHAR(191) UNIQUE,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `deals_kanbanCardId_key` (`kanbanCardId`),
-  KEY `deals_companyId_idx` (`companyId`),
-  KEY `deals_stage_idx` (`stage`),
-  KEY `deals_assignedToId_idx` (`assignedToId`),
-  KEY `deals_expectedCloseDate_idx` (`expectedCloseDate`),
-  KEY `deals_forecastCategory_idx` (`forecastCategory`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  `partnerId` VARCHAR(191)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Activity
 CREATE TABLE IF NOT EXISTS `activities` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `type` VARCHAR(191) NOT NULL,
   `subject` VARCHAR(191) NOT NULL,
-  `description` TEXT NULL,
-  `dueDate` DATETIME(3) NULL,
-  `completedAt` DATETIME(3) NULL,
+  `description` TEXT,
+  `dueDate` DATETIME(3),
+  `completedAt` DATETIME(3),
   `status` VARCHAR(191) NOT NULL DEFAULT 'pending',
   `priority` VARCHAR(191) NOT NULL DEFAULT 'medium',
-  `source` VARCHAR(191) NULL,
-  `location` VARCHAR(191) NULL,
-  `duration` INT NULL,
-  `callType` VARCHAR(191) NULL,
-  `emailStatus` VARCHAR(191) NULL,
-  `emailOpenedAt` DATETIME(3) NULL,
-  `emailClickedAt` DATETIME(3) NULL,
-  `emailRepliedAt` DATETIME(3) NULL,
-  `reminderDate` DATETIME(3) NULL,
-  `isAllDay` BOOLEAN NOT NULL DEFAULT FALSE,
-  `startTime` DATETIME(3) NULL,
-  `endTime` DATETIME(3) NULL,
-  `attendees` JSON NULL,
+  `source` VARCHAR(191),
+  `location` VARCHAR(191),
+  `duration` INT,
+  `callType` VARCHAR(191),
+  `emailStatus` VARCHAR(191),
+  `emailOpenedAt` DATETIME(3),
+  `emailClickedAt` DATETIME(3),
+  `emailRepliedAt` DATETIME(3),
+  `reminderDate` DATETIME(3),
+  `isAllDay` BOOLEAN NOT NULL DEFAULT 0,
+  `startTime` DATETIME(3),
+  `endTime` DATETIME(3),
+  `attendees` JSON,
   `companyId` VARCHAR(191) NOT NULL,
   `userId` VARCHAR(191) NOT NULL,
-  `leadId` VARCHAR(191) NULL,
-  `contactId` VARCHAR(191) NULL,
-  `accountId` VARCHAR(191) NULL,
-  `dealId` VARCHAR(191) NULL,
+  `leadId` VARCHAR(191),
+  `contactId` VARCHAR(191),
+  `accountId` VARCHAR(191),
+  `dealId` VARCHAR(191),
+  `campaignId` VARCHAR(191),
+  `opportunityId` VARCHAR(191),
+  `caseId` VARCHAR(191),
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `activities_companyId_idx` (`companyId`),
-  KEY `activities_userId_idx` (`userId`),
-  KEY `activities_type_idx` (`type`),
-  KEY `activities_status_idx` (`status`),
-  KEY `activities_dueDate_idx` (`dueDate`),
-  KEY `activities_reminderDate_idx` (`reminderDate`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-SAVEPOINT sp_crm_core_tables_created;
-
--- ==================== CRM ENHANCEMENTS ====================
-
--- Tags for categorization
+-- Tag
 CREATE TABLE IF NOT EXISTS `tags` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `name` VARCHAR(191) NOT NULL,
-  `color` VARCHAR(191) NULL DEFAULT '#3B82F6',
+  `color` VARCHAR(191) DEFAULT '#3B82F6',
   `companyId` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `tags_companyId_name_key` (`companyId`, `name`),
-  KEY `tags_companyId_idx` (`companyId`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Junction tables for many-to-many relationships
+-- LeadTag
 CREATE TABLE IF NOT EXISTS `lead_tags` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `leadId` VARCHAR(191) NOT NULL,
   `tagId` VARCHAR(191) NOT NULL,
-  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `lead_tags_leadId_tagId_key` (`leadId`, `tagId`),
-  KEY `lead_tags_leadId_idx` (`leadId`),
-  KEY `lead_tags_tagId_idx` (`tagId`)
+  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- ContactTag
 CREATE TABLE IF NOT EXISTS `contact_tags` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `contactId` VARCHAR(191) NOT NULL,
   `tagId` VARCHAR(191) NOT NULL,
-  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `contact_tags_contactId_tagId_key` (`contactId`, `tagId`),
-  KEY `contact_tags_contactId_idx` (`contactId`),
-  KEY `contact_tags_tagId_idx` (`tagId`)
+  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- AccountTag
 CREATE TABLE IF NOT EXISTS `account_tags` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `accountId` VARCHAR(191) NOT NULL,
   `tagId` VARCHAR(191) NOT NULL,
-  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `account_tags_accountId_tagId_key` (`accountId`, `tagId`),
-  KEY `account_tags_accountId_idx` (`accountId`),
-  KEY `account_tags_tagId_idx` (`tagId`)
+  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- DealTag
 CREATE TABLE IF NOT EXISTS `deal_tags` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `dealId` VARCHAR(191) NOT NULL,
   `tagId` VARCHAR(191) NOT NULL,
-  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `deal_tags_dealId_tagId_key` (`dealId`, `tagId`),
-  KEY `deal_tags_dealId_idx` (`dealId`),
-  KEY `deal_tags_tagId_idx` (`tagId`)
+  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- File attachments
+-- Attachment
 CREATE TABLE IF NOT EXISTS `attachments` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `fileName` VARCHAR(191) NOT NULL,
   `filePath` VARCHAR(191) NOT NULL,
-  `fileSize` INT NULL,
-  `mimeType` VARCHAR(191) NULL,
+  `fileSize` INT,
+  `mimeType` VARCHAR(191),
   `entityType` VARCHAR(191) NOT NULL,
   `entityId` VARCHAR(191) NOT NULL,
   `uploadedById` VARCHAR(191) NOT NULL,
   `companyId` VARCHAR(191) NOT NULL,
-  `description` TEXT NULL,
-  `leadId` VARCHAR(191) NULL,
-  `contactId` VARCHAR(191) NULL,
-  `accountId` VARCHAR(191) NULL,
-  `dealId` VARCHAR(191) NULL,
-  `activityId` VARCHAR(191) NULL,
+  `description` TEXT,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `attachments_companyId_idx` (`companyId`),
-  KEY `attachments_entityType_entityId_idx` (`entityType`, `entityId`),
-  KEY `attachments_uploadedById_idx` (`uploadedById`),
-  KEY `attachments_leadId_idx` (`leadId`),
-  KEY `attachments_contactId_idx` (`contactId`),
-  KEY `attachments_accountId_idx` (`accountId`),
-  KEY `attachments_dealId_idx` (`dealId`),
-  KEY `attachments_activityId_idx` (`activityId`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  `leadId` VARCHAR(191),
+  `contactId` VARCHAR(191),
+  `accountId` VARCHAR(191),
+  `dealId` VARCHAR(191),
+  `activityId` VARCHAR(191),
+  `opportunityId` VARCHAR(191),
+  `salesOrderId` VARCHAR(191),
+  `caseId` VARCHAR(191)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Notes for rich text notes and comments
+-- Note
 CREATE TABLE IF NOT EXISTS `notes` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `content` TEXT NOT NULL,
   `entityType` VARCHAR(191) NOT NULL,
   `entityId` VARCHAR(191) NOT NULL,
-  `isPrivate` BOOLEAN NOT NULL DEFAULT FALSE,
+  `isPrivate` BOOLEAN NOT NULL DEFAULT 0,
   `companyId` VARCHAR(191) NOT NULL,
   `createdById` VARCHAR(191) NOT NULL,
-  `leadId` VARCHAR(191) NULL,
-  `contactId` VARCHAR(191) NULL,
-  `accountId` VARCHAR(191) NULL,
-  `dealId` VARCHAR(191) NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `notes_companyId_idx` (`companyId`),
-  KEY `notes_entityType_entityId_idx` (`entityType`, `entityId`),
-  KEY `notes_createdById_idx` (`createdById`),
-  KEY `notes_leadId_idx` (`leadId`),
-  KEY `notes_contactId_idx` (`contactId`),
-  KEY `notes_accountId_idx` (`accountId`),
-  KEY `notes_dealId_idx` (`dealId`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  `leadId` VARCHAR(191),
+  `contactId` VARCHAR(191),
+  `accountId` VARCHAR(191),
+  `dealId` VARCHAR(191)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Email templates for reusable email content
+-- EmailTemplate
 CREATE TABLE IF NOT EXISTS `email_templates` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `name` VARCHAR(191) NOT NULL,
   `subject` VARCHAR(191) NOT NULL,
   `body` TEXT NOT NULL,
-  `type` VARCHAR(191) NULL,
-  `isActive` BOOLEAN NOT NULL DEFAULT TRUE,
+  `type` VARCHAR(191),
+  `isActive` BOOLEAN NOT NULL DEFAULT 1,
   `companyId` VARCHAR(191) NOT NULL,
   `createdById` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `email_templates_companyId_idx` (`companyId`),
-  KEY `email_templates_type_idx` (`type`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Products catalog
+-- Product
 CREATE TABLE IF NOT EXISTS `products` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `name` VARCHAR(191) NOT NULL,
-  `description` TEXT NULL,
-  `sku` VARCHAR(191) NULL,
-  `price` DECIMAL(10,2) NOT NULL,
+  `description` TEXT,
+  `sku` VARCHAR(191),
+  `price` DECIMAL(10, 2) NOT NULL,
   `currency` VARCHAR(191) NOT NULL DEFAULT 'AED',
-  `cost` DECIMAL(10,2) NULL,
-  `category` VARCHAR(191) NULL,
-  `isActive` BOOLEAN NOT NULL DEFAULT TRUE,
+  `cost` DECIMAL(10, 2),
+  `category` VARCHAR(191),
+  `isActive` BOOLEAN NOT NULL DEFAULT 1,
   `companyId` VARCHAR(191) NOT NULL,
   `createdById` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `products_companyId_idx` (`companyId`),
-  KEY `products_sku_idx` (`sku`),
-  KEY `products_category_idx` (`category`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Deal line items (products in deals)
+-- DealProduct
 CREATE TABLE IF NOT EXISTS `deal_products` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `dealId` VARCHAR(191) NOT NULL,
   `productId` VARCHAR(191) NOT NULL,
   `quantity` INT NOT NULL DEFAULT 1,
-  `unitPrice` DECIMAL(10,2) NOT NULL,
-  `discount` DECIMAL(5,2) NULL DEFAULT 0,
-  `totalPrice` DECIMAL(10,2) NOT NULL,
-  `description` TEXT NULL,
+  `unitPrice` DECIMAL(10, 2) NOT NULL,
+  `discount` DECIMAL(5, 2) DEFAULT 0,
+  `totalPrice` DECIMAL(10, 2) NOT NULL,
+  `description` TEXT,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `deal_products_dealId_idx` (`dealId`),
-  KEY `deal_products_productId_idx` (`productId`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-SAVEPOINT sp_crm_enhancements_created;
-
--- ==================== HRMS MODULES ====================
-
-CREATE TABLE IF NOT EXISTS `departments` (
-  `id` VARCHAR(191) NOT NULL,
-  `name` VARCHAR(191) NOT NULL,
-  `code` VARCHAR(191) NULL,
-  `description` TEXT NULL,
-  `companyId` VARCHAR(191) NOT NULL,
-  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `departments_companyId_name_key` (`companyId`, `name`),
-  KEY `departments_companyId_idx` (`companyId`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
-CREATE TABLE IF NOT EXISTS `designations` (
-  `id` VARCHAR(191) NOT NULL,
-  `name` VARCHAR(191) NOT NULL,
-  `code` VARCHAR(191) NULL,
-  `description` TEXT NULL,
-  `departmentId` VARCHAR(191) NULL,
-  `companyId` VARCHAR(191) NOT NULL,
-  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `designations_companyId_name_key` (`companyId`, `name`),
-  KEY `designations_companyId_idx` (`companyId`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
-CREATE TABLE IF NOT EXISTS `employees` (
-  `id` VARCHAR(191) NOT NULL,
-  `employeeId` VARCHAR(191) NOT NULL,
-  `firstName` VARCHAR(191) NOT NULL,
-  `lastName` VARCHAR(191) NOT NULL,
-  `email` VARCHAR(191) NOT NULL,
-  `phone` VARCHAR(191) NULL,
-  `mobile` VARCHAR(191) NULL,
-  `dateOfBirth` DATETIME(3) NULL,
-  `gender` VARCHAR(191) NULL,
-  `address` VARCHAR(191) NULL,
-  `city` VARCHAR(191) NULL,
-  `state` VARCHAR(191) NULL,
-  `country` VARCHAR(191) NULL,
-  `zipCode` VARCHAR(191) NULL,
-  `emergencyContactName` VARCHAR(191) NULL,
-  `emergencyContactPhone` VARCHAR(191) NULL,
-  `joiningDate` DATETIME(3) NOT NULL,
-  `leavingDate` DATETIME(3) NULL,
-  `status` VARCHAR(191) NOT NULL DEFAULT 'active',
-  `salary` DECIMAL(10,2) NULL,
-  `annualLeaveBalance` DECIMAL(5,2) NOT NULL DEFAULT 0,
-  `lastAccrualDate` DATETIME(3) NULL,
-  `userId` VARCHAR(191) NULL,
-  `companyId` VARCHAR(191) NOT NULL,
-  `departmentId` VARCHAR(191) NULL,
-  `designationId` VARCHAR(191) NULL,
-  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `employees_email_key` (`email`),
-  UNIQUE KEY `employees_userId_key` (`userId`),
-  KEY `employees_companyId_idx` (`companyId`),
-  KEY `employees_employeeId_idx` (`employeeId`),
-  KEY `employees_email_idx` (`email`),
-  KEY `employees_departmentId_idx` (`departmentId`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
-CREATE TABLE IF NOT EXISTS `attendances` (
-  `id` VARCHAR(191) NOT NULL,
-  `date` DATE NOT NULL,
-  `checkIn` DATETIME(3) NULL,
-  `checkOut` DATETIME(3) NULL,
-  `breakDuration` INT NOT NULL DEFAULT 0,
-  `totalHours` DECIMAL(5,2) NULL,
-  `status` VARCHAR(191) NOT NULL DEFAULT 'present',
-  `notes` VARCHAR(191) NULL,
-  `employeeId` VARCHAR(191) NOT NULL,
-  `companyId` VARCHAR(191) NOT NULL,
-  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `attendances_employeeId_date_key` (`employeeId`, `date`),
-  KEY `attendances_companyId_idx` (`companyId`),
-  KEY `attendances_employeeId_idx` (`employeeId`),
-  KEY `attendances_date_idx` (`date`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
-CREATE TABLE IF NOT EXISTS `leave_requests` (
-  `id` VARCHAR(191) NOT NULL,
-  `type` VARCHAR(191) NOT NULL,
-  `startDate` DATE NOT NULL,
-  `endDate` DATE NOT NULL,
-  `days` INT NOT NULL,
-  `reason` TEXT NULL,
-  `status` VARCHAR(191) NOT NULL DEFAULT 'pending',
-  `approvedBy` VARCHAR(191) NULL,
-  `approvedAt` DATETIME(3) NULL,
-  `rejectionReason` TEXT NULL,
-  `employeeId` VARCHAR(191) NOT NULL,
-  `companyId` VARCHAR(191) NOT NULL,
-  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `leave_requests_companyId_idx` (`companyId`),
-  KEY `leave_requests_employeeId_idx` (`employeeId`),
-  KEY `leave_requests_status_idx` (`status`),
-  KEY `leave_requests_type_idx` (`type`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
-SAVEPOINT sp_hrms_core_tables_created;
-
--- ==================== LEAVE CONFIGURATION ====================
-
-CREATE TABLE IF NOT EXISTS `leave_configurations` (
-  `id` VARCHAR(191) NOT NULL,
-  `companyId` VARCHAR(191) NOT NULL,
-  `annualLeaveAccrualRate` DECIMAL(4,2) NOT NULL DEFAULT 2.5,
-  `annualLeaveMaxBalance` DECIMAL(5,2) NULL,
-  `medicalCertLimit` INT NOT NULL DEFAULT 10,
-  `medicalNonCertLimit` INT NOT NULL DEFAULT 5,
-  `compOffEnabled` BOOLEAN NOT NULL DEFAULT TRUE,
-  `compOffValidityDays` INT NULL,
-  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `leave_config_company_key` (`companyId`),
-  KEY `leave_config_company_idx` (`companyId`),
-  CONSTRAINT `leave_config_company_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
--- ==================== CUSTOM LEAVE TYPES ====================
-
-CREATE TABLE IF NOT EXISTS `leave_types` (
-  `id` VARCHAR(191) NOT NULL,
-  `companyId` VARCHAR(191) NOT NULL,
-  `name` VARCHAR(191) NOT NULL,
-  `code` VARCHAR(191) NOT NULL,
-  `description` TEXT NULL,
-  `limit` INT NULL,
-  `limitPeriod` VARCHAR(191) NOT NULL DEFAULT 'year',
-  `requiresApproval` BOOLEAN NOT NULL DEFAULT TRUE,
-  `isActive` BOOLEAN NOT NULL DEFAULT TRUE,
-  `order` INT NOT NULL DEFAULT 0,
-  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `leave_types_company_code_key` (`companyId`, `code`),
-  KEY `leave_types_company_idx` (`companyId`),
-  KEY `leave_types_code_idx` (`code`),
-  CONSTRAINT `leave_types_company_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
-CREATE TABLE IF NOT EXISTS `payrolls` (
-  `id` VARCHAR(191) NOT NULL,
-  `month` INT NOT NULL,
-  `year` INT NOT NULL,
-  `basicSalary` DECIMAL(10,2) NOT NULL,
-  `allowances` DECIMAL(10,2) NOT NULL DEFAULT 0,
-  `deductions` DECIMAL(10,2) NOT NULL DEFAULT 0,
-  `netSalary` DECIMAL(10,2) NOT NULL,
-  `status` VARCHAR(191) NOT NULL DEFAULT 'draft',
-  `paidAt` DATETIME(3) NULL,
-  `notes` TEXT NULL,
-  `employeeId` VARCHAR(191) NOT NULL,
-  `companyId` VARCHAR(191) NOT NULL,
-  `currency` VARCHAR(191) NOT NULL DEFAULT 'AED',
-  `exchangeRate` DECIMAL(10,6) NULL,
-  `overtimeHours` DECIMAL(10,2) NULL,
-  `overtimePay` DECIMAL(10,2) NULL,
-  `bonus` DECIMAL(10,2) NULL,
-  `commission` DECIMAL(10,2) NULL,
-  `grossSalary` DECIMAL(10,2) NULL,
-  `taxAmount` DECIMAL(10,2) NULL,
-  `insuranceAmount` DECIMAL(10,2) NULL,
-  `otherDeductions` DECIMAL(10,2) NULL,
-  `housingAllowance` DECIMAL(10,2) NULL,
-  `transportAllowance` DECIMAL(10,2) NULL,
-  `medicalAllowance` DECIMAL(10,2) NULL,
-  `otherAllowances` DECIMAL(10,2) NULL,
-  `payrollTemplateId` VARCHAR(191) NULL,
-  `countryCode` VARCHAR(191) NULL,
-  `isScheduled` BOOLEAN NOT NULL DEFAULT FALSE,
-  `scheduledAt` DATETIME(3) NULL,
-  `isAutoProcessed` BOOLEAN NOT NULL DEFAULT FALSE,
-  `autoProcessedAt` DATETIME(3) NULL,
-  `isPaymentScheduled` BOOLEAN NOT NULL DEFAULT FALSE,
-  `paymentScheduledAt` DATETIME(3) NULL,
-  `isAutoPaid` BOOLEAN NOT NULL DEFAULT FALSE,
-  `autoPaidAt` DATETIME(3) NULL,
-  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `payrolls_employeeId_month_year_key` (`employeeId`, `month`, `year`),
-  KEY `payrolls_companyId_idx` (`companyId`),
-  KEY `payrolls_employeeId_idx` (`employeeId`),
-  KEY `payrolls_currency_idx` (`currency`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
--- Payroll Transaction Linking - Links payroll to transactions like leave requests
-CREATE TABLE IF NOT EXISTS `payroll_transactions` (
-  `id` VARCHAR(191) NOT NULL,
-  `payrollId` VARCHAR(191) NOT NULL,
-  `transactionType` VARCHAR(191) NOT NULL,
-  `transactionId` VARCHAR(191) NOT NULL,
-  `amount` DECIMAL(10,2) NULL,
-  `notes` TEXT NULL,
-  `companyId` VARCHAR(191) NOT NULL,
-  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `payroll_transactions_payrollId_transactionType_transactionId_key` (`payrollId`, `transactionType`, `transactionId`),
-  KEY `payroll_transactions_payrollId_idx` (`payrollId`),
-  KEY `payroll_transactions_transactionType_transactionId_idx` (`transactionType`, `transactionId`),
-  KEY `payroll_transactions_companyId_idx` (`companyId`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
--- ==================== PAYMENT & INVOICE ====================
-
-CREATE TABLE IF NOT EXISTS `invoices` (
-  `id` VARCHAR(191) NOT NULL,
-  `invoiceNumber` VARCHAR(191) NOT NULL,
-  `companyId` VARCHAR(191) NOT NULL,
-  `customerCompanyId` VARCHAR(191) NULL,
-  `amount` DECIMAL(10,2) NOT NULL,
-  `tax` DECIMAL(10,2) NOT NULL DEFAULT 0,
-  `totalAmount` DECIMAL(10,2) NOT NULL,
-  `currency` VARCHAR(191) NOT NULL DEFAULT 'AED',
-  `status` VARCHAR(191) NOT NULL DEFAULT 'draft',
-  `dueDate` DATETIME(3) NOT NULL,
-  `paidDate` DATETIME(3) NULL,
-  `description` TEXT NULL,
-  `items` JSON NULL,
-  `createdById` VARCHAR(191) NOT NULL,
-  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `invoices_invoiceNumber_key` (`invoiceNumber`),
-  KEY `invoices_companyId_idx` (`companyId`),
-  KEY `invoices_invoiceNumber_idx` (`invoiceNumber`),
-  KEY `invoices_status_idx` (`status`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
-CREATE TABLE IF NOT EXISTS `payments` (
-  `id` VARCHAR(191) NOT NULL,
-  `invoiceId` VARCHAR(191) NOT NULL,
-  `amount` DECIMAL(10,2) NOT NULL,
-  `currency` VARCHAR(191) NOT NULL DEFAULT 'AED',
-  `method` VARCHAR(191) NOT NULL,
-  `transactionId` VARCHAR(191) NULL,
-  `status` VARCHAR(191) NOT NULL DEFAULT 'pending',
-  `paidAt` DATETIME(3) NULL,
-  `notes` TEXT NULL,
-  `userId` VARCHAR(191) NOT NULL,
-  `companyId` VARCHAR(191) NOT NULL,
-  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `payments_invoiceId_idx` (`invoiceId`),
-  KEY `payments_companyId_idx` (`companyId`),
-  KEY `payments_status_idx` (`status`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
--- ==================== NOTIFICATIONS ====================
-
-CREATE TABLE IF NOT EXISTS `notifications` (
-  `id` VARCHAR(191) NOT NULL,
-  `title` VARCHAR(191) NOT NULL,
-  `message` TEXT NOT NULL,
-  `type` VARCHAR(191) NOT NULL DEFAULT 'info',
-  `category` VARCHAR(191) NOT NULL DEFAULT 'general',
-  `priority` VARCHAR(191) NOT NULL DEFAULT 'normal',
-  `isActive` BOOLEAN NOT NULL DEFAULT TRUE,
-  `isGlobal` BOOLEAN NOT NULL DEFAULT FALSE,
-  `startDate` DATETIME(3) NULL,
-  `endDate` DATETIME(3) NULL,
-  `targetCompanyId` VARCHAR(191) NULL,
-  `createdById` VARCHAR(191) NOT NULL,
-  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `notifications_isActive_idx` (`isActive`),
-  KEY `notifications_isGlobal_idx` (`isGlobal`),
-  KEY `notifications_targetCompanyId_idx` (`targetCompanyId`),
-  KEY `notifications_category_idx` (`category`),
-  KEY `notifications_startDate_idx` (`startDate`),
-  KEY `notifications_endDate_idx` (`endDate`),
-  KEY `notifications_createdById_idx` (`createdById`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
--- ==================== API KEY MANAGEMENT ====================
-
-CREATE TABLE IF NOT EXISTS `api_keys` (
-  `id` VARCHAR(191) NOT NULL,
-  `keyHash` VARCHAR(191) NOT NULL,
-  `plainKeyEncrypted` VARCHAR(500) NULL,
-  `sKey` VARCHAR(500) NULL,
-  `name` VARCHAR(191) NULL,
-  `companyId` VARCHAR(191) NOT NULL,
-  `requestedById` VARCHAR(191) NOT NULL,
-  `generatedById` VARCHAR(191) NULL,
-  `status` VARCHAR(191) NOT NULL DEFAULT 'pending',
-  `expiresAt` DATETIME(3) NULL,
-  `lastUsedAt` DATETIME(3) NULL,
-  `requestDate` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `approvedAt` DATETIME(3) NULL,
-  `revokedAt` DATETIME(3) NULL,
-  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `api_keys_keyHash_key` (`keyHash`),
-  KEY `api_keys_companyId_idx` (`companyId`),
-  KEY `api_keys_requestedById_idx` (`requestedById`),
-  KEY `api_keys_status_idx` (`status`),
-  KEY `api_keys_expiresAt_idx` (`expiresAt`),
-  KEY `api_keys_keyHash_idx` (`keyHash`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
-SAVEPOINT sp_system_tables_created;
-
--- ==================== CURRENCY MANAGEMENT ====================
-
-CREATE TABLE IF NOT EXISTS `currency_exchange_rates` (
-  `id` VARCHAR(191) NOT NULL,
-  `fromCurrency` VARCHAR(191) NOT NULL,
-  `toCurrency` VARCHAR(191) NOT NULL,
-  `rate` DECIMAL(10,6) NOT NULL,
-  `effectiveDate` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `source` VARCHAR(191) NULL,
-  `companyId` VARCHAR(191) NULL,
-  `isActive` BOOLEAN NOT NULL DEFAULT TRUE,
-  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `curr_exch_rates_unique` (`fromCurrency`, `toCurrency`, `effectiveDate`, `companyId`),
-  KEY `curr_exch_rates_from_to_idx` (`fromCurrency`, `toCurrency`),
-  KEY `curr_exch_rates_company_idx` (`companyId`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
-CREATE TABLE IF NOT EXISTS `currencies` (
-  `id` VARCHAR(191) NOT NULL,
-  `code` VARCHAR(191) NOT NULL,
-  `name` VARCHAR(191) NOT NULL,
-  `symbol` VARCHAR(191) NOT NULL,
-  `country` VARCHAR(191) NULL,
-  `countryCode` VARCHAR(191) NULL,
-  `isActive` BOOLEAN NOT NULL DEFAULT TRUE,
-  `isDefault` BOOLEAN NOT NULL DEFAULT FALSE,
-  `companyId` VARCHAR(191) NULL,
-  `isEnabled` BOOLEAN NOT NULL DEFAULT TRUE,
-  `displayOrder` INT NOT NULL DEFAULT 0,
-  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `currencies_code_companyId_key` (`code`, `companyId`),
-  KEY `currencies_code_idx` (`code`),
-  KEY `currencies_companyId_idx` (`companyId`),
-  KEY `currencies_isActive_idx` (`isActive`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
--- ==================== PAYROLL CONFIGURATION ====================
-
-CREATE TABLE IF NOT EXISTS `payroll_configurations` (
-  `id` VARCHAR(191) NOT NULL,
-  `countryCode` VARCHAR(191) NOT NULL,
-  `countryName` VARCHAR(191) NOT NULL,
-  `companyId` VARCHAR(191) NULL,
-  `taxBrackets` JSON NULL,
-  `taxRate` DECIMAL(5,2) NULL,
-  `socialSecurityRate` DECIMAL(5,2) NULL,
-  `insuranceRate` DECIMAL(5,2) NULL,
-  `standardHousingAllowance` DECIMAL(10,2) NULL,
-  `standardTransportAllowance` DECIMAL(10,2) NULL,
-  `standardMedicalAllowance` DECIMAL(10,2) NULL,
-  `standardWorkingHours` INT NULL DEFAULT 40,
-  `overtimeMultiplier` DECIMAL(5,2) NULL DEFAULT 1.5,
-  `settings` JSON NULL,
-  `isActive` BOOLEAN NOT NULL DEFAULT TRUE,
-  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `payroll_config_country_comp_key` (`countryCode`, `companyId`),
-  KEY `payroll_config_country_idx` (`countryCode`),
-  KEY `payroll_config_company_idx` (`companyId`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
-CREATE TABLE IF NOT EXISTS `payroll_templates` (
-  `id` VARCHAR(191) NOT NULL,
-  `name` VARCHAR(191) NOT NULL,
-  `description` TEXT NULL,
-  `countryCode` VARCHAR(191) NULL,
-  `companyId` VARCHAR(191) NULL,
-  `structure` JSON NOT NULL,
-  `isDefault` BOOLEAN NOT NULL DEFAULT FALSE,
-  `isActive` BOOLEAN NOT NULL DEFAULT TRUE,
-  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `payroll_tmpl_company_idx` (`companyId`),
-  KEY `payroll_tmpl_country_idx` (`countryCode`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
--- ==================== KANBAN BOARDS ====================
-
-CREATE TABLE IF NOT EXISTS `kanban_boards` (
-  `id` VARCHAR(191) NOT NULL,
-  `name` VARCHAR(191) NOT NULL,
-  `description` TEXT NULL,
-  `type` VARCHAR(191) NOT NULL,
-  `companyId` VARCHAR(191) NOT NULL,
-  `createdById` VARCHAR(191) NOT NULL,
-  `isPublic` BOOLEAN NOT NULL DEFAULT FALSE,
-  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `kanban_boards_companyId_idx` (`companyId`),
-  KEY `kanban_boards_type_idx` (`type`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
-CREATE TABLE IF NOT EXISTS `kanban_columns` (
-  `id` VARCHAR(191) NOT NULL,
-  `boardId` VARCHAR(191) NOT NULL,
-  `name` VARCHAR(191) NOT NULL,
-  `order` INT NOT NULL,
-  `color` VARCHAR(191) NULL,
-  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `kanban_columns_boardId_idx` (`boardId`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
-CREATE TABLE IF NOT EXISTS `kanban_cards` (
-  `id` VARCHAR(191) NOT NULL,
-  `boardId` VARCHAR(191) NOT NULL,
-  `columnId` VARCHAR(191) NOT NULL,
-  `title` VARCHAR(191) NOT NULL,
-  `description` TEXT NULL,
-  `order` INT NOT NULL,
-  `dueDate` DATETIME(3) NULL,
-  `assignedToId` VARCHAR(191) NULL,
-  `createdById` VARCHAR(191) NOT NULL,
-  `metadata` JSON NULL,
-  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `kanban_cards_boardId_idx` (`boardId`),
-  KEY `kanban_cards_columnId_idx` (`columnId`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
--- ==================== CUSTOM DASHBOARDS ====================
-
-CREATE TABLE IF NOT EXISTS `dashboards` (
-  `id` VARCHAR(191) NOT NULL,
-  `name` VARCHAR(191) NOT NULL,
-  `description` TEXT NULL,
-  `companyId` VARCHAR(191) NULL,
-  `isDefault` BOOLEAN NOT NULL DEFAULT FALSE,
-  `isTemplate` BOOLEAN NOT NULL DEFAULT FALSE,
-  `layout` JSON NULL,
-  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `dashboards_companyId_idx` (`companyId`),
-  KEY `dashboards_isTemplate_idx` (`isTemplate`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
-CREATE TABLE IF NOT EXISTS `dashboard_widgets` (
-  `id` VARCHAR(191) NOT NULL,
-  `dashboardId` VARCHAR(191) NOT NULL,
-  `userId` VARCHAR(191) NULL,
-  `type` VARCHAR(191) NOT NULL,
-  `title` VARCHAR(191) NOT NULL,
-  `config` JSON NOT NULL,
-  `position` JSON NULL,
-  `size` JSON NULL,
-  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `dashboard_widgets_dashboardId_idx` (`dashboardId`),
-  KEY `dashboard_widgets_userId_idx` (`userId`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
--- ==================== MASTER DATA ====================
-
-CREATE TABLE IF NOT EXISTS `activity_sources` (
-  `id` VARCHAR(191) NOT NULL,
-  `name` VARCHAR(191) NOT NULL,
-  `description` TEXT NULL,
-  `companyId` VARCHAR(191) NOT NULL,
-  `isActive` BOOLEAN NOT NULL DEFAULT TRUE,
-  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `activity_sources_companyId_name_key` (`companyId`, `name`),
-  KEY `activity_sources_companyId_idx` (`companyId`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
-CREATE TABLE IF NOT EXISTS `statuses` (
-  `id` VARCHAR(191) NOT NULL,
-  `name` VARCHAR(191) NOT NULL,
-  `type` VARCHAR(191) NOT NULL,
-  `color` VARCHAR(191) NULL,
-  `order` INT NOT NULL DEFAULT 0,
-  `companyId` VARCHAR(191) NOT NULL,
-  `isActive` BOOLEAN NOT NULL DEFAULT TRUE,
-  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `statuses_companyId_type_name_key` (`companyId`, `type`, `name`),
-  KEY `statuses_companyId_idx` (`companyId`),
-  KEY `statuses_type_idx` (`type`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
--- ==================== CUSTOM FIELDS ====================
-
-CREATE TABLE IF NOT EXISTS `custom_fields` (
-  `id` VARCHAR(191) NOT NULL,
-  `name` VARCHAR(191) NOT NULL,
-  `label` VARCHAR(191) NOT NULL,
-  `type` VARCHAR(191) NOT NULL,
-  `entityType` VARCHAR(191) NOT NULL,
-  `options` JSON NULL,
-  `isRequired` BOOLEAN NOT NULL DEFAULT FALSE,
-  `order` INT NOT NULL DEFAULT 0,
-  `companyId` VARCHAR(191) NOT NULL,
-  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `custom_fields_companyId_entityType_name_key` (`companyId`, `entityType`, `name`),
-  KEY `custom_fields_companyId_idx` (`companyId`),
-  KEY `custom_fields_entityType_idx` (`entityType`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
-CREATE TABLE IF NOT EXISTS `lead_custom_fields` (
-  `id` VARCHAR(191) NOT NULL,
-  `leadId` VARCHAR(191) NOT NULL,
-  `customFieldId` VARCHAR(191) NOT NULL,
-  `value` TEXT NULL,
-  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `lead_custom_fields_leadId_customFieldId_key` (`leadId`, `customFieldId`),
-  KEY `lead_custom_fields_leadId_idx` (`leadId`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
-CREATE TABLE IF NOT EXISTS `contact_custom_fields` (
-  `id` VARCHAR(191) NOT NULL,
-  `contactId` VARCHAR(191) NOT NULL,
-  `customFieldId` VARCHAR(191) NOT NULL,
-  `value` TEXT NULL,
-  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `contact_custom_fields_contactId_customFieldId_key` (`contactId`, `customFieldId`),
-  KEY `contact_custom_fields_contactId_idx` (`contactId`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
-CREATE TABLE IF NOT EXISTS `account_custom_fields` (
-  `id` VARCHAR(191) NOT NULL,
-  `accountId` VARCHAR(191) NOT NULL,
-  `customFieldId` VARCHAR(191) NOT NULL,
-  `value` TEXT NULL,
-  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `account_custom_fields_accountId_customFieldId_key` (`accountId`, `customFieldId`),
-  KEY `account_custom_fields_accountId_idx` (`accountId`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
-CREATE TABLE IF NOT EXISTS `deal_custom_fields` (
-  `id` VARCHAR(191) NOT NULL,
-  `dealId` VARCHAR(191) NOT NULL,
-  `customFieldId` VARCHAR(191) NOT NULL,
-  `value` TEXT NULL,
-  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `deal_custom_fields_dealId_customFieldId_key` (`dealId`, `customFieldId`),
-  KEY `deal_custom_fields_dealId_idx` (`dealId`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
-CREATE TABLE IF NOT EXISTS `employee_custom_fields` (
-  `id` VARCHAR(191) NOT NULL,
-  `employeeId` VARCHAR(191) NOT NULL,
-  `customFieldId` VARCHAR(191) NOT NULL,
-  `value` TEXT NULL,
-  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `employee_custom_fields_employeeId_customFieldId_key` (`employeeId`, `customFieldId`),
-  KEY `employee_custom_fields_employeeId_idx` (`employeeId`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
--- ==================== IMPORT/EXPORT ====================
-
-CREATE TABLE IF NOT EXISTS `import_logs` (
-  `id` VARCHAR(191) NOT NULL,
-  `entityType` VARCHAR(191) NOT NULL,
-  `fileName` VARCHAR(191) NOT NULL,
-  `totalRows` INT NOT NULL,
-  `successRows` INT NOT NULL,
-  `failedRows` INT NOT NULL,
-  `errors` JSON NULL,
-  `status` VARCHAR(191) NOT NULL DEFAULT 'processing',
-  `companyId` VARCHAR(191) NOT NULL,
-  `userId` VARCHAR(191) NOT NULL,
-  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `import_logs_companyId_idx` (`companyId`),
-  KEY `import_logs_userId_idx` (`userId`),
-  KEY `import_logs_entityType_idx` (`entityType`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
-CREATE TABLE IF NOT EXISTS `export_logs` (
-  `id` VARCHAR(191) NOT NULL,
-  `entityType` VARCHAR(191) NOT NULL,
-  `fileName` VARCHAR(191) NOT NULL,
-  `filters` JSON NULL,
-  `format` VARCHAR(191) NOT NULL DEFAULT 'xlsx',
-  `status` VARCHAR(191) NOT NULL DEFAULT 'processing',
-  `filePath` VARCHAR(191) NULL,
-  `companyId` VARCHAR(191) NOT NULL,
-  `userId` VARCHAR(191) NOT NULL,
-  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `export_logs_companyId_idx` (`companyId`),
-  KEY `export_logs_userId_idx` (`userId`),
-  KEY `export_logs_entityType_idx` (`entityType`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
--- ==================== EDIT LOG / AUDIT TRAIL ====================
-
-CREATE TABLE IF NOT EXISTS `edit_logs` (
-  `id` VARCHAR(191) NOT NULL,
-  `entityType` VARCHAR(191) NOT NULL,
-  `entityId` VARCHAR(191) NOT NULL,
-  `action` VARCHAR(191) NOT NULL,
-  `fieldName` VARCHAR(191) NULL,
-  `oldValue` TEXT NULL,
-  `newValue` TEXT NULL,
-  `changes` JSON NULL,
-  `ipAddress` VARCHAR(191) NULL,
-  `userAgent` VARCHAR(191) NULL,
-  `companyId` VARCHAR(191) NOT NULL,
-  `userId` VARCHAR(191) NOT NULL,
-  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  PRIMARY KEY (`id`),
-  KEY `edit_logs_companyId_idx` (`companyId`),
-  KEY `edit_logs_userId_idx` (`userId`),
-  KEY `edit_logs_entityType_idx` (`entityType`),
-  KEY `edit_logs_entityId_idx` (`entityId`),
-  KEY `edit_logs_entityType_entityId_idx` (`entityType`, `entityId`),
-  KEY `edit_logs_createdAt_idx` (`createdAt`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
--- ==================== ADVANCED CRM MODULES ====================
-
--- Campaign Management
+-- Campaign
 CREATE TABLE IF NOT EXISTS `campaigns` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `name` VARCHAR(191) NOT NULL,
-  `description` TEXT NULL,
+  `description` TEXT,
   `type` VARCHAR(191) NOT NULL DEFAULT 'email',
   `status` VARCHAR(191) NOT NULL DEFAULT 'draft',
   `startDate` DATETIME(3) NOT NULL,
   `endDate` DATETIME(3) NOT NULL,
-  `budget` DECIMAL(10,2) NULL,
+  `budget` DECIMAL(10, 2),
   `currency` VARCHAR(191) NOT NULL DEFAULT 'AED',
-  `actualCost` DECIMAL(10,2) NULL DEFAULT 0,
-  `expectedRevenue` DECIMAL(10,2) NULL,
-  `actualRevenue` DECIMAL(10,2) NULL DEFAULT 0,
-  `targetAudience` JSON NULL,
+  `actualCost` DECIMAL(10, 2) DEFAULT 0,
+  `expectedRevenue` DECIMAL(10, 2),
+  `actualRevenue` DECIMAL(10, 2) DEFAULT 0,
+  `targetAudience` JSON,
   `companyId` VARCHAR(191) NOT NULL,
   `createdById` VARCHAR(191) NOT NULL,
-  `leadId` VARCHAR(191) NULL,
-  `contactId` VARCHAR(191) NULL,
-  `accountId` VARCHAR(191) NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `campaigns_companyId_idx` (`companyId`),
-  KEY `campaigns_status_idx` (`status`),
-  KEY `campaigns_startDate_idx` (`startDate`),
-  KEY `campaigns_endDate_idx` (`endDate`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  `leadId` VARCHAR(191),
+  `contactId` VARCHAR(191),
+  `accountId` VARCHAR(191)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- CampaignMember
 CREATE TABLE IF NOT EXISTS `campaign_members` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `campaignId` VARCHAR(191) NOT NULL,
   `entityType` VARCHAR(191) NOT NULL,
   `entityId` VARCHAR(191) NOT NULL,
   `status` VARCHAR(191) NOT NULL DEFAULT 'subscribed',
-  `respondedAt` DATETIME(3) NULL,
+  `respondedAt` DATETIME(3),
   `companyId` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `campaign_members_campaignId_entityType_entityId_key` (`campaignId`, `entityType`, `entityId`),
-  KEY `campaign_members_companyId_idx` (`companyId`),
-  KEY `campaign_members_campaignId_idx` (`campaignId`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Sales Forecasting
+-- SalesForecast
 CREATE TABLE IF NOT EXISTS `sales_forecasts` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `name` VARCHAR(191) NOT NULL,
   `period` VARCHAR(191) NOT NULL,
   `startDate` DATETIME(3) NOT NULL,
   `endDate` DATETIME(3) NOT NULL,
   `forecastType` VARCHAR(191) NOT NULL DEFAULT 'revenue',
-  `target` DECIMAL(15,2) NOT NULL,
+  `target` DECIMAL(15, 2) NOT NULL,
   `currency` VARCHAR(191) NOT NULL DEFAULT 'AED',
-  `actual` DECIMAL(15,2) NULL DEFAULT 0,
-  `variance` DECIMAL(15,2) NULL,
+  `actual` DECIMAL(15, 2) DEFAULT 0,
+  `variance` DECIMAL(15, 2),
   `status` VARCHAR(191) NOT NULL DEFAULT 'draft',
   `companyId` VARCHAR(191) NOT NULL,
   `createdById` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `sales_forecasts_companyId_idx` (`companyId`),
-  KEY `sales_forecasts_period_idx` (`period`),
-  KEY `sales_forecasts_status_idx` (`status`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- SalesForecastItem
 CREATE TABLE IF NOT EXISTS `sales_forecast_items` (
-  `id` VARCHAR(191) NOT NULL,
-  `companyId` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `forecastId` VARCHAR(191) NOT NULL,
-  `userId` VARCHAR(191) NULL,
-  `territoryId` VARCHAR(191) NULL,
-  `category` VARCHAR(191) NULL,
-  `target` DECIMAL(15,2) NOT NULL,
-  `committed` DECIMAL(15,2) NULL,
-  `bestCase` DECIMAL(15,2) NULL,
-  `actual` DECIMAL(15,2) NULL DEFAULT 0,
+  `userId` VARCHAR(191),
+  `territoryId` VARCHAR(191),
+  `category` VARCHAR(191),
+  `target` DECIMAL(15, 2) NOT NULL,
+  `committed` DECIMAL(15, 2),
+  `bestCase` DECIMAL(15, 2),
+  `actual` DECIMAL(15, 2) DEFAULT 0,
+  `notes` TEXT,
+  `companyId` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `sales_forecast_items_forecastId_idx` (`forecastId`),
-  KEY `sales_forecast_items_companyId_idx` (`companyId`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- SalesForecastAdjustment
 CREATE TABLE IF NOT EXISTS `sales_forecast_adjustments` (
-  `id` VARCHAR(191) NOT NULL,
-  `companyId` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `forecastId` VARCHAR(191) NOT NULL,
+  `itemId` VARCHAR(191),
   `adjustmentType` VARCHAR(191) NOT NULL,
-  `amount` DECIMAL(15,2) NOT NULL,
-  `reason` TEXT NULL,
-  `createdById` VARCHAR(191) NOT NULL,
-  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  PRIMARY KEY (`id`),
-  KEY `sales_forecast_adjustments_forecastId_idx` (`forecastId`),
-  KEY `sales_forecast_adjustments_companyId_idx` (`companyId`)
+  `amount` DECIMAL(15, 2) NOT NULL,
+  `reason` TEXT,
+  `adjustedBy` VARCHAR(191) NOT NULL,
+  `companyId` VARCHAR(191) NOT NULL,
+  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Territory Management
+-- Territory
 CREATE TABLE IF NOT EXISTS `territories` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `name` VARCHAR(191) NOT NULL,
-  `description` TEXT NULL,
+  `code` VARCHAR(191),
+  `description` TEXT,
   `type` VARCHAR(191) NOT NULL DEFAULT 'geographic',
-  `region` VARCHAR(191) NULL,
-  `country` VARCHAR(191) NULL,
-  `state` VARCHAR(191) NULL,
-  `city` VARCHAR(191) NULL,
-  `postalCode` VARCHAR(191) NULL,
-  `isActive` BOOLEAN NOT NULL DEFAULT TRUE,
+  `parentId` VARCHAR(191),
+  `managerId` VARCHAR(191),
+  `isActive` BOOLEAN NOT NULL DEFAULT 1,
   `companyId` VARCHAR(191) NOT NULL,
-  `createdById` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `territories_companyId_idx` (`companyId`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- TerritoryAssignment
 CREATE TABLE IF NOT EXISTS `territory_assignments` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `territoryId` VARCHAR(191) NOT NULL,
-  `userId` VARCHAR(191) NOT NULL,
-  `role` VARCHAR(191) NOT NULL DEFAULT 'owner',
-  `startDate` DATETIME(3) NOT NULL,
-  `endDate` DATETIME(3) NULL,
+  `entityType` VARCHAR(191) NOT NULL,
+  `entityId` VARCHAR(191) NOT NULL,
+  `assignedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `assignedBy` VARCHAR(191),
   `companyId` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `territory_assignments_territoryId_idx` (`territoryId`),
-  KEY `territory_assignments_userId_idx` (`userId`),
-  KEY `territory_assignments_companyId_idx` (`companyId`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  `accountId` VARCHAR(191)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Partner Management
+-- Partner
 CREATE TABLE IF NOT EXISTS `partners` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `name` VARCHAR(191) NOT NULL,
   `type` VARCHAR(191) NOT NULL DEFAULT 'reseller',
-  `tier` VARCHAR(191) NULL,
+  `tier` VARCHAR(191),
   `status` VARCHAR(191) NOT NULL DEFAULT 'active',
-  `website` VARCHAR(191) NULL,
-  `email` VARCHAR(191) NULL,
-  `phone` VARCHAR(191) NULL,
-  `address` VARCHAR(191) NULL,
-  `city` VARCHAR(191) NULL,
-  `state` VARCHAR(191) NULL,
-  `country` VARCHAR(191) NULL,
-  `zipCode` VARCHAR(191) NULL,
-  `notes` TEXT NULL,
-  `accountId` VARCHAR(191) NULL,
+  `accountId` VARCHAR(191),
+  `partnerProgramId` VARCHAR(191),
+  `commissionRate` DECIMAL(5, 2),
+  `startDate` DATETIME(3) NOT NULL,
+  `endDate` DATETIME(3),
+  `notes` TEXT,
   `companyId` VARCHAR(191) NOT NULL,
   `createdById` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `partners_companyId_idx` (`companyId`),
-  KEY `partners_accountId_idx` (`accountId`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- PartnerProgram
 CREATE TABLE IF NOT EXISTS `partner_programs` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `name` VARCHAR(191) NOT NULL,
-  `description` TEXT NULL,
-  `type` VARCHAR(191) NOT NULL DEFAULT 'referral',
-  `commissionRate` DECIMAL(5,2) NULL,
-  `isActive` BOOLEAN NOT NULL DEFAULT TRUE,
+  `description` TEXT,
+  `type` VARCHAR(191) NOT NULL,
+  `commissionStructure` JSON,
+  `requirements` JSON,
+  `isActive` BOOLEAN NOT NULL DEFAULT 1,
   `companyId` VARCHAR(191) NOT NULL,
   `createdById` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `partner_programs_companyId_idx` (`companyId`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- PartnerReferral
 CREATE TABLE IF NOT EXISTS `partner_referrals` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `partnerId` VARCHAR(191) NOT NULL,
-  `programId` VARCHAR(191) NULL,
-  `dealId` VARCHAR(191) NULL,
-  `leadId` VARCHAR(191) NULL,
-  `contactId` VARCHAR(191) NULL,
+  `leadId` VARCHAR(191),
+  `dealId` VARCHAR(191),
+  `referralType` VARCHAR(191) NOT NULL DEFAULT 'lead',
   `status` VARCHAR(191) NOT NULL DEFAULT 'pending',
-  `commissionAmount` DECIMAL(10,2) NULL,
-  `commissionPaid` BOOLEAN NOT NULL DEFAULT FALSE,
-  `paidAt` DATETIME(3) NULL,
+  `commission` DECIMAL(10, 2),
+  `currency` VARCHAR(191) NOT NULL DEFAULT 'AED',
+  `paidAt` DATETIME(3),
+  `notes` TEXT,
   `companyId` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `partner_referrals_partnerId_idx` (`partnerId`),
-  KEY `partner_referrals_programId_idx` (`programId`),
-  KEY `partner_referrals_dealId_idx` (`dealId`),
-  KEY `partner_referrals_companyId_idx` (`companyId`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Contract Management
+-- Contract
 CREATE TABLE IF NOT EXISTS `contracts` (
-  `id` VARCHAR(191) NOT NULL,
-  `contractNumber` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
+  `contractNumber` VARCHAR(191) NOT NULL UNIQUE,
   `name` VARCHAR(191) NOT NULL,
-  `type` VARCHAR(191) NOT NULL DEFAULT 'service',
+  `type` VARCHAR(191) NOT NULL DEFAULT 'customer',
   `status` VARCHAR(191) NOT NULL DEFAULT 'draft',
   `startDate` DATETIME(3) NOT NULL,
   `endDate` DATETIME(3) NOT NULL,
-  `renewalDate` DATETIME(3) NULL,
-  `totalValue` DECIMAL(10,2) NOT NULL,
+  `renewalDate` DATETIME(3),
+  `value` DECIMAL(15, 2) NOT NULL,
   `currency` VARCHAR(191) NOT NULL DEFAULT 'AED',
-  `autoRenew` BOOLEAN NOT NULL DEFAULT FALSE,
-  `terms` TEXT NULL,
-  `accountId` VARCHAR(191) NULL,
-  `contactId` VARCHAR(191) NULL,
-  `dealId` VARCHAR(191) NULL,
+  `terms` TEXT,
+  `autoRenew` BOOLEAN NOT NULL DEFAULT 0,
+  `renewalTerm` VARCHAR(191),
+  `accountId` VARCHAR(191),
+  `contactId` VARCHAR(191),
+  `dealId` VARCHAR(191),
   `companyId` VARCHAR(191) NOT NULL,
   `createdById` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `contracts_contractNumber_key` (`contractNumber`),
-  KEY `contracts_companyId_idx` (`companyId`),
-  KEY `contracts_accountId_idx` (`accountId`),
-  KEY `contracts_status_idx` (`status`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- ContractLineItem
 CREATE TABLE IF NOT EXISTS `contract_line_items` (
-  `id` VARCHAR(191) NOT NULL,
-  `companyId` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `contractId` VARCHAR(191) NOT NULL,
-  `productId` VARCHAR(191) NOT NULL,
+  `productId` VARCHAR(191),
   `name` VARCHAR(191) NOT NULL,
-  `description` TEXT NULL,
-  `quantity` DECIMAL(10,2) NOT NULL,
-  `unitPrice` DECIMAL(10,2) NOT NULL,
-  `discount` DECIMAL(5,2) NULL DEFAULT 0,
-  `totalPrice` DECIMAL(10,2) NOT NULL,
+  `description` TEXT,
+  `quantity` DECIMAL(10, 2) NOT NULL,
+  `unitPrice` DECIMAL(10, 2) NOT NULL,
+  `discount` DECIMAL(5, 2) DEFAULT 0,
+  `totalPrice` DECIMAL(10, 2) NOT NULL,
+  `startDate` DATETIME(3),
+  `endDate` DATETIME(3),
+  `companyId` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `contract_line_items_contractId_idx` (`contractId`),
-  KEY `contract_line_items_productId_idx` (`productId`),
-  KEY `contract_line_items_companyId_idx` (`companyId`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- ContractRenewal
 CREATE TABLE IF NOT EXISTS `contract_renewals` (
-  `id` VARCHAR(191) NOT NULL,
-  `companyId` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `contractId` VARCHAR(191) NOT NULL,
+  `originalContractId` VARCHAR(191) NOT NULL,
   `renewalDate` DATETIME(3) NOT NULL,
   `newEndDate` DATETIME(3) NOT NULL,
-  `renewalValue` DECIMAL(10,2) NULL,
+  `value` DECIMAL(15, 2) NOT NULL,
+  `currency` VARCHAR(191) NOT NULL DEFAULT 'AED',
   `status` VARCHAR(191) NOT NULL DEFAULT 'pending',
-  `notes` TEXT NULL,
-  `createdById` VARCHAR(191) NOT NULL,
-  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `contract_renewals_contractId_idx` (`contractId`),
-  KEY `contract_renewals_companyId_idx` (`companyId`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
-CREATE TABLE IF NOT EXISTS `contract_amendments` (
-  `id` VARCHAR(191) NOT NULL,
+  `notes` TEXT,
   `companyId` VARCHAR(191) NOT NULL,
-  `contractId` VARCHAR(191) NOT NULL,
-  `amendmentDate` DATETIME(3) NOT NULL,
-  `amendmentType` VARCHAR(191) NOT NULL,
-  `description` TEXT NULL,
-  `changes` JSON NULL,
   `createdById` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `contract_amendments_contractId_idx` (`contractId`),
-  KEY `contract_amendments_companyId_idx` (`companyId`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Quote Management
+-- ContractAmendment
+CREATE TABLE IF NOT EXISTS `contract_amendments` (
+  `id` VARCHAR(191) PRIMARY KEY,
+  `contractId` VARCHAR(191) NOT NULL,
+  `amendmentType` VARCHAR(191) NOT NULL,
+  `description` TEXT,
+  `effectiveDate` DATETIME(3) NOT NULL,
+  `status` VARCHAR(191) NOT NULL DEFAULT 'pending',
+  `changes` JSON,
+  `companyId` VARCHAR(191) NOT NULL,
+  `createdById` VARCHAR(191) NOT NULL,
+  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Quote
 CREATE TABLE IF NOT EXISTS `quotes` (
-  `id` VARCHAR(191) NOT NULL,
-  `quoteNumber` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
+  `quoteNumber` VARCHAR(191) NOT NULL UNIQUE,
   `name` VARCHAR(191) NOT NULL,
   `status` VARCHAR(191) NOT NULL DEFAULT 'draft',
   `validUntil` DATETIME(3) NOT NULL,
-  `totalAmount` DECIMAL(10,2) NOT NULL,
+  `totalAmount` DECIMAL(10, 2) NOT NULL,
   `currency` VARCHAR(191) NOT NULL DEFAULT 'AED',
-  `discount` DECIMAL(5,2) NULL DEFAULT 0,
-  `tax` DECIMAL(10,2) NULL DEFAULT 0,
-  `finalAmount` DECIMAL(10,2) NOT NULL,
-  `terms` TEXT NULL,
-  `notes` TEXT NULL,
-  `accountId` VARCHAR(191) NULL,
-  `contactId` VARCHAR(191) NULL,
-  `dealId` VARCHAR(191) NULL,
-  `opportunityId` VARCHAR(191) NULL,
+  `discount` DECIMAL(5, 2) DEFAULT 0,
+  `tax` DECIMAL(10, 2) DEFAULT 0,
+  `finalAmount` DECIMAL(10, 2) NOT NULL,
+  `terms` TEXT,
+  `notes` TEXT,
+  `accountId` VARCHAR(191),
+  `contactId` VARCHAR(191),
+  `dealId` VARCHAR(191),
+  `opportunityId` VARCHAR(191),
   `companyId` VARCHAR(191) NOT NULL,
   `createdById` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `quotes_quoteNumber_key` (`quoteNumber`),
-  KEY `quotes_companyId_idx` (`companyId`),
-  KEY `quotes_accountId_idx` (`accountId`),
-  KEY `quotes_status_idx` (`status`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  `opportunity` VARCHAR(191)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- QuoteLineItem
 CREATE TABLE IF NOT EXISTS `quote_line_items` (
-  `id` VARCHAR(191) NOT NULL,
-  `companyId` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `quoteId` VARCHAR(191) NOT NULL,
-  `productId` VARCHAR(191) NOT NULL,
+  `productId` VARCHAR(191),
   `name` VARCHAR(191) NOT NULL,
-  `description` TEXT NULL,
-  `quantity` DECIMAL(10,2) NOT NULL,
-  `unitPrice` DECIMAL(10,2) NOT NULL,
-  `discount` DECIMAL(5,2) NULL DEFAULT 0,
-  `totalPrice` DECIMAL(10,2) NOT NULL,
-  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `quote_line_items_quoteId_idx` (`quoteId`),
-  KEY `quote_line_items_productId_idx` (`productId`),
-  KEY `quote_line_items_companyId_idx` (`companyId`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
-CREATE TABLE IF NOT EXISTS `quote_versions` (
-  `id` VARCHAR(191) NOT NULL,
+  `description` TEXT,
+  `quantity` DECIMAL(10, 2) NOT NULL,
+  `unitPrice` DECIMAL(10, 2) NOT NULL,
+  `discount` DECIMAL(5, 2) DEFAULT 0,
+  `totalPrice` DECIMAL(10, 2) NOT NULL,
   `companyId` VARCHAR(191) NOT NULL,
-  `quoteId` VARCHAR(191) NOT NULL,
-  `versionNumber` INT NOT NULL,
-  `status` VARCHAR(191) NOT NULL DEFAULT 'draft',
-  `totalAmount` DECIMAL(10,2) NOT NULL,
-  `changes` JSON NULL,
-  `createdById` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `quote_versions_quoteId_versionNumber_key` (`quoteId`, `versionNumber`),
-  KEY `quote_versions_quoteId_idx` (`quoteId`),
-  KEY `quote_versions_companyId_idx` (`companyId`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Opportunity Management
+-- QuoteVersion
+CREATE TABLE IF NOT EXISTS `quote_versions` (
+  `id` VARCHAR(191) PRIMARY KEY,
+  `quoteId` VARCHAR(191) NOT NULL,
+  `version` INT NOT NULL,
+  `changes` JSON,
+  `createdById` VARCHAR(191) NOT NULL,
+  `companyId` VARCHAR(191) NOT NULL,
+  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Opportunity
 CREATE TABLE IF NOT EXISTS `opportunities` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `name` VARCHAR(191) NOT NULL,
   `stage` VARCHAR(191) NOT NULL DEFAULT 'prospecting',
   `probability` INT NOT NULL DEFAULT 0,
-  `amount` DECIMAL(15,2) NOT NULL,
+  `amount` DECIMAL(15, 2) NOT NULL,
   `currency` VARCHAR(191) NOT NULL DEFAULT 'AED',
-  `expectedCloseDate` DATETIME(3) NULL,
-  `actualCloseDate` DATETIME(3) NULL,
-  `type` VARCHAR(191) NULL,
-  `source` VARCHAR(191) NULL,
-  `nextStep` TEXT NULL,
-  `description` TEXT NULL,
-  `accountId` VARCHAR(191) NULL,
-  `contactId` VARCHAR(191) NULL,
-  `leadId` VARCHAR(191) NULL,
-  `dealId` VARCHAR(191) NULL,
-  `quoteId` VARCHAR(191) NULL,
+  `expectedCloseDate` DATETIME(3),
+  `actualCloseDate` DATETIME(3),
+  `type` VARCHAR(191),
+  `source` VARCHAR(191),
+  `nextStep` TEXT,
+  `description` TEXT,
+  `accountId` VARCHAR(191),
+  `contactId` VARCHAR(191),
+  `leadId` VARCHAR(191),
+  `dealId` VARCHAR(191),
+  `quoteId` VARCHAR(191) UNIQUE,
   `companyId` VARCHAR(191) NOT NULL,
   `createdById` VARCHAR(191) NOT NULL,
-  `assignedToId` VARCHAR(191) NULL,
+  `assignedToId` VARCHAR(191),
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `opportunities_quoteId_key` (`quoteId`),
-  KEY `opportunities_companyId_idx` (`companyId`),
-  KEY `opportunities_stage_idx` (`stage`),
-  KEY `opportunities_assignedToId_idx` (`assignedToId`),
-  KEY `opportunities_expectedCloseDate_idx` (`expectedCloseDate`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- OpportunityProduct
 CREATE TABLE IF NOT EXISTS `opportunity_products` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `opportunityId` VARCHAR(191) NOT NULL,
   `productId` VARCHAR(191) NOT NULL,
-  `quantity` DECIMAL(10,2) NOT NULL,
-  `unitPrice` DECIMAL(10,2) NOT NULL,
-  `discount` DECIMAL(5,2) NULL DEFAULT 0,
-  `totalPrice` DECIMAL(10,2) NOT NULL,
+  `quantity` DECIMAL(10, 2) NOT NULL,
+  `unitPrice` DECIMAL(10, 2) NOT NULL,
+  `discount` DECIMAL(5, 2) DEFAULT 0,
+  `totalPrice` DECIMAL(10, 2) NOT NULL,
   `companyId` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `opportunity_products_opportunityId_productId_key` (`opportunityId`, `productId`),
-  KEY `opportunity_products_companyId_idx` (`companyId`),
-  KEY `opportunity_products_opportunityId_idx` (`opportunityId`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- OpportunityCompetitor
 CREATE TABLE IF NOT EXISTS `opportunity_competitors` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `opportunityId` VARCHAR(191) NOT NULL,
   `competitorName` VARCHAR(191) NOT NULL,
-  `strength` TEXT NULL,
-  `weakness` TEXT NULL,
+  `strength` TEXT,
+  `weakness` TEXT,
   `companyId` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `opportunity_competitors_companyId_idx` (`companyId`),
-  KEY `opportunity_competitors_opportunityId_idx` (`opportunityId`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Sales Order Management
+-- SalesOrder
 CREATE TABLE IF NOT EXISTS `sales_orders` (
-  `id` VARCHAR(191) NOT NULL,
-  `orderNumber` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
+  `orderNumber` VARCHAR(191) NOT NULL UNIQUE,
   `status` VARCHAR(191) NOT NULL DEFAULT 'draft',
   `orderDate` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `requiredDate` DATETIME(3) NULL,
-  `shippedDate` DATETIME(3) NULL,
-  `deliveredDate` DATETIME(3) NULL,
-  `totalAmount` DECIMAL(10,2) NOT NULL,
+  `requiredDate` DATETIME(3),
+  `shippedDate` DATETIME(3),
+  `deliveredDate` DATETIME(3),
+  `totalAmount` DECIMAL(10, 2) NOT NULL,
   `currency` VARCHAR(191) NOT NULL DEFAULT 'AED',
-  `discount` DECIMAL(5,2) NULL DEFAULT 0,
-  `tax` DECIMAL(10,2) NULL DEFAULT 0,
-  `shippingCost` DECIMAL(10,2) NULL DEFAULT 0,
-  `finalAmount` DECIMAL(10,2) NOT NULL,
-  `shippingAddress` TEXT NULL,
-  `billingAddress` TEXT NULL,
-  `paymentTerms` VARCHAR(191) NULL,
-  `notes` TEXT NULL,
-  `quoteId` VARCHAR(191) NULL,
-  `dealId` VARCHAR(191) NULL,
-  `opportunityId` VARCHAR(191) NULL,
-  `accountId` VARCHAR(191) NULL,
-  `contactId` VARCHAR(191) NULL,
+  `discount` DECIMAL(5, 2) DEFAULT 0,
+  `tax` DECIMAL(10, 2) DEFAULT 0,
+  `shippingCost` DECIMAL(10, 2) DEFAULT 0,
+  `finalAmount` DECIMAL(10, 2) NOT NULL,
+  `shippingAddress` TEXT,
+  `billingAddress` TEXT,
+  `paymentTerms` VARCHAR(191),
+  `notes` TEXT,
+  `quoteId` VARCHAR(191),
+  `dealId` VARCHAR(191),
+  `opportunityId` VARCHAR(191),
+  `accountId` VARCHAR(191),
+  `contactId` VARCHAR(191),
   `companyId` VARCHAR(191) NOT NULL,
   `createdById` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `sales_orders_orderNumber_key` (`orderNumber`),
-  KEY `sales_orders_companyId_idx` (`companyId`),
-  KEY `sales_orders_accountId_idx` (`accountId`),
-  KEY `sales_orders_status_idx` (`status`),
-  KEY `sales_orders_orderDate_idx` (`orderDate`),
-  KEY `sales_orders_orderNumber_idx` (`orderNumber`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- SalesOrderLineItem
 CREATE TABLE IF NOT EXISTS `sales_order_line_items` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `orderId` VARCHAR(191) NOT NULL,
   `productId` VARCHAR(191) NOT NULL,
   `name` VARCHAR(191) NOT NULL,
-  `description` TEXT NULL,
-  `quantity` DECIMAL(10,2) NOT NULL,
-  `unitPrice` DECIMAL(10,2) NOT NULL,
-  `discount` DECIMAL(5,2) NULL DEFAULT 0,
-  `totalPrice` DECIMAL(10,2) NOT NULL,
-  `shippedQuantity` DECIMAL(10,2) NULL DEFAULT 0,
+  `description` TEXT,
+  `quantity` DECIMAL(10, 2) NOT NULL,
+  `unitPrice` DECIMAL(10, 2) NOT NULL,
+  `discount` DECIMAL(5, 2) DEFAULT 0,
+  `totalPrice` DECIMAL(10, 2) NOT NULL,
+  `shippedQuantity` DECIMAL(10, 2) DEFAULT 0,
   `companyId` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `sales_order_line_items_companyId_idx` (`companyId`),
-  KEY `sales_order_line_items_orderId_idx` (`orderId`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Shipment Management
+-- Shipment
 CREATE TABLE IF NOT EXISTS `shipments` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `orderId` VARCHAR(191) NOT NULL,
-  `shipmentNumber` VARCHAR(191) NOT NULL,
-  `carrier` VARCHAR(191) NULL,
-  `trackingNumber` VARCHAR(191) NULL,
+  `shipmentNumber` VARCHAR(191) NOT NULL UNIQUE,
+  `carrier` VARCHAR(191),
+  `trackingNumber` VARCHAR(191),
   `status` VARCHAR(191) NOT NULL DEFAULT 'pending',
-  `shippedDate` DATETIME(3) NULL,
-  `deliveredDate` DATETIME(3) NULL,
-  `shippingAddress` TEXT NULL,
-  `notes` TEXT NULL,
+  `shippedDate` DATETIME(3),
+  `deliveredDate` DATETIME(3),
+  `shippingAddress` TEXT,
+  `notes` TEXT,
   `companyId` VARCHAR(191) NOT NULL,
   `createdById` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `shipments_shipmentNumber_key` (`shipmentNumber`),
-  KEY `shipments_companyId_idx` (`companyId`),
-  KEY `shipments_orderId_idx` (`orderId`),
-  KEY `shipments_status_idx` (`status`),
-  KEY `shipments_shipmentNumber_idx` (`shipmentNumber`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- ShipmentItem
 CREATE TABLE IF NOT EXISTS `shipment_items` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `shipmentId` VARCHAR(191) NOT NULL,
   `orderLineItemId` VARCHAR(191) NOT NULL,
-  `quantity` DECIMAL(10,2) NOT NULL,
+  `quantity` DECIMAL(10, 2) NOT NULL,
   `companyId` VARCHAR(191) NOT NULL,
-  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  PRIMARY KEY (`id`),
-  KEY `shipment_items_shipmentId_idx` (`shipmentId`),
-  KEY `shipment_items_orderLineItemId_idx` (`orderLineItemId`),
-  KEY `shipment_items_companyId_idx` (`companyId`)
+  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Case Management
+-- Case
 CREATE TABLE IF NOT EXISTS `cases` (
-  `id` VARCHAR(191) NOT NULL,
-  `caseNumber` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
+  `caseNumber` VARCHAR(191) NOT NULL UNIQUE,
   `subject` VARCHAR(191) NOT NULL,
-  `description` TEXT NULL,
-  `type` VARCHAR(191) NULL,
-  `status` VARCHAR(191) NOT NULL DEFAULT 'new',
+  `description` TEXT,
+  `type` VARCHAR(191),
   `priority` VARCHAR(191) NOT NULL DEFAULT 'medium',
-  `origin` VARCHAR(191) NULL,
-  `reason` VARCHAR(191) NULL,
-  `resolution` TEXT NULL,
-  `resolvedAt` DATETIME(3) NULL,
-  `accountId` VARCHAR(191) NULL,
-  `contactId` VARCHAR(191) NULL,
-  `productId` VARCHAR(191) NULL,
+  `status` VARCHAR(191) NOT NULL DEFAULT 'new',
+  `origin` VARCHAR(191),
+  `reason` VARCHAR(191),
+  `resolution` TEXT,
+  `resolvedAt` DATETIME(3),
+  `closedAt` DATETIME(3),
+  `accountId` VARCHAR(191),
+  `contactId` VARCHAR(191),
+  `productId` VARCHAR(191),
+  `assignedToId` VARCHAR(191),
   `companyId` VARCHAR(191) NOT NULL,
   `createdById` VARCHAR(191) NOT NULL,
-  `assignedToId` VARCHAR(191) NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `cases_caseNumber_key` (`caseNumber`),
-  KEY `cases_companyId_idx` (`companyId`),
-  KEY `cases_accountId_idx` (`accountId`),
-  KEY `cases_status_idx` (`status`),
-  KEY `cases_priority_idx` (`priority`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- CaseComment
 CREATE TABLE IF NOT EXISTS `case_comments` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `caseId` VARCHAR(191) NOT NULL,
   `comment` TEXT NOT NULL,
-  `isPublic` BOOLEAN NOT NULL DEFAULT TRUE,
+  `isPublic` BOOLEAN NOT NULL DEFAULT 1,
+  `isSolution` BOOLEAN NOT NULL DEFAULT 0,
+  `userId` VARCHAR(191) NOT NULL,
   `companyId` VARCHAR(191) NOT NULL,
-  `createdById` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `case_comments_caseId_idx` (`caseId`),
-  KEY `case_comments_companyId_idx` (`companyId`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE IF NOT EXISTS `case_histories` (
-  `id` VARCHAR(191) NOT NULL,
-  `caseId` VARCHAR(191) NOT NULL,
-  `fieldName` VARCHAR(191) NULL,
-  `oldValue` TEXT NULL,
-  `newValue` TEXT NULL,
-  `createdById` VARCHAR(191) NOT NULL,
-  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  PRIMARY KEY (`id`),
-  KEY `case_histories_caseId_idx` (`caseId`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
--- Lead Scoring & Routing
+-- LeadScoringRule
 CREATE TABLE IF NOT EXISTS `lead_scoring_rules` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `name` VARCHAR(191) NOT NULL,
-  `description` TEXT NULL,
-  `field` VARCHAR(191) NOT NULL,
-  `operator` VARCHAR(191) NOT NULL,
-  `value` VARCHAR(191) NOT NULL,
-  `score` INT NOT NULL,
-  `isActive` BOOLEAN NOT NULL DEFAULT TRUE,
-  `companyId` VARCHAR(191) NOT NULL,
-  `createdById` VARCHAR(191) NOT NULL,
-  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `lead_scoring_rules_companyId_idx` (`companyId`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
-CREATE TABLE IF NOT EXISTS `lead_routing_rules` (
-  `id` VARCHAR(191) NOT NULL,
-  `name` VARCHAR(191) NOT NULL,
-  `description` TEXT NULL,
+  `description` TEXT,
   `criteria` JSON NOT NULL,
-  `territoryId` VARCHAR(191) NULL,
-  `userId` VARCHAR(191) NULL,
-  `isActive` BOOLEAN NOT NULL DEFAULT TRUE,
+  `isActive` BOOLEAN NOT NULL DEFAULT 1,
   `priority` INT NOT NULL DEFAULT 0,
   `companyId` VARCHAR(191) NOT NULL,
   `createdById` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `lead_routing_rules_companyId_idx` (`companyId`),
-  KEY `lead_routing_rules_territoryId_idx` (`territoryId`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Account & Contact Relationships
+-- LeadRoutingRule
+CREATE TABLE IF NOT EXISTS `lead_routing_rules` (
+  `id` VARCHAR(191) PRIMARY KEY,
+  `name` VARCHAR(191) NOT NULL,
+  `description` TEXT,
+  `criteria` JSON NOT NULL,
+  `routingType` VARCHAR(191) NOT NULL DEFAULT 'round_robin',
+  `assignToId` VARCHAR(191),
+  `territoryId` VARCHAR(191),
+  `isActive` BOOLEAN NOT NULL DEFAULT 1,
+  `priority` INT NOT NULL DEFAULT 0,
+  `companyId` VARCHAR(191) NOT NULL,
+  `createdById` VARCHAR(191) NOT NULL,
+  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- AccountRelationship
 CREATE TABLE IF NOT EXISTS `account_relationships` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `accountId` VARCHAR(191) NOT NULL,
   `relatedAccountId` VARCHAR(191) NOT NULL,
   `relationshipType` VARCHAR(191) NOT NULL,
-  `description` TEXT NULL,
-  `isActive` BOOLEAN NOT NULL DEFAULT TRUE,
+  `description` TEXT,
+  `isActive` BOOLEAN NOT NULL DEFAULT 1,
   `companyId` VARCHAR(191) NOT NULL,
   `createdById` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `account_relationships_accountId_idx` (`accountId`),
-  KEY `account_relationships_relatedAccountId_idx` (`relatedAccountId`),
-  KEY `account_relationships_companyId_idx` (`companyId`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- ContactRelationship
 CREATE TABLE IF NOT EXISTS `contact_relationships` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `contactId` VARCHAR(191) NOT NULL,
   `relatedContactId` VARCHAR(191) NOT NULL,
   `relationshipType` VARCHAR(191) NOT NULL,
-  `description` TEXT NULL,
-  `isActive` BOOLEAN NOT NULL DEFAULT TRUE,
+  `description` TEXT,
+  `isActive` BOOLEAN NOT NULL DEFAULT 1,
   `companyId` VARCHAR(191) NOT NULL,
   `createdById` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `contact_relationships_contactId_idx` (`contactId`),
-  KEY `contact_relationships_relatedContactId_idx` (`relatedContactId`),
-  KEY `contact_relationships_companyId_idx` (`companyId`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Price Book Management
+-- PriceBook
 CREATE TABLE IF NOT EXISTS `price_books` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `name` VARCHAR(191) NOT NULL,
-  `description` TEXT NULL,
-  `isActive` BOOLEAN NOT NULL DEFAULT TRUE,
-  `isStandard` BOOLEAN NOT NULL DEFAULT FALSE,
-  `validFrom` DATETIME(3) NULL,
-  `validTo` DATETIME(3) NULL,
+  `description` TEXT,
+  `currency` VARCHAR(191) NOT NULL DEFAULT 'AED',
+  `isActive` BOOLEAN NOT NULL DEFAULT 1,
+  `isStandard` BOOLEAN NOT NULL DEFAULT 0,
+  `validFrom` DATETIME(3),
+  `validTo` DATETIME(3),
   `companyId` VARCHAR(191) NOT NULL,
   `createdById` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `price_books_companyId_idx` (`companyId`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- PriceBookEntry
 CREATE TABLE IF NOT EXISTS `price_book_entries` (
-  `id` VARCHAR(191) NOT NULL,
-  `companyId` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `priceBookId` VARCHAR(191) NOT NULL,
   `productId` VARCHAR(191) NOT NULL,
-  `unitPrice` DECIMAL(10,2) NOT NULL,
+  `unitPrice` DECIMAL(10, 2) NOT NULL,
   `currency` VARCHAR(191) NOT NULL DEFAULT 'AED',
-  `isActive` BOOLEAN NOT NULL DEFAULT TRUE,
+  `isActive` BOOLEAN NOT NULL DEFAULT 1,
+  `companyId` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `price_book_entries_priceBookId_productId_key` (`priceBookId`, `productId`),
-  KEY `price_book_entries_priceBookId_idx` (`priceBookId`),
-  KEY `price_book_entries_productId_idx` (`productId`),
-  KEY `price_book_entries_companyId_idx` (`companyId`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- PriceBookAssignment
 CREATE TABLE IF NOT EXISTS `price_book_assignments` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `priceBookId` VARCHAR(191) NOT NULL,
   `entityType` VARCHAR(191) NOT NULL,
   `entityId` VARCHAR(191) NOT NULL,
   `companyId` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `price_book_assignments_priceBookId_entityType_entityId_key` (`priceBookId`, `entityType`, `entityId`),
-  KEY `price_book_assignments_priceBookId_idx` (`priceBookId`),
-  KEY `price_book_assignments_companyId_idx` (`companyId`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  `accountId` VARCHAR(191)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Sales Process Management
+-- SalesProcess
 CREATE TABLE IF NOT EXISTS `sales_processes` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `name` VARCHAR(191) NOT NULL,
-  `description` TEXT NULL,
-  `isActive` BOOLEAN NOT NULL DEFAULT TRUE,
-  `isDefault` BOOLEAN NOT NULL DEFAULT FALSE,
+  `description` TEXT,
+  `entityType` VARCHAR(191) NOT NULL DEFAULT 'deal',
+  `isActive` BOOLEAN NOT NULL DEFAULT 1,
+  `isDefault` BOOLEAN NOT NULL DEFAULT 0,
   `companyId` VARCHAR(191) NOT NULL,
   `createdById` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `sales_processes_companyId_idx` (`companyId`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- SalesProcessStage
 CREATE TABLE IF NOT EXISTS `sales_process_stages` (
-  `id` VARCHAR(191) NOT NULL,
-  `companyId` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `processId` VARCHAR(191) NOT NULL,
   `name` VARCHAR(191) NOT NULL,
-  `description` TEXT NULL,
+  `description` TEXT,
   `order` INT NOT NULL,
   `probability` INT NOT NULL DEFAULT 0,
-  `isActive` BOOLEAN NOT NULL DEFAULT TRUE,
+  `isRequired` BOOLEAN NOT NULL DEFAULT 0,
+  `exitCriteria` JSON,
+  `companyId` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `sales_process_stages_processId_idx` (`processId`),
-  KEY `sales_process_stages_companyId_idx` (`companyId`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- CRM Analytics
+-- CrmReport
 CREATE TABLE IF NOT EXISTS `crm_reports` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `name` VARCHAR(191) NOT NULL,
-  `description` TEXT NULL,
   `type` VARCHAR(191) NOT NULL,
-  `config` JSON NOT NULL,
-  `isPublic` BOOLEAN NOT NULL DEFAULT FALSE,
+  `description` TEXT,
+  `filters` JSON,
+  `metrics` JSON,
+  `data` JSON,
+  `chartConfig` JSON,
+  `isPublic` BOOLEAN NOT NULL DEFAULT 0,
   `companyId` VARCHAR(191) NOT NULL,
   `createdById` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `crm_reports_companyId_idx` (`companyId`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- CrmDashboard
 CREATE TABLE IF NOT EXISTS `crm_dashboards` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `name` VARCHAR(191) NOT NULL,
-  `description` TEXT NULL,
-  `layout` JSON NULL,
-  `isPublic` BOOLEAN NOT NULL DEFAULT FALSE,
+  `description` TEXT,
+  `layout` JSON,
+  `isDefault` BOOLEAN NOT NULL DEFAULT 0,
+  `isPublic` BOOLEAN NOT NULL DEFAULT 0,
   `companyId` VARCHAR(191) NOT NULL,
   `createdById` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `crm_dashboards_companyId_idx` (`companyId`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- CrmDashboardWidget
 CREATE TABLE IF NOT EXISTS `crm_dashboard_widgets` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `dashboardId` VARCHAR(191) NOT NULL,
   `type` VARCHAR(191) NOT NULL,
   `title` VARCHAR(191) NOT NULL,
   `config` JSON NOT NULL,
-  `position` JSON NULL,
-  `size` JSON NULL,
+  `position` JSON,
+  `size` JSON,
   `companyId` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `crm_dashboard_widgets_dashboardId_idx` (`dashboardId`),
-  KEY `crm_dashboard_widgets_companyId_idx` (`companyId`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Social CRM
+-- SocialProfile
 CREATE TABLE IF NOT EXISTS `social_profiles` (
-  `id` VARCHAR(191) NOT NULL,
-  `platform` VARCHAR(191) NOT NULL,
-  `profileId` VARCHAR(191) NOT NULL,
-  `username` VARCHAR(191) NULL,
-  `displayName` VARCHAR(191) NULL,
-  `profileUrl` VARCHAR(191) NULL,
-  `avatarUrl` VARCHAR(191) NULL,
-  `bio` TEXT NULL,
-  `followerCount` INT NULL DEFAULT 0,
-  `followingCount` INT NULL DEFAULT 0,
-  `postCount` INT NULL DEFAULT 0,
-  `isVerified` BOOLEAN NOT NULL DEFAULT FALSE,
-  `lastSyncedAt` DATETIME(3) NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `entityType` VARCHAR(191) NOT NULL,
   `entityId` VARCHAR(191) NOT NULL,
-  `companyId` VARCHAR(191) NOT NULL,
-  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `social_profiles_platform_profileId_key` (`platform`, `profileId`),
-  KEY `social_profiles_companyId_idx` (`companyId`),
-  KEY `social_profiles_entityType_entityId_idx` (`entityType`, `entityId`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
-CREATE TABLE IF NOT EXISTS `social_interactions` (
-  `id` VARCHAR(191) NOT NULL,
-  `profileId` VARCHAR(191) NOT NULL,
-  `interactionType` VARCHAR(191) NOT NULL,
   `platform` VARCHAR(191) NOT NULL,
-  `content` TEXT NULL,
-  `url` VARCHAR(191) NULL,
-  `interactedAt` DATETIME(3) NOT NULL,
-  `metadata` JSON NULL,
+  `profileUrl` VARCHAR(191) NOT NULL,
+  `profileId` VARCHAR(191),
+  `username` VARCHAR(191),
+  `followers` INT DEFAULT 0,
+  `following` INT DEFAULT 0,
+  `posts` INT DEFAULT 0,
+  `isVerified` BOOLEAN NOT NULL DEFAULT 0,
+  `lastSyncedAt` DATETIME(3),
   `companyId` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  PRIMARY KEY (`id`),
-  KEY `social_interactions_profileId_idx` (`profileId`),
-  KEY `social_interactions_companyId_idx` (`companyId`),
-  KEY `social_interactions_interactedAt_idx` (`interactedAt`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  `leadId` VARCHAR(191),
+  `contactId` VARCHAR(191)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-SAVEPOINT sp_advanced_crm_tables_created;
+-- SocialInteraction
+CREATE TABLE IF NOT EXISTS `social_interactions` (
+  `id` VARCHAR(191) PRIMARY KEY,
+  `socialProfileId` VARCHAR(191) NOT NULL,
+  `type` VARCHAR(191) NOT NULL,
+  `content` TEXT,
+  `url` VARCHAR(191),
+  `postedAt` DATETIME(3) NOT NULL,
+  `engagement` JSON,
+  `sentiment` VARCHAR(191),
+  `companyId` VARCHAR(191) NOT NULL,
+  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- ==================== ADVANCED HRMS MODULES ====================
+-- Employee
+CREATE TABLE IF NOT EXISTS `employees` (
+  `id` VARCHAR(191) PRIMARY KEY,
+  `employeeId` VARCHAR(191) NOT NULL,
+  `firstName` VARCHAR(191) NOT NULL,
+  `lastName` VARCHAR(191) NOT NULL,
+  `email` VARCHAR(191) NOT NULL UNIQUE,
+  `phone` VARCHAR(191),
+  `mobile` VARCHAR(191),
+  `dateOfBirth` DATETIME(3),
+  `gender` VARCHAR(191),
+  `address` VARCHAR(191),
+  `city` VARCHAR(191),
+  `state` VARCHAR(191),
+  `country` VARCHAR(191),
+  `zipCode` VARCHAR(191),
+  `emergencyContactName` VARCHAR(191),
+  `emergencyContactPhone` VARCHAR(191),
+  `joiningDate` DATETIME(3) NOT NULL,
+  `leavingDate` DATETIME(3),
+  `status` VARCHAR(191) NOT NULL DEFAULT 'active',
+  `salary` DECIMAL(10, 2),
+  `annualLeaveBalance` DECIMAL(5, 2) NOT NULL DEFAULT 0,
+  `lastAccrualDate` DATETIME(3),
+  `userId` VARCHAR(191) UNIQUE,
+  `companyId` VARCHAR(191) NOT NULL,
+  `departmentId` VARCHAR(191),
+  `designationId` VARCHAR(191),
+  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  `position` VARCHAR(191)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Recruitment Management
-CREATE TABLE IF NOT EXISTS `job_requisitions` (
-  `id` VARCHAR(191) NOT NULL,
+-- Department
+CREATE TABLE IF NOT EXISTS `departments` (
+  `id` VARCHAR(191) PRIMARY KEY,
+  `name` VARCHAR(191) NOT NULL,
+  `code` VARCHAR(191),
+  `description` VARCHAR(191),
+  `companyId` VARCHAR(191) NOT NULL,
+  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Designation
+CREATE TABLE IF NOT EXISTS `designations` (
+  `id` VARCHAR(191) PRIMARY KEY,
+  `name` VARCHAR(191) NOT NULL,
+  `code` VARCHAR(191),
+  `description` VARCHAR(191),
+  `departmentId` VARCHAR(191),
+  `companyId` VARCHAR(191) NOT NULL,
+  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Attendance
+CREATE TABLE IF NOT EXISTS `attendances` (
+  `id` VARCHAR(191) PRIMARY KEY,
+  `date` DATE NOT NULL,
+  `checkIn` DATETIME(3),
+  `checkOut` DATETIME(3),
+  `breakDuration` INT NOT NULL DEFAULT 0,
+  `totalHours` DECIMAL(5, 2),
+  `status` VARCHAR(191) NOT NULL DEFAULT 'present',
+  `notes` VARCHAR(191),
+  `employeeId` VARCHAR(191) NOT NULL,
+  `companyId` VARCHAR(191) NOT NULL,
+  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- LeaveRequest
+CREATE TABLE IF NOT EXISTS `leave_requests` (
+  `id` VARCHAR(191) PRIMARY KEY,
+  `type` VARCHAR(191) NOT NULL,
+  `startDate` DATE NOT NULL,
+  `endDate` DATE NOT NULL,
+  `days` INT NOT NULL,
+  `reason` TEXT,
+  `status` VARCHAR(191) NOT NULL DEFAULT 'pending',
+  `approvedBy` VARCHAR(191),
+  `approvedAt` DATETIME(3),
+  `rejectionReason` TEXT,
+  `employeeId` VARCHAR(191) NOT NULL,
+  `companyId` VARCHAR(191) NOT NULL,
+  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- LeaveConfiguration
+CREATE TABLE IF NOT EXISTS `leave_configurations` (
+  `id` VARCHAR(191) PRIMARY KEY,
+  `companyId` VARCHAR(191) NOT NULL UNIQUE,
+  `annualLeaveAccrualRate` DECIMAL(4, 2) NOT NULL DEFAULT 2.5,
+  `annualLeaveMaxBalance` DECIMAL(5, 2),
+  `medicalCertLimit` INT NOT NULL DEFAULT 10,
+  `medicalNonCertLimit` INT NOT NULL DEFAULT 5,
+  `compOffEnabled` BOOLEAN NOT NULL DEFAULT 1,
+  `compOffValidityDays` INT,
+  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- LeaveType
+CREATE TABLE IF NOT EXISTS `leave_types` (
+  `id` VARCHAR(191) PRIMARY KEY,
+  `companyId` VARCHAR(191) NOT NULL,
+  `name` VARCHAR(191) NOT NULL,
+  `code` VARCHAR(191) NOT NULL,
+  `description` TEXT,
+  `limit` INT,
+  `limitPeriod` VARCHAR(191) NOT NULL DEFAULT 'year',
+  `requiresApproval` BOOLEAN NOT NULL DEFAULT 1,
+  `isActive` BOOLEAN NOT NULL DEFAULT 1,
+  `order` INT NOT NULL DEFAULT 0,
+  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Payroll
+CREATE TABLE IF NOT EXISTS `payrolls` (
+  `id` VARCHAR(191) PRIMARY KEY,
+  `month` INT NOT NULL,
+  `year` INT NOT NULL,
+  `basicSalary` DECIMAL(10, 2) NOT NULL,
+  `allowances` DECIMAL(10, 2) NOT NULL DEFAULT 0,
+  `deductions` DECIMAL(10, 2) NOT NULL DEFAULT 0,
+  `netSalary` DECIMAL(10, 2) NOT NULL,
+  `status` VARCHAR(191) NOT NULL DEFAULT 'draft',
+  `paidAt` DATETIME(3),
+  `notes` TEXT,
+  `employeeId` VARCHAR(191) NOT NULL,
+  `companyId` VARCHAR(191) NOT NULL,
+  `currency` VARCHAR(191) NOT NULL DEFAULT 'AED',
+  `exchangeRate` DECIMAL(10, 6),
+  `overtimeHours` DECIMAL(10, 2),
+  `overtimePay` DECIMAL(10, 2),
+  `bonus` DECIMAL(10, 2),
+  `commission` DECIMAL(10, 2),
+  `grossSalary` DECIMAL(10, 2),
+  `taxAmount` DECIMAL(10, 2),
+  `insuranceAmount` DECIMAL(10, 2),
+  `otherDeductions` DECIMAL(10, 2),
+  `housingAllowance` DECIMAL(10, 2),
+  `transportAllowance` DECIMAL(10, 2),
+  `medicalAllowance` DECIMAL(10, 2),
+  `otherAllowances` DECIMAL(10, 2),
+  `payrollTemplateId` VARCHAR(191),
+  `countryCode` VARCHAR(191),
+  `isScheduled` BOOLEAN NOT NULL DEFAULT 0,
+  `scheduledAt` DATETIME(3),
+  `isAutoProcessed` BOOLEAN NOT NULL DEFAULT 0,
+  `autoProcessedAt` DATETIME(3),
+  `isPaymentScheduled` BOOLEAN NOT NULL DEFAULT 0,
+  `paymentScheduledAt` DATETIME(3),
+  `isAutoPaid` BOOLEAN NOT NULL DEFAULT 0,
+  `autoPaidAt` DATETIME(3),
+  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- PayrollTransaction
+CREATE TABLE IF NOT EXISTS `payroll_transactions` (
+  `id` VARCHAR(191) PRIMARY KEY,
+  `payrollId` VARCHAR(191) NOT NULL,
+  `transactionType` VARCHAR(191) NOT NULL,
+  `transactionId` VARCHAR(191) NOT NULL,
+  `amount` DECIMAL(10, 2),
+  `notes` TEXT,
+  `companyId` VARCHAR(191) NOT NULL,
+  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- CurrencyExchangeRate
+CREATE TABLE IF NOT EXISTS `currency_exchange_rates` (
+  `id` VARCHAR(191) PRIMARY KEY,
+  `fromCurrency` VARCHAR(191) NOT NULL,
+  `toCurrency` VARCHAR(191) NOT NULL,
+  `rate` DECIMAL(10, 6) NOT NULL,
+  `effectiveDate` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `source` VARCHAR(191),
+  `companyId` VARCHAR(191),
+  `isActive` BOOLEAN NOT NULL DEFAULT 1,
+  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Currency
+CREATE TABLE IF NOT EXISTS `currencies` (
+  `id` VARCHAR(191) PRIMARY KEY,
+  `code` VARCHAR(191) NOT NULL,
+  `name` VARCHAR(191) NOT NULL,
+  `symbol` VARCHAR(191) NOT NULL,
+  `country` VARCHAR(191),
+  `countryCode` VARCHAR(191),
+  `isActive` BOOLEAN NOT NULL DEFAULT 1,
+  `isDefault` BOOLEAN NOT NULL DEFAULT 0,
+  `companyId` VARCHAR(191),
+  `isEnabled` BOOLEAN NOT NULL DEFAULT 1,
+  `displayOrder` INT NOT NULL DEFAULT 0,
+  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- PayrollConfiguration
+CREATE TABLE IF NOT EXISTS `payroll_configurations` (
+  `id` VARCHAR(191) PRIMARY KEY,
+  `countryCode` VARCHAR(191) NOT NULL,
+  `countryName` VARCHAR(191) NOT NULL,
+  `companyId` VARCHAR(191),
+  `taxBrackets` JSON,
+  `taxRate` DECIMAL(5, 2),
+  `socialSecurityRate` DECIMAL(5, 2),
+  `insuranceRate` DECIMAL(5, 2),
+  `standardHousingAllowance` DECIMAL(10, 2),
+  `standardTransportAllowance` DECIMAL(10, 2),
+  `standardMedicalAllowance` DECIMAL(10, 2),
+  `standardWorkingHours` INT DEFAULT 40,
+  `overtimeMultiplier` DECIMAL(5, 2) DEFAULT 1.5,
+  `settings` JSON,
+  `isActive` BOOLEAN NOT NULL DEFAULT 1,
+  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- PayrollTemplate
+CREATE TABLE IF NOT EXISTS `payroll_templates` (
+  `id` VARCHAR(191) PRIMARY KEY,
+  `name` VARCHAR(191) NOT NULL,
+  `description` TEXT,
+  `countryCode` VARCHAR(191),
+  `companyId` VARCHAR(191),
+  `structure` JSON NOT NULL,
+  `isDefault` BOOLEAN NOT NULL DEFAULT 0,
+  `isActive` BOOLEAN NOT NULL DEFAULT 1,
+  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Invoice
+CREATE TABLE IF NOT EXISTS `invoices` (
+  `id` VARCHAR(191) PRIMARY KEY,
+  `invoiceNumber` VARCHAR(191) NOT NULL UNIQUE,
+  `companyId` VARCHAR(191) NOT NULL,
+  `customerCompanyId` VARCHAR(191),
+  `orderId` VARCHAR(191),
+  `amount` DECIMAL(10, 2) NOT NULL,
+  `tax` DECIMAL(10, 2) NOT NULL DEFAULT 0,
+  `totalAmount` DECIMAL(10, 2) NOT NULL,
+  `currency` VARCHAR(191) NOT NULL DEFAULT 'AED',
+  `status` VARCHAR(191) NOT NULL DEFAULT 'draft',
+  `dueDate` DATETIME(3) NOT NULL,
+  `paidDate` DATETIME(3),
+  `description` TEXT,
+  `items` JSON,
+  `createdById` VARCHAR(191) NOT NULL,
+  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Payment
+CREATE TABLE IF NOT EXISTS `payments` (
+  `id` VARCHAR(191) PRIMARY KEY,
+  `invoiceId` VARCHAR(191) NOT NULL,
+  `amount` DECIMAL(10, 2) NOT NULL,
+  `currency` VARCHAR(191) NOT NULL DEFAULT 'AED',
+  `method` VARCHAR(191) NOT NULL,
+  `transactionId` VARCHAR(191),
+  `status` VARCHAR(191) NOT NULL DEFAULT 'pending',
+  `paidAt` DATETIME(3),
+  `notes` TEXT,
+  `userId` VARCHAR(191) NOT NULL,
+  `companyId` VARCHAR(191) NOT NULL,
+  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- KanbanBoard
+CREATE TABLE IF NOT EXISTS `kanban_boards` (
+  `id` VARCHAR(191) PRIMARY KEY,
+  `name` VARCHAR(191) NOT NULL,
+  `description` VARCHAR(191),
+  `type` VARCHAR(191) NOT NULL,
+  `companyId` VARCHAR(191) NOT NULL,
+  `createdById` VARCHAR(191) NOT NULL,
+  `isPublic` BOOLEAN NOT NULL DEFAULT 0,
+  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- KanbanColumn
+CREATE TABLE IF NOT EXISTS `kanban_columns` (
+  `id` VARCHAR(191) PRIMARY KEY,
+  `boardId` VARCHAR(191) NOT NULL,
+  `name` VARCHAR(191) NOT NULL,
+  `order` INT NOT NULL,
+  `color` VARCHAR(191),
+  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- KanbanCard
+CREATE TABLE IF NOT EXISTS `kanban_cards` (
+  `id` VARCHAR(191) PRIMARY KEY,
+  `boardId` VARCHAR(191) NOT NULL,
+  `columnId` VARCHAR(191) NOT NULL,
   `title` VARCHAR(191) NOT NULL,
-  `departmentId` VARCHAR(191) NULL,
-  `designationId` VARCHAR(191) NULL,
-  `jobProfileId` VARCHAR(191) NULL,
-  `positionId` VARCHAR(191) NULL,
-  `description` TEXT NULL,
-  `requirements` TEXT NULL,
-  `responsibilities` TEXT NULL,
-  `location` VARCHAR(191) NULL,
-  `employmentType` VARCHAR(191) NULL,
-  `salaryRangeMin` DECIMAL(10,2) NULL,
-  `salaryRangeMax` DECIMAL(10,2) NULL,
+  `description` TEXT,
+  `order` INT NOT NULL,
+  `dueDate` DATETIME(3),
+  `assignedToId` VARCHAR(191),
+  `createdById` VARCHAR(191) NOT NULL,
+  `metadata` JSON,
+  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  `deal` VARCHAR(191)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Dashboard
+CREATE TABLE IF NOT EXISTS `dashboards` (
+  `id` VARCHAR(191) PRIMARY KEY,
+  `name` VARCHAR(191) NOT NULL,
+  `description` VARCHAR(191),
+  `companyId` VARCHAR(191),
+  `isDefault` BOOLEAN NOT NULL DEFAULT 0,
+  `isTemplate` BOOLEAN NOT NULL DEFAULT 0,
+  `layout` JSON,
+  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- DashboardWidget
+CREATE TABLE IF NOT EXISTS `dashboard_widgets` (
+  `id` VARCHAR(191) PRIMARY KEY,
+  `dashboardId` VARCHAR(191) NOT NULL,
+  `userId` VARCHAR(191),
+  `type` VARCHAR(191) NOT NULL,
+  `title` VARCHAR(191) NOT NULL,
+  `config` JSON NOT NULL,
+  `position` JSON,
+  `size` JSON,
+  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ActivitySource
+CREATE TABLE IF NOT EXISTS `activity_sources` (
+  `id` VARCHAR(191) PRIMARY KEY,
+  `name` VARCHAR(191) NOT NULL,
+  `description` VARCHAR(191),
+  `companyId` VARCHAR(191) NOT NULL,
+  `isActive` BOOLEAN NOT NULL DEFAULT 1,
+  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Status
+CREATE TABLE IF NOT EXISTS `statuses` (
+  `id` VARCHAR(191) PRIMARY KEY,
+  `name` VARCHAR(191) NOT NULL,
+  `type` VARCHAR(191) NOT NULL,
+  `color` VARCHAR(191),
+  `order` INT NOT NULL DEFAULT 0,
+  `companyId` VARCHAR(191) NOT NULL,
+  `isActive` BOOLEAN NOT NULL DEFAULT 1,
+  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- CustomField
+CREATE TABLE IF NOT EXISTS `custom_fields` (
+  `id` VARCHAR(191) PRIMARY KEY,
+  `name` VARCHAR(191) NOT NULL,
+  `label` VARCHAR(191) NOT NULL,
+  `type` VARCHAR(191) NOT NULL,
+  `entityType` VARCHAR(191) NOT NULL,
+  `options` JSON,
+  `isRequired` BOOLEAN NOT NULL DEFAULT 0,
+  `order` INT NOT NULL DEFAULT 0,
+  `companyId` VARCHAR(191) NOT NULL,
+  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- LeadCustomField
+CREATE TABLE IF NOT EXISTS `lead_custom_fields` (
+  `id` VARCHAR(191) PRIMARY KEY,
+  `leadId` VARCHAR(191) NOT NULL,
+  `customFieldId` VARCHAR(191) NOT NULL,
+  `value` TEXT,
+  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ContactCustomField
+CREATE TABLE IF NOT EXISTS `contact_custom_fields` (
+  `id` VARCHAR(191) PRIMARY KEY,
+  `contactId` VARCHAR(191) NOT NULL,
+  `customFieldId` VARCHAR(191) NOT NULL,
+  `value` TEXT,
+  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- AccountCustomField
+CREATE TABLE IF NOT EXISTS `account_custom_fields` (
+  `id` VARCHAR(191) PRIMARY KEY,
+  `accountId` VARCHAR(191) NOT NULL,
+  `customFieldId` VARCHAR(191) NOT NULL,
+  `value` TEXT,
+  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- DealCustomField
+CREATE TABLE IF NOT EXISTS `deal_custom_fields` (
+  `id` VARCHAR(191) PRIMARY KEY,
+  `dealId` VARCHAR(191) NOT NULL,
+  `customFieldId` VARCHAR(191) NOT NULL,
+  `value` TEXT,
+  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- EmployeeCustomField
+CREATE TABLE IF NOT EXISTS `employee_custom_fields` (
+  `id` VARCHAR(191) PRIMARY KEY,
+  `employeeId` VARCHAR(191) NOT NULL,
+  `customFieldId` VARCHAR(191) NOT NULL,
+  `value` TEXT,
+  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ImportLog
+CREATE TABLE IF NOT EXISTS `import_logs` (
+  `id` VARCHAR(191) PRIMARY KEY,
+  `entityType` VARCHAR(191) NOT NULL,
+  `fileName` VARCHAR(191) NOT NULL,
+  `totalRows` INT NOT NULL,
+  `successRows` INT NOT NULL,
+  `failedRows` INT NOT NULL,
+  `errors` JSON,
+  `status` VARCHAR(191) NOT NULL DEFAULT 'processing',
+  `companyId` VARCHAR(191) NOT NULL,
+  `userId` VARCHAR(191) NOT NULL,
+  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ExportLog
+CREATE TABLE IF NOT EXISTS `export_logs` (
+  `id` VARCHAR(191) PRIMARY KEY,
+  `entityType` VARCHAR(191) NOT NULL,
+  `fileName` VARCHAR(191) NOT NULL,
+  `filters` JSON,
+  `format` VARCHAR(191) NOT NULL DEFAULT 'xlsx',
+  `status` VARCHAR(191) NOT NULL DEFAULT 'processing',
+  `filePath` VARCHAR(191),
+  `companyId` VARCHAR(191) NOT NULL,
+  `userId` VARCHAR(191) NOT NULL,
+  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- EditLog
+CREATE TABLE IF NOT EXISTS `edit_logs` (
+  `id` VARCHAR(191) PRIMARY KEY,
+  `entityType` VARCHAR(191) NOT NULL,
+  `entityId` VARCHAR(191) NOT NULL,
+  `action` VARCHAR(191) NOT NULL,
+  `fieldName` VARCHAR(191),
+  `oldValue` TEXT,
+  `newValue` TEXT,
+  `changes` JSON,
+  `ipAddress` VARCHAR(191),
+  `userAgent` VARCHAR(191),
+  `companyId` VARCHAR(191) NOT NULL,
+  `userId` VARCHAR(191) NOT NULL,
+  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Notification
+CREATE TABLE IF NOT EXISTS `notifications` (
+  `id` VARCHAR(191) PRIMARY KEY,
+  `title` VARCHAR(191) NOT NULL,
+  `message` TEXT NOT NULL,
+  `type` VARCHAR(191) NOT NULL DEFAULT 'info',
+  `category` VARCHAR(191) NOT NULL DEFAULT 'general',
+  `priority` VARCHAR(191) NOT NULL DEFAULT 'normal',
+  `isActive` BOOLEAN NOT NULL DEFAULT 1,
+  `isGlobal` BOOLEAN NOT NULL DEFAULT 0,
+  `startDate` DATETIME(3),
+  `endDate` DATETIME(3),
+  `targetCompanyId` VARCHAR(191),
+  `createdById` VARCHAR(191) NOT NULL,
+  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ApiKey
+CREATE TABLE IF NOT EXISTS `api_keys` (
+  `id` VARCHAR(191) PRIMARY KEY,
+  `keyHash` VARCHAR(191) NOT NULL UNIQUE,
+  `plainKeyEncrypted` VARCHAR(191),
+  `sKey` VARCHAR(191),
+  `name` VARCHAR(191),
+  `companyId` VARCHAR(191) NOT NULL,
+  `requestedById` VARCHAR(191) NOT NULL,
+  `generatedById` VARCHAR(191),
+  `status` VARCHAR(191) NOT NULL DEFAULT 'pending',
+  `expiresAt` DATETIME(3),
+  `lastUsedAt` DATETIME(3),
+  `requestDate` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `approvedAt` DATETIME(3),
+  `revokedAt` DATETIME(3),
+  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- JobRequisition
+CREATE TABLE IF NOT EXISTS `job_requisitions` (
+  `id` VARCHAR(191) PRIMARY KEY,
+  `title` VARCHAR(191) NOT NULL,
+  `departmentId` VARCHAR(191),
+  `designationId` VARCHAR(191),
+  `jobProfileId` VARCHAR(191),
+  `positionId` VARCHAR(191),
+  `description` TEXT,
+  `requirements` TEXT,
+  `responsibilities` TEXT,
+  `location` VARCHAR(191),
+  `employmentType` VARCHAR(191),
+  `salaryRangeMin` DECIMAL(10, 2),
+  `salaryRangeMax` DECIMAL(10, 2),
   `currency` VARCHAR(191) NOT NULL DEFAULT 'AED',
   `status` VARCHAR(191) NOT NULL DEFAULT 'draft',
   `priority` VARCHAR(191) NOT NULL DEFAULT 'normal',
   `numberOfOpenings` INT NOT NULL DEFAULT 1,
   `filledPositions` INT NOT NULL DEFAULT 0,
-  `hiringManagerId` VARCHAR(191) NULL,
-  `recruiterId` VARCHAR(191) NULL,
-  `postedDate` DATETIME(3) NULL,
-  `closedDate` DATETIME(3) NULL,
+  `hiringManagerId` VARCHAR(191),
+  `recruiterId` VARCHAR(191),
+  `postedDate` DATETIME(3),
+  `closedDate` DATETIME(3),
   `companyId` VARCHAR(191) NOT NULL,
   `createdById` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `job_requisitions_companyId_idx` (`companyId`),
-  KEY `job_requisitions_status_idx` (`status`),
-  KEY `job_requisitions_hiringManagerId_idx` (`hiringManagerId`),
-  KEY `job_requisitions_recruiterId_idx` (`recruiterId`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- JobPosting
 CREATE TABLE IF NOT EXISTS `job_postings` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `requisitionId` VARCHAR(191) NOT NULL,
   `title` VARCHAR(191) NOT NULL,
-  `description` TEXT NULL,
-  `location` VARCHAR(191) NULL,
-  `employmentType` VARCHAR(191) NULL,
-  `salaryRange` VARCHAR(191) NULL,
+  `description` TEXT,
+  `location` VARCHAR(191),
+  `employmentType` VARCHAR(191),
+  `salaryRange` VARCHAR(191),
   `status` VARCHAR(191) NOT NULL DEFAULT 'draft',
-  `publishDate` DATETIME(3) NULL,
-  `closeDate` DATETIME(3) NULL,
-  `postingChannels` JSON NULL,
-  `externalUrl` VARCHAR(191) NULL,
+  `publishDate` DATETIME(3),
+  `closeDate` DATETIME(3),
+  `postingChannels` JSON,
+  `externalUrl` VARCHAR(191),
   `views` INT NOT NULL DEFAULT 0,
   `applications` INT NOT NULL DEFAULT 0,
   `companyId` VARCHAR(191) NOT NULL,
   `createdById` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `job_postings_companyId_idx` (`companyId`),
-  KEY `job_postings_requisitionId_idx` (`requisitionId`),
-  KEY `job_postings_status_idx` (`status`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Candidate
 CREATE TABLE IF NOT EXISTS `candidates` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `firstName` VARCHAR(191) NOT NULL,
   `lastName` VARCHAR(191) NOT NULL,
   `email` VARCHAR(191) NOT NULL,
-  `phone` VARCHAR(191) NULL,
-  `mobile` VARCHAR(191) NULL,
-  `address` VARCHAR(191) NULL,
-  `city` VARCHAR(191) NULL,
-  `state` VARCHAR(191) NULL,
-  `country` VARCHAR(191) NULL,
-  `zipCode` VARCHAR(191) NULL,
-  `linkedinUrl` VARCHAR(191) NULL,
-  `portfolioUrl` VARCHAR(191) NULL,
-  `resumeUrl` VARCHAR(191) NULL,
-  `coverLetterUrl` VARCHAR(191) NULL,
-  `source` VARCHAR(191) NULL,
+  `phone` VARCHAR(191),
+  `mobile` VARCHAR(191),
+  `address` VARCHAR(191),
+  `city` VARCHAR(191),
+  `state` VARCHAR(191),
+  `country` VARCHAR(191),
+  `zipCode` VARCHAR(191),
+  `linkedinUrl` VARCHAR(191),
+  `portfolioUrl` VARCHAR(191),
+  `resumeUrl` VARCHAR(191),
+  `coverLetterUrl` VARCHAR(191),
+  `source` VARCHAR(191),
   `status` VARCHAR(191) NOT NULL DEFAULT 'new',
-  `rating` INT NULL,
-  `notes` TEXT NULL,
-  `tags` JSON NULL,
+  `rating` INT,
+  `notes` TEXT,
+  `tags` JSON,
   `companyId` VARCHAR(191) NOT NULL,
   `createdById` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `candidates_companyId_idx` (`companyId`),
-  KEY `candidates_status_idx` (`status`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Application
 CREATE TABLE IF NOT EXISTS `applications` (
-  `id` VARCHAR(191) NOT NULL,
-  `candidateId` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `requisitionId` VARCHAR(191) NOT NULL,
-  `postingId` VARCHAR(191) NULL,
+  `postingId` VARCHAR(191),
+  `candidateId` VARCHAR(191) NOT NULL,
   `status` VARCHAR(191) NOT NULL DEFAULT 'applied',
+  `stage` VARCHAR(191),
+  `source` VARCHAR(191),
+  `resumeUrl` VARCHAR(191),
+  `coverLetterUrl` VARCHAR(191),
+  `notes` TEXT,
+  `rating` INT,
   `appliedDate` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `source` VARCHAR(191) NULL,
-  `notes` TEXT NULL,
   `companyId` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `applications_candidateId_idx` (`candidateId`),
-  KEY `applications_requisitionId_idx` (`requisitionId`),
-  KEY `applications_postingId_idx` (`postingId`),
-  KEY `applications_companyId_idx` (`companyId`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  `offer` VARCHAR(191)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Interview
 CREATE TABLE IF NOT EXISTS `interviews` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `applicationId` VARCHAR(191) NOT NULL,
-  `type` VARCHAR(191) NOT NULL DEFAULT 'phone',
+  `candidateId` VARCHAR(191) NOT NULL,
+  `type` VARCHAR(191) NOT NULL,
+  `stage` VARCHAR(191),
+  `scheduledAt` DATETIME(3) NOT NULL,
+  `duration` INT,
+  `location` VARCHAR(191),
+  `interviewers` JSON,
   `status` VARCHAR(191) NOT NULL DEFAULT 'scheduled',
-  `scheduledDate` DATETIME(3) NOT NULL,
-  `duration` INT NULL,
-  `location` VARCHAR(191) NULL,
-  `interviewerIds` JSON NULL,
-  `notes` TEXT NULL,
-  `rating` INT NULL,
+  `feedback` TEXT,
+  `rating` INT,
+  `recommendation` VARCHAR(191),
+  `notes` TEXT,
   `companyId` VARCHAR(191) NOT NULL,
   `createdById` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `interviews_applicationId_idx` (`applicationId`),
-  KEY `interviews_companyId_idx` (`companyId`),
-  KEY `interviews_scheduledDate_idx` (`scheduledDate`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- InterviewFeedback
 CREATE TABLE IF NOT EXISTS `interview_feedbacks` (
-  `id` VARCHAR(191) NOT NULL,
-  `companyId` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `interviewId` VARCHAR(191) NOT NULL,
   `interviewerId` VARCHAR(191) NOT NULL,
   `rating` INT NOT NULL,
-  `strengths` TEXT NULL,
-  `weaknesses` TEXT NULL,
-  `recommendation` VARCHAR(191) NULL,
-  `notes` TEXT NULL,
+  `feedback` TEXT,
+  `strengths` TEXT,
+  `weaknesses` TEXT,
+  `recommendation` VARCHAR(191),
+  `companyId` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `interview_feedbacks_interviewId_idx` (`interviewId`),
-  KEY `interview_feedbacks_companyId_idx` (`companyId`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Offer
 CREATE TABLE IF NOT EXISTS `offers` (
-  `id` VARCHAR(191) NOT NULL,
-  `applicationId` VARCHAR(191) NOT NULL,
-  `type` VARCHAR(191) NOT NULL DEFAULT 'full_time',
+  `id` VARCHAR(191) PRIMARY KEY,
+  `applicationId` VARCHAR(191) NOT NULL UNIQUE,
+  `candidateId` VARCHAR(191) NOT NULL,
   `position` VARCHAR(191) NOT NULL,
-  `departmentId` VARCHAR(191) NULL,
-  `designationId` VARCHAR(191) NULL,
+  `departmentId` VARCHAR(191),
+  `designationId` VARCHAR(191),
   `startDate` DATETIME(3) NOT NULL,
-  `salary` DECIMAL(10,2) NOT NULL,
+  `salary` DECIMAL(10, 2) NOT NULL,
   `currency` VARCHAR(191) NOT NULL DEFAULT 'AED',
-  `benefits` JSON NULL,
+  `benefits` JSON,
   `status` VARCHAR(191) NOT NULL DEFAULT 'pending',
-  `expiresAt` DATETIME(3) NULL,
-  `acceptedAt` DATETIME(3) NULL,
-  `declinedAt` DATETIME(3) NULL,
-  `notes` TEXT NULL,
+  `offerDate` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `expiryDate` DATETIME(3),
+  `sentDate` DATETIME(3),
+  `acceptedDate` DATETIME(3),
+  `rejectedDate` DATETIME(3),
+  `notes` TEXT,
   `companyId` VARCHAR(191) NOT NULL,
   `createdById` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `offers_applicationId_idx` (`applicationId`),
-  KEY `offers_companyId_idx` (`companyId`),
-  KEY `offers_status_idx` (`status`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  `employeeId` VARCHAR(191)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Onboarding & Offboarding
+-- OnboardingPlan
 CREATE TABLE IF NOT EXISTS `onboarding_plans` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `name` VARCHAR(191) NOT NULL,
-  `description` TEXT NULL,
-  `departmentId` VARCHAR(191) NULL,
-  `designationId` VARCHAR(191) NULL,
-  `isDefault` BOOLEAN NOT NULL DEFAULT FALSE,
-  `isActive` BOOLEAN NOT NULL DEFAULT TRUE,
+  `description` TEXT,
+  `departmentId` VARCHAR(191),
+  `designationId` VARCHAR(191),
+  `isDefault` BOOLEAN NOT NULL DEFAULT 0,
+  `isActive` BOOLEAN NOT NULL DEFAULT 1,
   `companyId` VARCHAR(191) NOT NULL,
   `createdById` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `onboarding_plans_companyId_idx` (`companyId`),
-  KEY `onboarding_plans_isDefault_idx` (`isDefault`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- OnboardingTask
 CREATE TABLE IF NOT EXISTS `onboarding_tasks` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `planId` VARCHAR(191) NOT NULL,
   `title` VARCHAR(191) NOT NULL,
-  `description` TEXT NULL,
+  `description` TEXT,
   `type` VARCHAR(191) NOT NULL DEFAULT 'task',
   `assigneeType` VARCHAR(191) NOT NULL DEFAULT 'employee',
-  `assigneeId` VARCHAR(191) NULL,
-  `dueDays` INT NULL,
-  `isRequired` BOOLEAN NOT NULL DEFAULT TRUE,
+  `assigneeId` VARCHAR(191),
+  `dueDays` INT,
+  `isRequired` BOOLEAN NOT NULL DEFAULT 1,
   `order` INT NOT NULL DEFAULT 0,
-  `formId` VARCHAR(191) NULL,
-  `documentTemplateId` VARCHAR(191) NULL,
-  `trainingId` VARCHAR(191) NULL,
+  `formId` VARCHAR(191),
+  `documentTemplateId` VARCHAR(191),
+  `trainingId` VARCHAR(191),
   `companyId` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `onboarding_tasks_companyId_idx` (`companyId`),
-  KEY `onboarding_tasks_planId_idx` (`planId`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- OnboardingInstance
 CREATE TABLE IF NOT EXISTS `onboarding_instances` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `employeeId` VARCHAR(191) NOT NULL,
   `planId` VARCHAR(191) NOT NULL,
   `startDate` DATETIME(3) NOT NULL,
-  `endDate` DATETIME(3) NULL,
+  `endDate` DATETIME(3),
   `status` VARCHAR(191) NOT NULL DEFAULT 'in_progress',
   `progress` INT NOT NULL DEFAULT 0,
-  `buddyId` VARCHAR(191) NULL,
-  `managerId` VARCHAR(191) NULL,
+  `buddyId` VARCHAR(191),
+  `managerId` VARCHAR(191),
   `companyId` VARCHAR(191) NOT NULL,
   `createdById` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `onboarding_instances_companyId_idx` (`companyId`),
-  KEY `onboarding_instances_employeeId_idx` (`employeeId`),
-  KEY `onboarding_instances_status_idx` (`status`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- OnboardingTaskInstance
 CREATE TABLE IF NOT EXISTS `onboarding_task_instances` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `instanceId` VARCHAR(191) NOT NULL,
   `taskId` VARCHAR(191) NOT NULL,
   `status` VARCHAR(191) NOT NULL DEFAULT 'pending',
-  `completedAt` DATETIME(3) NULL,
-  `notes` TEXT NULL,
-  `assigneeId` VARCHAR(191) NULL,
+  `completedAt` DATETIME(3),
+  `notes` TEXT,
+  `assigneeId` VARCHAR(191),
   `companyId` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `onboarding_task_instances_instanceId_taskId_key` (`instanceId`, `taskId`),
-  KEY `onboarding_task_instances_companyId_idx` (`companyId`),
-  KEY `onboarding_task_instances_instanceId_idx` (`instanceId`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- OnboardingDocument
 CREATE TABLE IF NOT EXISTS `onboarding_documents` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `instanceId` VARCHAR(191) NOT NULL,
   `name` VARCHAR(191) NOT NULL,
   `type` VARCHAR(191) NOT NULL,
   `fileUrl` VARCHAR(191) NOT NULL,
   `status` VARCHAR(191) NOT NULL DEFAULT 'pending',
-  `submittedAt` DATETIME(3) NULL,
-  `verifiedAt` DATETIME(3) NULL,
-  `verifiedBy` VARCHAR(191) NULL,
-  `notes` TEXT NULL,
+  `submittedAt` DATETIME(3),
+  `verifiedAt` DATETIME(3),
+  `verifiedBy` VARCHAR(191),
+  `notes` TEXT,
   `companyId` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `onboarding_documents_companyId_idx` (`companyId`),
-  KEY `onboarding_documents_instanceId_idx` (`instanceId`),
-  KEY `onboarding_documents_status_idx` (`status`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- OffboardingPlan
 CREATE TABLE IF NOT EXISTS `offboarding_plans` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `name` VARCHAR(191) NOT NULL,
-  `description` TEXT NULL,
-  `isDefault` BOOLEAN NOT NULL DEFAULT FALSE,
-  `isActive` BOOLEAN NOT NULL DEFAULT TRUE,
+  `description` TEXT,
+  `isDefault` BOOLEAN NOT NULL DEFAULT 0,
+  `isActive` BOOLEAN NOT NULL DEFAULT 1,
   `companyId` VARCHAR(191) NOT NULL,
   `createdById` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `offboarding_plans_companyId_idx` (`companyId`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- OffboardingTask
 CREATE TABLE IF NOT EXISTS `offboarding_tasks` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `planId` VARCHAR(191) NOT NULL,
   `title` VARCHAR(191) NOT NULL,
-  `description` TEXT NULL,
+  `description` TEXT,
   `type` VARCHAR(191) NOT NULL DEFAULT 'task',
   `assigneeType` VARCHAR(191) NOT NULL DEFAULT 'hr',
-  `assigneeId` VARCHAR(191) NULL,
-  `dueDays` INT NULL,
-  `isRequired` BOOLEAN NOT NULL DEFAULT TRUE,
+  `assigneeId` VARCHAR(191),
+  `dueDays` INT,
+  `isRequired` BOOLEAN NOT NULL DEFAULT 1,
   `order` INT NOT NULL DEFAULT 0,
   `companyId` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `offboarding_tasks_companyId_idx` (`companyId`),
-  KEY `offboarding_tasks_planId_idx` (`planId`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- OffboardingInstance
 CREATE TABLE IF NOT EXISTS `offboarding_instances` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `employeeId` VARCHAR(191) NOT NULL,
   `planId` VARCHAR(191) NOT NULL,
   `startDate` DATETIME(3) NOT NULL,
   `endDate` DATETIME(3) NOT NULL,
   `lastWorkingDate` DATETIME(3) NOT NULL,
-  `reason` VARCHAR(191) NULL,
+  `reason` VARCHAR(191),
   `status` VARCHAR(191) NOT NULL DEFAULT 'in_progress',
   `progress` INT NOT NULL DEFAULT 0,
-  `exitInterviewCompleted` BOOLEAN NOT NULL DEFAULT FALSE,
-  `exitInterviewNotes` TEXT NULL,
+  `exitInterviewCompleted` BOOLEAN NOT NULL DEFAULT 0,
+  `exitInterviewNotes` TEXT,
   `companyId` VARCHAR(191) NOT NULL,
   `createdById` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `offboarding_instances_companyId_idx` (`companyId`),
-  KEY `offboarding_instances_employeeId_idx` (`employeeId`),
-  KEY `offboarding_instances_status_idx` (`status`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- OffboardingTaskInstance
 CREATE TABLE IF NOT EXISTS `offboarding_task_instances` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `instanceId` VARCHAR(191) NOT NULL,
   `taskId` VARCHAR(191) NOT NULL,
   `status` VARCHAR(191) NOT NULL DEFAULT 'pending',
-  `completedAt` DATETIME(3) NULL,
-  `notes` TEXT NULL,
-  `assigneeId` VARCHAR(191) NULL,
+  `completedAt` DATETIME(3),
+  `notes` TEXT,
+  `assigneeId` VARCHAR(191),
   `companyId` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `offboarding_task_instances_instanceId_taskId_key` (`instanceId`, `taskId`),
-  KEY `offboarding_task_instances_companyId_idx` (`companyId`),
-  KEY `offboarding_task_instances_instanceId_idx` (`instanceId`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Performance & Goals
+-- PerformanceCycle
 CREATE TABLE IF NOT EXISTS `performance_cycles` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `name` VARCHAR(191) NOT NULL,
-  `description` TEXT NULL,
+  `description` TEXT,
   `startDate` DATETIME(3) NOT NULL,
   `endDate` DATETIME(3) NOT NULL,
   `status` VARCHAR(191) NOT NULL DEFAULT 'draft',
@@ -2460,947 +1999,801 @@ CREATE TABLE IF NOT EXISTS `performance_cycles` (
   `companyId` VARCHAR(191) NOT NULL,
   `createdById` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `performance_cycles_companyId_idx` (`companyId`),
-  KEY `performance_cycles_status_idx` (`status`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- PerformanceReview
 CREATE TABLE IF NOT EXISTS `performance_reviews` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `cycleId` VARCHAR(191) NOT NULL,
   `employeeId` VARCHAR(191) NOT NULL,
-  `reviewerId` VARCHAR(191) NULL,
+  `reviewerId` VARCHAR(191),
   `status` VARCHAR(191) NOT NULL DEFAULT 'draft',
-  `overallRating` DECIMAL(3,2) NULL,
-  `selfRating` DECIMAL(3,2) NULL,
-  `managerRating` DECIMAL(3,2) NULL,
-  `peerRatings` JSON NULL,
+  `overallRating` DECIMAL(3, 2),
+  `selfRating` DECIMAL(3, 2),
+  `managerRating` DECIMAL(3, 2),
+  `peerRatings` JSON,
   `startDate` DATETIME(3) NOT NULL,
-  `endDate` DATETIME(3) NULL,
-  `submittedAt` DATETIME(3) NULL,
-  `completedAt` DATETIME(3) NULL,
-  `feedback` TEXT NULL,
-  `strengths` TEXT NULL,
-  `weaknesses` TEXT NULL,
-  `developmentPlan` TEXT NULL,
+  `endDate` DATETIME(3),
+  `submittedAt` DATETIME(3),
+  `completedAt` DATETIME(3),
+  `feedback` TEXT,
+  `strengths` TEXT,
+  `weaknesses` TEXT,
+  `developmentPlan` TEXT,
   `companyId` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `performance_reviews_companyId_idx` (`companyId`),
-  KEY `performance_reviews_cycleId_idx` (`cycleId`),
-  KEY `performance_reviews_employeeId_idx` (`employeeId`),
-  KEY `performance_reviews_status_idx` (`status`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Competency
 CREATE TABLE IF NOT EXISTS `competencies` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `name` VARCHAR(191) NOT NULL,
-  `description` TEXT NULL,
-  `category` VARCHAR(191) NULL,
-  `level` INT NULL,
+  `description` TEXT,
+  `category` VARCHAR(191),
+  `level` INT,
   `companyId` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `competencies_companyId_idx` (`companyId`),
-  KEY `competencies_category_idx` (`category`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- PerformanceReviewCompetency
 CREATE TABLE IF NOT EXISTS `performance_review_competencies` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `reviewId` VARCHAR(191) NOT NULL,
   `competencyId` VARCHAR(191) NOT NULL,
-  `rating` DECIMAL(3,2) NOT NULL,
-  `comments` TEXT NULL,
+  `rating` DECIMAL(3, 2) NOT NULL,
+  `comments` TEXT,
   `companyId` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `performance_review_competencies_reviewId_competencyId_key` (`reviewId`, `competencyId`),
-  KEY `performance_review_competencies_companyId_idx` (`companyId`),
-  KEY `performance_review_competencies_reviewId_idx` (`reviewId`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Goal
 CREATE TABLE IF NOT EXISTS `goals` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `title` VARCHAR(191) NOT NULL,
-  `description` TEXT NULL,
+  `description` TEXT,
   `type` VARCHAR(191) NOT NULL DEFAULT 'individual',
-  `category` VARCHAR(191) NULL,
-  `targetValue` DECIMAL(10,2) NULL,
-  `currentValue` DECIMAL(10,2) NULL DEFAULT 0,
-  `unit` VARCHAR(191) NULL,
+  `category` VARCHAR(191),
+  `targetValue` DECIMAL(10, 2),
+  `currentValue` DECIMAL(10, 2) DEFAULT 0,
+  `unit` VARCHAR(191),
   `startDate` DATETIME(3) NOT NULL,
   `endDate` DATETIME(3) NOT NULL,
   `status` VARCHAR(191) NOT NULL DEFAULT 'not_started',
   `progress` INT NOT NULL DEFAULT 0,
   `priority` VARCHAR(191) NOT NULL DEFAULT 'medium',
-  `isPublic` BOOLEAN NOT NULL DEFAULT FALSE,
-  `employeeId` VARCHAR(191) NULL,
-  `teamId` VARCHAR(191) NULL,
-  `cycleId` VARCHAR(191) NULL,
-  `reviewId` VARCHAR(191) NULL,
-  `parentGoalId` VARCHAR(191) NULL,
+  `isPublic` BOOLEAN NOT NULL DEFAULT 0,
+  `employeeId` VARCHAR(191),
+  `teamId` VARCHAR(191),
+  `cycleId` VARCHAR(191),
+  `reviewId` VARCHAR(191),
+  `parentGoalId` VARCHAR(191),
   `companyId` VARCHAR(191) NOT NULL,
   `createdById` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `goals_companyId_idx` (`companyId`),
-  KEY `goals_employeeId_idx` (`employeeId`),
-  KEY `goals_status_idx` (`status`),
-  KEY `goals_startDate_idx` (`startDate`),
-  KEY `goals_endDate_idx` (`endDate`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- GoalUpdate
 CREATE TABLE IF NOT EXISTS `goal_updates` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `goalId` VARCHAR(191) NOT NULL,
-  `currentValue` DECIMAL(10,2) NULL,
-  `progress` INT NULL,
-  `notes` TEXT NULL,
+  `currentValue` DECIMAL(10, 2),
+  `progress` INT,
+  `notes` TEXT,
   `companyId` VARCHAR(191) NOT NULL,
   `createdById` VARCHAR(191) NOT NULL,
-  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  PRIMARY KEY (`id`),
-  KEY `goal_updates_companyId_idx` (`companyId`),
-  KEY `goal_updates_goalId_idx` (`goalId`)
+  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- GoalCheckIn
 CREATE TABLE IF NOT EXISTS `goal_check_ins` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `goalId` VARCHAR(191) NOT NULL,
   `status` VARCHAR(191) NOT NULL DEFAULT 'on_track',
   `progress` INT NOT NULL,
-  `notes` TEXT NULL,
-  `nextSteps` TEXT NULL,
+  `notes` TEXT,
+  `nextSteps` TEXT,
   `companyId` VARCHAR(191) NOT NULL,
   `createdById` VARCHAR(191) NOT NULL,
-  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  PRIMARY KEY (`id`),
-  KEY `goal_check_ins_companyId_idx` (`companyId`),
-  KEY `goal_check_ins_goalId_idx` (`goalId`)
+  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Learning Management
+-- Course
 CREATE TABLE IF NOT EXISTS `courses` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `title` VARCHAR(191) NOT NULL,
-  `description` TEXT NULL,
-  `category` VARCHAR(191) NULL,
-  `level` VARCHAR(191) NULL,
-  `duration` INT NULL,
-  `language` VARCHAR(191) NULL DEFAULT 'en',
-  `thumbnailUrl` VARCHAR(191) NULL,
-  `isPublished` BOOLEAN NOT NULL DEFAULT FALSE,
-  `isMandatory` BOOLEAN NOT NULL DEFAULT FALSE,
-  `passingScore` INT NULL,
-  `maxAttempts` INT NULL,
+  `description` TEXT,
+  `category` VARCHAR(191),
+  `level` VARCHAR(191),
+  `duration` INT,
+  `language` VARCHAR(191) DEFAULT 'en',
+  `thumbnailUrl` VARCHAR(191),
+  `isPublished` BOOLEAN NOT NULL DEFAULT 0,
+  `isMandatory` BOOLEAN NOT NULL DEFAULT 0,
+  `passingScore` INT,
+  `maxAttempts` INT,
   `companyId` VARCHAR(191) NOT NULL,
   `createdById` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `courses_companyId_idx` (`companyId`),
-  KEY `courses_category_idx` (`category`),
-  KEY `courses_isPublished_idx` (`isPublished`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- CourseModule
 CREATE TABLE IF NOT EXISTS `course_modules` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `courseId` VARCHAR(191) NOT NULL,
   `title` VARCHAR(191) NOT NULL,
-  `description` TEXT NULL,
+  `description` TEXT,
   `order` INT NOT NULL DEFAULT 0,
-  `duration` INT NULL,
+  `duration` INT,
   `contentType` VARCHAR(191) NOT NULL DEFAULT 'video',
-  `contentUrl` VARCHAR(191) NULL,
-  `contentText` TEXT NULL,
-  `isRequired` BOOLEAN NOT NULL DEFAULT TRUE,
+  `contentUrl` VARCHAR(191),
+  `contentText` TEXT,
+  `isRequired` BOOLEAN NOT NULL DEFAULT 1,
   `companyId` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `course_modules_companyId_idx` (`companyId`),
-  KEY `course_modules_courseId_idx` (`courseId`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Enrollment
 CREATE TABLE IF NOT EXISTS `enrollments` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `courseId` VARCHAR(191) NOT NULL,
   `employeeId` VARCHAR(191) NOT NULL,
   `status` VARCHAR(191) NOT NULL DEFAULT 'enrolled',
   `progress` INT NOT NULL DEFAULT 0,
   `enrolledAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `startedAt` DATETIME(3) NULL,
-  `completedAt` DATETIME(3) NULL,
-  `score` DECIMAL(5,2) NULL,
+  `startedAt` DATETIME(3),
+  `completedAt` DATETIME(3),
+  `score` DECIMAL(5, 2),
   `attempts` INT NOT NULL DEFAULT 0,
   `companyId` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `enrollments_companyId_idx` (`companyId`),
-  KEY `enrollments_courseId_idx` (`courseId`),
-  KEY `enrollments_employeeId_idx` (`employeeId`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  `certificate` VARCHAR(191)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- ModuleProgress
 CREATE TABLE IF NOT EXISTS `module_progresses` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `enrollmentId` VARCHAR(191) NOT NULL,
   `moduleId` VARCHAR(191) NOT NULL,
   `status` VARCHAR(191) NOT NULL DEFAULT 'not_started',
   `progress` INT NOT NULL DEFAULT 0,
-  `completedAt` DATETIME(3) NULL,
+  `startedAt` DATETIME(3),
+  `completedAt` DATETIME(3),
+  `timeSpent` INT NOT NULL DEFAULT 0,
   `companyId` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `module_progresses_enrollmentId_moduleId_key` (`enrollmentId`, `moduleId`),
-  KEY `module_progresses_companyId_idx` (`companyId`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Quiz
 CREATE TABLE IF NOT EXISTS `quizzes` (
-  `id` VARCHAR(191) NOT NULL,
-  `moduleId` VARCHAR(191) NULL,
-  `courseId` VARCHAR(191) NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
+  `moduleId` VARCHAR(191) NOT NULL,
   `title` VARCHAR(191) NOT NULL,
-  `description` TEXT NULL,
+  `description` TEXT,
   `passingScore` INT NOT NULL DEFAULT 70,
-  `timeLimit` INT NULL,
-  `maxAttempts` INT NULL,
-  `isRequired` BOOLEAN NOT NULL DEFAULT TRUE,
-  `companyId` VARCHAR(191) NOT NULL,
-  `createdById` VARCHAR(191) NOT NULL,
-  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `quizzes_companyId_idx` (`companyId`),
-  KEY `quizzes_moduleId_idx` (`moduleId`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
-CREATE TABLE IF NOT EXISTS `quiz_questions` (
-  `id` VARCHAR(191) NOT NULL,
-  `quizId` VARCHAR(191) NOT NULL,
-  `question` TEXT NOT NULL,
-  `type` VARCHAR(191) NOT NULL DEFAULT 'multiple_choice',
-  `options` JSON NULL,
-  `correctAnswer` VARCHAR(191) NULL,
-  `points` INT NOT NULL DEFAULT 1,
+  `timeLimit` INT,
+  `maxAttempts` INT NOT NULL DEFAULT 3,
   `order` INT NOT NULL DEFAULT 0,
   `companyId` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `quiz_questions_quizId_idx` (`quizId`),
-  KEY `quiz_questions_companyId_idx` (`companyId`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE IF NOT EXISTS `quiz_attempts` (
-  `id` VARCHAR(191) NOT NULL,
-  `enrollmentId` VARCHAR(191) NOT NULL,
+-- QuizQuestion
+CREATE TABLE IF NOT EXISTS `quiz_questions` (
+  `id` VARCHAR(191) PRIMARY KEY,
   `quizId` VARCHAR(191) NOT NULL,
-  `score` DECIMAL(5,2) NULL,
-  `passed` BOOLEAN NULL,
-  `startedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `completedAt` DATETIME(3) NULL,
-  `timeSpent` INT NULL,
+  `question` TEXT NOT NULL,
+  `type` VARCHAR(191) NOT NULL DEFAULT 'multiple_choice',
+  `options` JSON,
+  `correctAnswer` TEXT,
+  `points` INT NOT NULL DEFAULT 1,
+  `order` INT NOT NULL DEFAULT 0,
+  `explanation` TEXT,
   `companyId` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  PRIMARY KEY (`id`),
-  KEY `quiz_attempts_enrollmentId_idx` (`enrollmentId`),
-  KEY `quiz_attempts_quizId_idx` (`quizId`),
-  KEY `quiz_attempts_companyId_idx` (`companyId`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE IF NOT EXISTS `quiz_answers` (
-  `id` VARCHAR(191) NOT NULL,
+-- QuizAttempt
+CREATE TABLE IF NOT EXISTS `quiz_attempts` (
+  `id` VARCHAR(191) PRIMARY KEY,
+  `quizId` VARCHAR(191) NOT NULL,
+  `enrollmentId` VARCHAR(191) NOT NULL,
+  `score` DECIMAL(5, 2),
+  `percentage` DECIMAL(5, 2),
+  `passed` BOOLEAN,
+  `startedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `completedAt` DATETIME(3),
+  `timeSpent` INT,
   `companyId` VARCHAR(191) NOT NULL,
+  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- QuizAnswer
+CREATE TABLE IF NOT EXISTS `quiz_answers` (
+  `id` VARCHAR(191) PRIMARY KEY,
   `attemptId` VARCHAR(191) NOT NULL,
   `questionId` VARCHAR(191) NOT NULL,
-  `answer` TEXT NULL,
-  `isCorrect` BOOLEAN NULL,
-  `points` INT NULL DEFAULT 0,
-  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  PRIMARY KEY (`id`),
-  KEY `quiz_answers_attemptId_idx` (`attemptId`),
-  KEY `quiz_answers_questionId_idx` (`questionId`),
-  KEY `quiz_answers_companyId_idx` (`companyId`)
+  `answer` TEXT NOT NULL,
+  `isCorrect` BOOLEAN,
+  `points` DECIMAL(5, 2),
+  `companyId` VARCHAR(191) NOT NULL,
+  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Certificate
 CREATE TABLE IF NOT EXISTS `certificates` (
-  `id` VARCHAR(191) NOT NULL,
-  `enrollmentId` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
+  `enrollmentId` VARCHAR(191) NOT NULL UNIQUE,
   `courseId` VARCHAR(191) NOT NULL,
   `employeeId` VARCHAR(191) NOT NULL,
-  `certificateNumber` VARCHAR(191) NOT NULL,
+  `certificateNumber` VARCHAR(191) NOT NULL UNIQUE,
   `issuedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `expiresAt` DATETIME(3) NULL,
-  `fileUrl` VARCHAR(191) NULL,
+  `expiryDate` DATETIME(3),
+  `pdfUrl` VARCHAR(191),
   `companyId` VARCHAR(191) NOT NULL,
-  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `certificates_enrollmentId_key` (`enrollmentId`),
-  UNIQUE KEY `certificates_certificateNumber_key` (`certificateNumber`),
-  KEY `certificates_companyId_idx` (`companyId`),
-  KEY `certificates_courseId_idx` (`courseId`),
-  KEY `certificates_employeeId_idx` (`employeeId`)
+  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Succession & Development
+-- SuccessionPlan
 CREATE TABLE IF NOT EXISTS `succession_plans` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `name` VARCHAR(191) NOT NULL,
-  `description` TEXT NULL,
-  `positionId` VARCHAR(191) NULL,
-  `employeeId` VARCHAR(191) NULL,
+  `description` TEXT,
+  `positionId` VARCHAR(191),
+  `employeeId` VARCHAR(191),
   `status` VARCHAR(191) NOT NULL DEFAULT 'draft',
   `priority` VARCHAR(191) NOT NULL DEFAULT 'medium',
   `companyId` VARCHAR(191) NOT NULL,
   `createdById` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `succession_plans_companyId_idx` (`companyId`),
-  KEY `succession_plans_positionId_idx` (`positionId`),
-  KEY `succession_plans_employeeId_idx` (`employeeId`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- SuccessionCandidate
 CREATE TABLE IF NOT EXISTS `succession_candidates` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `planId` VARCHAR(191) NOT NULL,
   `employeeId` VARCHAR(191) NOT NULL,
   `readiness` VARCHAR(191) NOT NULL DEFAULT 'low',
   `potential` VARCHAR(191) NOT NULL DEFAULT 'medium',
   `risk` VARCHAR(191) NOT NULL DEFAULT 'low',
-  `notes` TEXT NULL,
+  `notes` TEXT,
   `companyId` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `succession_candidates_planId_employeeId_key` (`planId`, `employeeId`),
-  KEY `succession_candidates_companyId_idx` (`companyId`),
-  KEY `succession_candidates_planId_idx` (`planId`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- DevelopmentPlan
 CREATE TABLE IF NOT EXISTS `development_plans` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `employeeId` VARCHAR(191) NOT NULL,
   `title` VARCHAR(191) NOT NULL,
-  `description` TEXT NULL,
+  `description` TEXT,
   `type` VARCHAR(191) NOT NULL DEFAULT 'career',
   `startDate` DATETIME(3) NOT NULL,
   `endDate` DATETIME(3) NOT NULL,
   `status` VARCHAR(191) NOT NULL DEFAULT 'draft',
   `progress` INT NOT NULL DEFAULT 0,
-  `successionPlanId` VARCHAR(191) NULL,
+  `successionPlanId` VARCHAR(191),
   `companyId` VARCHAR(191) NOT NULL,
   `createdById` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `development_plans_companyId_idx` (`companyId`),
-  KEY `development_plans_employeeId_idx` (`employeeId`),
-  KEY `development_plans_status_idx` (`status`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- DevelopmentActivity
 CREATE TABLE IF NOT EXISTS `development_activities` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `planId` VARCHAR(191) NOT NULL,
   `title` VARCHAR(191) NOT NULL,
-  `description` TEXT NULL,
+  `description` TEXT,
   `type` VARCHAR(191) NOT NULL DEFAULT 'training',
   `status` VARCHAR(191) NOT NULL DEFAULT 'not_started',
-  `startDate` DATETIME(3) NULL,
-  `endDate` DATETIME(3) NULL,
-  `completedAt` DATETIME(3) NULL,
-  `notes` TEXT NULL,
+  `startDate` DATETIME(3),
+  `endDate` DATETIME(3),
+  `completedAt` DATETIME(3),
+  `notes` TEXT,
   `companyId` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `development_activities_companyId_idx` (`companyId`),
-  KEY `development_activities_planId_idx` (`planId`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- DevelopmentMilestone
 CREATE TABLE IF NOT EXISTS `development_milestones` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `planId` VARCHAR(191) NOT NULL,
   `title` VARCHAR(191) NOT NULL,
-  `description` TEXT NULL,
+  `description` TEXT,
   `targetDate` DATETIME(3) NOT NULL,
   `status` VARCHAR(191) NOT NULL DEFAULT 'pending',
-  `achievedAt` DATETIME(3) NULL,
+  `achievedAt` DATETIME(3),
   `companyId` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `development_milestones_companyId_idx` (`companyId`),
-  KEY `development_milestones_planId_idx` (`planId`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Mentorship
 CREATE TABLE IF NOT EXISTS `mentorships` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `mentorId` VARCHAR(191) NOT NULL,
   `menteeId` VARCHAR(191) NOT NULL,
   `status` VARCHAR(191) NOT NULL DEFAULT 'active',
   `startDate` DATETIME(3) NOT NULL,
-  `endDate` DATETIME(3) NULL,
-  `goals` TEXT NULL,
-  `notes` TEXT NULL,
+  `endDate` DATETIME(3),
+  `goals` TEXT,
+  `notes` TEXT,
   `companyId` VARCHAR(191) NOT NULL,
   `createdById` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `mentorships_mentorId_menteeId_key` (`mentorId`, `menteeId`),
-  KEY `mentorships_companyId_idx` (`companyId`),
-  KEY `mentorships_mentorId_idx` (`mentorId`),
-  KEY `mentorships_menteeId_idx` (`menteeId`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- MentorshipSession
 CREATE TABLE IF NOT EXISTS `mentorship_sessions` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `mentorshipId` VARCHAR(191) NOT NULL,
   `scheduledAt` DATETIME(3) NOT NULL,
-  `duration` INT NULL,
+  `duration` INT,
   `status` VARCHAR(191) NOT NULL DEFAULT 'scheduled',
-  `completedAt` DATETIME(3) NULL,
-  `notes` TEXT NULL,
-  `feedback` TEXT NULL,
+  `completedAt` DATETIME(3),
+  `notes` TEXT,
+  `feedback` TEXT,
   `companyId` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `mentorship_sessions_companyId_idx` (`companyId`),
-  KEY `mentorship_sessions_mentorshipId_idx` (`mentorshipId`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Compensation Management
+-- CompensationPlan
 CREATE TABLE IF NOT EXISTS `compensation_plans` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `name` VARCHAR(191) NOT NULL,
-  `description` TEXT NULL,
+  `description` TEXT,
   `type` VARCHAR(191) NOT NULL DEFAULT 'variable_pay',
   `status` VARCHAR(191) NOT NULL DEFAULT 'draft',
   `startDate` DATETIME(3) NOT NULL,
   `endDate` DATETIME(3) NOT NULL,
-  `eligibilityCriteria` JSON NULL,
-  `calculationMethod` VARCHAR(191) NULL,
+  `eligibilityCriteria` JSON,
+  `calculationMethod` VARCHAR(191),
   `companyId` VARCHAR(191) NOT NULL,
   `createdById` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `compensation_plans_companyId_idx` (`companyId`),
-  KEY `compensation_plans_status_idx` (`status`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- CompensationComponent
 CREATE TABLE IF NOT EXISTS `compensation_components` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `planId` VARCHAR(191) NOT NULL,
   `name` VARCHAR(191) NOT NULL,
-  `description` TEXT NULL,
+  `description` TEXT,
   `type` VARCHAR(191) NOT NULL,
-  `calculationMethod` VARCHAR(191) NULL,
-  `formula` TEXT NULL,
+  `calculationMethod` VARCHAR(191),
+  `formula` TEXT,
   `order` INT NOT NULL DEFAULT 0,
   `companyId` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `compensation_components_companyId_idx` (`companyId`),
-  KEY `compensation_components_planId_idx` (`planId`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- CompensationAllocation
 CREATE TABLE IF NOT EXISTS `compensation_allocations` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `planId` VARCHAR(191) NOT NULL,
-  `componentId` VARCHAR(191) NULL,
+  `componentId` VARCHAR(191),
   `employeeId` VARCHAR(191) NOT NULL,
-  `amount` DECIMAL(10,2) NOT NULL,
+  `amount` DECIMAL(10, 2) NOT NULL,
   `currency` VARCHAR(191) NOT NULL DEFAULT 'AED',
-  `percentage` DECIMAL(5,2) NULL,
+  `percentage` DECIMAL(5, 2),
   `status` VARCHAR(191) NOT NULL DEFAULT 'pending',
-  `approvedAt` DATETIME(3) NULL,
-  `paidAt` DATETIME(3) NULL,
-  `notes` TEXT NULL,
+  `approvedAt` DATETIME(3),
+  `paidAt` DATETIME(3),
+  `notes` TEXT,
   `companyId` VARCHAR(191) NOT NULL,
   `createdById` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `compensation_allocations_companyId_idx` (`companyId`),
-  KEY `compensation_allocations_employeeId_idx` (`employeeId`),
-  KEY `compensation_allocations_planId_idx` (`planId`),
-  KEY `compensation_allocations_status_idx` (`status`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- StockOption
 CREATE TABLE IF NOT EXISTS `stock_options` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `employeeId` VARCHAR(191) NOT NULL,
   `grantDate` DATETIME(3) NOT NULL,
   `vestingDate` DATETIME(3) NOT NULL,
-  `exerciseDate` DATETIME(3) NULL,
+  `exerciseDate` DATETIME(3),
   `numberOfShares` INT NOT NULL,
-  `exercisePrice` DECIMAL(10,2) NOT NULL,
-  `currentPrice` DECIMAL(10,2) NULL,
+  `exercisePrice` DECIMAL(10, 2) NOT NULL,
+  `currentPrice` DECIMAL(10, 2),
   `status` VARCHAR(191) NOT NULL DEFAULT 'granted',
-  `expiryDate` DATETIME(3) NULL,
-  `notes` TEXT NULL,
+  `expiryDate` DATETIME(3),
+  `notes` TEXT,
   `companyId` VARCHAR(191) NOT NULL,
   `createdById` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `stock_options_companyId_idx` (`companyId`),
-  KEY `stock_options_employeeId_idx` (`employeeId`),
-  KEY `stock_options_status_idx` (`status`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- TotalRewardsStatement
 CREATE TABLE IF NOT EXISTS `total_rewards_statements` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `employeeId` VARCHAR(191) NOT NULL,
   `year` INT NOT NULL,
-  `period` VARCHAR(191) NULL,
-  `baseSalary` DECIMAL(10,2) NOT NULL,
-  `variablePay` DECIMAL(10,2) NOT NULL DEFAULT 0,
-  `benefits` DECIMAL(10,2) NOT NULL DEFAULT 0,
-  `totalRewards` DECIMAL(10,2) NOT NULL,
+  `period` VARCHAR(191),
+  `baseSalary` DECIMAL(10, 2) NOT NULL,
+  `variablePay` DECIMAL(10, 2) NOT NULL DEFAULT 0,
+  `benefits` DECIMAL(10, 2) NOT NULL DEFAULT 0,
+  `totalRewards` DECIMAL(10, 2) NOT NULL,
   `currency` VARCHAR(191) NOT NULL DEFAULT 'AED',
-  `breakdown` JSON NULL,
+  `breakdown` JSON,
   `companyId` VARCHAR(191) NOT NULL,
   `generatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `total_rewards_statements_employeeId_year_period_key` (`employeeId`, `year`, `period`),
-  KEY `total_rewards_statements_companyId_idx` (`companyId`),
-  KEY `total_rewards_statements_employeeId_idx` (`employeeId`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Advanced Time & Attendance
+-- Shift
 CREATE TABLE IF NOT EXISTS `shifts` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `name` VARCHAR(191) NOT NULL,
-  `code` VARCHAR(191) NULL,
+  `code` VARCHAR(191),
   `startTime` DATETIME(3) NOT NULL,
   `endTime` DATETIME(3) NOT NULL,
   `breakDuration` INT NOT NULL DEFAULT 0,
-  `isNightShift` BOOLEAN NOT NULL DEFAULT FALSE,
-  `isFlexible` BOOLEAN NOT NULL DEFAULT FALSE,
+  `isNightShift` BOOLEAN NOT NULL DEFAULT 0,
+  `isFlexible` BOOLEAN NOT NULL DEFAULT 0,
   `companyId` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `shifts_companyId_code_key` (`companyId`, `code`),
-  KEY `shifts_companyId_idx` (`companyId`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Roster
 CREATE TABLE IF NOT EXISTS `rosters` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `name` VARCHAR(191) NOT NULL,
   `periodStart` DATETIME(3) NOT NULL,
   `periodEnd` DATETIME(3) NOT NULL,
   `status` VARCHAR(191) NOT NULL DEFAULT 'draft',
-  `departmentId` VARCHAR(191) NULL,
+  `departmentId` VARCHAR(191),
   `companyId` VARCHAR(191) NOT NULL,
   `createdById` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `rosters_companyId_idx` (`companyId`),
-  KEY `rosters_departmentId_idx` (`departmentId`),
-  KEY `rosters_status_idx` (`status`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- RosterShift
 CREATE TABLE IF NOT EXISTS `roster_shifts` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `rosterId` VARCHAR(191) NOT NULL,
   `shiftId` VARCHAR(191) NOT NULL,
   `employeeId` VARCHAR(191) NOT NULL,
   `date` DATE NOT NULL,
   `status` VARCHAR(191) NOT NULL DEFAULT 'scheduled',
-  `swappedWith` VARCHAR(191) NULL,
-  `notes` TEXT NULL,
+  `swappedWith` VARCHAR(191),
+  `notes` TEXT,
   `companyId` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `roster_shifts_rosterId_employeeId_date_key` (`rosterId`, `employeeId`, `date`),
-  KEY `roster_shifts_companyId_idx` (`companyId`),
-  KEY `roster_shifts_rosterId_idx` (`rosterId`),
-  KEY `roster_shifts_employeeId_idx` (`employeeId`),
-  KEY `roster_shifts_date_idx` (`date`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- TimeTracking
 CREATE TABLE IF NOT EXISTS `time_tracking` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `employeeId` VARCHAR(191) NOT NULL,
-  `projectId` VARCHAR(191) NULL,
-  `taskId` VARCHAR(191) NULL,
+  `projectId` VARCHAR(191),
+  `taskId` VARCHAR(191),
   `date` DATE NOT NULL,
   `startTime` DATETIME(3) NOT NULL,
-  `endTime` DATETIME(3) NULL,
-  `duration` INT NULL,
+  `endTime` DATETIME(3),
+  `duration` INT,
   `breakDuration` INT NOT NULL DEFAULT 0,
-  `description` TEXT NULL,
-  `billable` BOOLEAN NOT NULL DEFAULT FALSE,
-  `approved` BOOLEAN NOT NULL DEFAULT FALSE,
-  `approvedBy` VARCHAR(191) NULL,
-  `approvedAt` DATETIME(3) NULL,
+  `description` TEXT,
+  `billable` BOOLEAN NOT NULL DEFAULT 0,
+  `approved` BOOLEAN NOT NULL DEFAULT 0,
+  `approvedBy` VARCHAR(191),
+  `approvedAt` DATETIME(3),
   `companyId` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `time_tracking_companyId_idx` (`companyId`),
-  KEY `time_tracking_employeeId_idx` (`employeeId`),
-  KEY `time_tracking_date_idx` (`date`),
-  KEY `time_tracking_approved_idx` (`approved`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Organizational Management
+-- Position
 CREATE TABLE IF NOT EXISTS `positions` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `code` VARCHAR(191) NOT NULL,
   `title` VARCHAR(191) NOT NULL,
-  `jobProfileId` VARCHAR(191) NULL,
-  `departmentId` VARCHAR(191) NULL,
-  `costCenterId` VARCHAR(191) NULL,
-  `reportsToId` VARCHAR(191) NULL,
-  `employeeId` VARCHAR(191) NULL,
+  `jobProfileId` VARCHAR(191),
+  `departmentId` VARCHAR(191),
+  `costCenterId` VARCHAR(191),
+  `reportsToId` VARCHAR(191),
+  `employeeId` VARCHAR(191) UNIQUE,
   `status` VARCHAR(191) NOT NULL DEFAULT 'vacant',
-  `isActive` BOOLEAN NOT NULL DEFAULT TRUE,
-  `startDate` DATETIME(3) NULL,
-  `endDate` DATETIME(3) NULL,
+  `isActive` BOOLEAN NOT NULL DEFAULT 1,
+  `startDate` DATETIME(3),
+  `endDate` DATETIME(3),
   `companyId` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `positions_companyId_code_key` (`companyId`, `code`),
-  UNIQUE KEY `positions_employeeId_key` (`employeeId`),
-  KEY `positions_companyId_idx` (`companyId`),
-  KEY `positions_departmentId_idx` (`departmentId`),
-  KEY `positions_costCenterId_idx` (`costCenterId`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- JobProfile
 CREATE TABLE IF NOT EXISTS `job_profiles` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `code` VARCHAR(191) NOT NULL,
   `title` VARCHAR(191) NOT NULL,
-  `description` TEXT NULL,
-  `requirements` TEXT NULL,
-  `responsibilities` TEXT NULL,
-  `qualifications` TEXT NULL,
-  `experienceLevel` VARCHAR(191) NULL,
-  `salaryRangeMin` DECIMAL(10,2) NULL,
-  `salaryRangeMax` DECIMAL(10,2) NULL,
+  `description` TEXT,
+  `requirements` TEXT,
+  `responsibilities` TEXT,
+  `qualifications` TEXT,
+  `experienceLevel` VARCHAR(191),
+  `salaryRangeMin` DECIMAL(10, 2),
+  `salaryRangeMax` DECIMAL(10, 2),
   `currency` VARCHAR(191) NOT NULL DEFAULT 'AED',
-  `isActive` BOOLEAN NOT NULL DEFAULT TRUE,
+  `isActive` BOOLEAN NOT NULL DEFAULT 1,
   `companyId` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `job_profiles_companyId_code_key` (`companyId`, `code`),
-  KEY `job_profiles_companyId_idx` (`companyId`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- CostCenter
 CREATE TABLE IF NOT EXISTS `cost_centers` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `code` VARCHAR(191) NOT NULL,
   `name` VARCHAR(191) NOT NULL,
-  `description` TEXT NULL,
-  `parentId` VARCHAR(191) NULL,
-  `managerId` VARCHAR(191) NULL,
-  `isActive` BOOLEAN NOT NULL DEFAULT TRUE,
+  `description` TEXT,
+  `parentId` VARCHAR(191),
+  `managerId` VARCHAR(191),
+  `isActive` BOOLEAN NOT NULL DEFAULT 1,
   `companyId` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `cost_centers_companyId_code_key` (`companyId`, `code`),
-  KEY `cost_centers_companyId_idx` (`companyId`),
-  KEY `cost_centers_parentId_idx` (`parentId`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- OrganizationalUnit
 CREATE TABLE IF NOT EXISTS `organizational_units` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `code` VARCHAR(191) NOT NULL,
   `name` VARCHAR(191) NOT NULL,
   `type` VARCHAR(191) NOT NULL DEFAULT 'department',
-  `parentId` VARCHAR(191) NULL,
-  `managerId` VARCHAR(191) NULL,
-  `description` TEXT NULL,
-  `isActive` BOOLEAN NOT NULL DEFAULT TRUE,
+  `parentId` VARCHAR(191),
+  `managerId` VARCHAR(191),
+  `description` TEXT,
+  `isActive` BOOLEAN NOT NULL DEFAULT 1,
   `companyId` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `organizational_units_companyId_code_key` (`companyId`, `code`),
-  KEY `organizational_units_companyId_idx` (`companyId`),
-  KEY `organizational_units_parentId_idx` (`parentId`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Workforce Planning
+-- WorkforcePlan
 CREATE TABLE IF NOT EXISTS `workforce_plans` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `name` VARCHAR(191) NOT NULL,
-  `description` TEXT NULL,
+  `description` TEXT,
   `type` VARCHAR(191) NOT NULL DEFAULT 'strategic',
   `startDate` DATETIME(3) NOT NULL,
   `endDate` DATETIME(3) NOT NULL,
   `status` VARCHAR(191) NOT NULL DEFAULT 'draft',
-  `scenario` VARCHAR(191) NULL,
+  `scenario` VARCHAR(191),
   `companyId` VARCHAR(191) NOT NULL,
   `createdById` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `workforce_plans_companyId_idx` (`companyId`),
-  KEY `workforce_plans_status_idx` (`status`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- WorkforcePlanPosition
 CREATE TABLE IF NOT EXISTS `workforce_plan_positions` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `planId` VARCHAR(191) NOT NULL,
-  `positionId` VARCHAR(191) NULL,
-  `jobProfileId` VARCHAR(191) NULL,
-  `departmentId` VARCHAR(191) NULL,
+  `positionId` VARCHAR(191),
+  `jobProfileId` VARCHAR(191),
+  `departmentId` VARCHAR(191),
   `currentHeadcount` INT NOT NULL DEFAULT 0,
   `plannedHeadcount` INT NOT NULL,
   `gap` INT NOT NULL,
-  `quarter` INT NULL,
+  `quarter` INT,
   `year` INT NOT NULL,
-  `reason` TEXT NULL,
+  `reason` TEXT,
   `priority` VARCHAR(191) NOT NULL DEFAULT 'medium',
   `companyId` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `workforce_plan_positions_companyId_idx` (`companyId`),
-  KEY `workforce_plan_positions_planId_idx` (`planId`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- WorkforceBudget
 CREATE TABLE IF NOT EXISTS `workforce_budgets` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `planId` VARCHAR(191) NOT NULL,
   `category` VARCHAR(191) NOT NULL,
-  `amount` DECIMAL(15,2) NOT NULL,
+  `amount` DECIMAL(15, 2) NOT NULL,
   `currency` VARCHAR(191) NOT NULL DEFAULT 'AED',
-  `quarter` INT NULL,
+  `quarter` INT,
   `year` INT NOT NULL,
-  `notes` TEXT NULL,
+  `notes` TEXT,
   `companyId` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `workforce_budgets_companyId_idx` (`companyId`),
-  KEY `workforce_budgets_planId_idx` (`planId`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- People Analytics
+-- PeopleAnalyticsReport
 CREATE TABLE IF NOT EXISTS `people_analytics_reports` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `name` VARCHAR(191) NOT NULL,
   `type` VARCHAR(191) NOT NULL,
-  `description` TEXT NULL,
-  `filters` JSON NULL,
-  `metrics` JSON NULL,
-  `data` JSON NULL,
-  `chartConfig` JSON NULL,
-  `isPublic` BOOLEAN NOT NULL DEFAULT FALSE,
+  `description` TEXT,
+  `filters` JSON,
+  `metrics` JSON,
+  `data` JSON,
+  `chartConfig` JSON,
+  `isPublic` BOOLEAN NOT NULL DEFAULT 0,
   `companyId` VARCHAR(191) NOT NULL,
   `createdById` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `people_analytics_reports_companyId_idx` (`companyId`),
-  KEY `people_analytics_reports_type_idx` (`type`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- PeopleAnalyticsDashboard
 CREATE TABLE IF NOT EXISTS `people_analytics_dashboards` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `name` VARCHAR(191) NOT NULL,
-  `description` TEXT NULL,
-  `layout` JSON NULL,
-  `isDefault` BOOLEAN NOT NULL DEFAULT FALSE,
-  `isPublic` BOOLEAN NOT NULL DEFAULT FALSE,
+  `description` TEXT,
+  `layout` JSON,
+  `isDefault` BOOLEAN NOT NULL DEFAULT 0,
+  `isPublic` BOOLEAN NOT NULL DEFAULT 0,
   `companyId` VARCHAR(191) NOT NULL,
   `createdById` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `people_analytics_dashboards_companyId_idx` (`companyId`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- PeopleAnalyticsWidget
 CREATE TABLE IF NOT EXISTS `people_analytics_widgets` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `dashboardId` VARCHAR(191) NOT NULL,
   `type` VARCHAR(191) NOT NULL,
   `title` VARCHAR(191) NOT NULL,
   `config` JSON NOT NULL,
-  `position` JSON NULL,
-  `size` JSON NULL,
+  `position` JSON,
+  `size` JSON,
   `companyId` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `people_analytics_widgets_companyId_idx` (`companyId`),
-  KEY `people_analytics_widgets_dashboardId_idx` (`dashboardId`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Journey Management
+-- EmployeeJourney
 CREATE TABLE IF NOT EXISTS `employee_journeys` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `name` VARCHAR(191) NOT NULL,
-  `description` TEXT NULL,
+  `description` TEXT,
   `trigger` VARCHAR(191) NOT NULL DEFAULT 'manual',
-  `isActive` BOOLEAN NOT NULL DEFAULT TRUE,
+  `isActive` BOOLEAN NOT NULL DEFAULT 1,
   `companyId` VARCHAR(191) NOT NULL,
   `createdById` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `employee_journeys_companyId_idx` (`companyId`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- EmployeeJourneyStep
 CREATE TABLE IF NOT EXISTS `employee_journey_steps` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `journeyId` VARCHAR(191) NOT NULL,
   `title` VARCHAR(191) NOT NULL,
-  `description` TEXT NULL,
+  `description` TEXT,
   `type` VARCHAR(191) NOT NULL DEFAULT 'task',
   `order` INT NOT NULL DEFAULT 0,
-  `dueDays` INT NULL,
-  `isRequired` BOOLEAN NOT NULL DEFAULT TRUE,
-  `assigneeType` VARCHAR(191) NULL,
-  `action` VARCHAR(191) NULL,
-  `config` JSON NULL,
+  `dueDays` INT,
+  `isRequired` BOOLEAN NOT NULL DEFAULT 1,
+  `assigneeType` VARCHAR(191),
+  `action` VARCHAR(191),
+  `config` JSON,
   `companyId` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `employee_journey_steps_companyId_idx` (`companyId`),
-  KEY `employee_journey_steps_journeyId_idx` (`journeyId`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- EmployeeJourneyInstance
 CREATE TABLE IF NOT EXISTS `employee_journey_instances` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `journeyId` VARCHAR(191) NOT NULL,
   `employeeId` VARCHAR(191) NOT NULL,
   `status` VARCHAR(191) NOT NULL DEFAULT 'in_progress',
   `progress` INT NOT NULL DEFAULT 0,
   `startedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `completedAt` DATETIME(3) NULL,
+  `completedAt` DATETIME(3),
   `companyId` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `employee_journey_instances_companyId_idx` (`companyId`),
-  KEY `employee_journey_instances_employeeId_idx` (`employeeId`),
-  KEY `employee_journey_instances_status_idx` (`status`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- EmployeeJourneyStepInstance
 CREATE TABLE IF NOT EXISTS `employee_journey_step_instances` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `instanceId` VARCHAR(191) NOT NULL,
   `stepId` VARCHAR(191) NOT NULL,
   `status` VARCHAR(191) NOT NULL DEFAULT 'pending',
-  `completedAt` DATETIME(3) NULL,
-  `notes` TEXT NULL,
-  `data` JSON NULL,
+  `completedAt` DATETIME(3),
+  `notes` TEXT,
+  `data` JSON,
   `companyId` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `employee_journey_step_instances_instanceId_stepId_key` (`instanceId`, `stepId`),
-  KEY `employee_journey_step_instances_companyId_idx` (`companyId`),
-  KEY `employee_journey_step_instances_instanceId_idx` (`instanceId`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Service Center
+-- ServiceRequest
 CREATE TABLE IF NOT EXISTS `service_requests` (
-  `id` VARCHAR(191) NOT NULL,
-  `ticketNumber` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
+  `ticketNumber` VARCHAR(191) NOT NULL UNIQUE,
   `title` VARCHAR(191) NOT NULL,
-  `description` TEXT NULL,
+  `description` TEXT,
   `category` VARCHAR(191) NOT NULL,
   `priority` VARCHAR(191) NOT NULL DEFAULT 'medium',
   `status` VARCHAR(191) NOT NULL DEFAULT 'open',
-  `employeeId` VARCHAR(191) NULL,
-  `userId` VARCHAR(191) NULL,
-  `assignedToId` VARCHAR(191) NULL,
-  `resolvedAt` DATETIME(3) NULL,
-  `closedAt` DATETIME(3) NULL,
-  `resolution` TEXT NULL,
-  `rating` INT NULL,
-  `feedback` TEXT NULL,
-  `attachments` JSON NULL,
+  `employeeId` VARCHAR(191),
+  `userId` VARCHAR(191),
+  `assignedToId` VARCHAR(191),
+  `resolvedAt` DATETIME(3),
+  `closedAt` DATETIME(3),
+  `resolution` TEXT,
+  `rating` INT,
+  `feedback` TEXT,
+  `attachments` JSON,
   `companyId` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `service_requests_ticketNumber_key` (`ticketNumber`),
-  KEY `service_requests_companyId_idx` (`companyId`),
-  KEY `service_requests_employeeId_idx` (`employeeId`),
-  KEY `service_requests_userId_idx` (`userId`),
-  KEY `service_requests_assignedToId_idx` (`assignedToId`),
-  KEY `service_requests_status_idx` (`status`),
-  KEY `service_requests_category_idx` (`category`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- ServiceRequestComment
 CREATE TABLE IF NOT EXISTS `service_request_comments` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `requestId` VARCHAR(191) NOT NULL,
   `comment` TEXT NOT NULL,
-  `isInternal` BOOLEAN NOT NULL DEFAULT FALSE,
+  `isInternal` BOOLEAN NOT NULL DEFAULT 0,
   `userId` VARCHAR(191) NOT NULL,
   `companyId` VARCHAR(191) NOT NULL,
-  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  PRIMARY KEY (`id`),
-  KEY `service_request_comments_companyId_idx` (`companyId`),
-  KEY `service_request_comments_requestId_idx` (`requestId`)
+  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- ServiceRequestHistory
 CREATE TABLE IF NOT EXISTS `service_request_history` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `requestId` VARCHAR(191) NOT NULL,
   `action` VARCHAR(191) NOT NULL,
-  `oldValue` VARCHAR(191) NULL,
-  `newValue` VARCHAR(191) NULL,
-  `userId` VARCHAR(191) NULL,
-  `notes` TEXT NULL,
+  `oldValue` VARCHAR(191),
+  `newValue` VARCHAR(191),
+  `userId` VARCHAR(191),
+  `notes` TEXT,
   `companyId` VARCHAR(191) NOT NULL,
-  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  PRIMARY KEY (`id`),
-  KEY `service_request_history_companyId_idx` (`companyId`),
-  KEY `service_request_history_requestId_idx` (`requestId`)
+  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- KnowledgeBase
 CREATE TABLE IF NOT EXISTS `knowledge_base` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `title` VARCHAR(191) NOT NULL,
   `content` TEXT NOT NULL,
   `category` VARCHAR(191) NOT NULL,
-  `tags` JSON NULL,
+  `tags` JSON,
   `views` INT NOT NULL DEFAULT 0,
   `helpful` INT NOT NULL DEFAULT 0,
   `notHelpful` INT NOT NULL DEFAULT 0,
-  `isPublished` BOOLEAN NOT NULL DEFAULT FALSE,
+  `isPublished` BOOLEAN NOT NULL DEFAULT 0,
   `companyId` VARCHAR(191) NOT NULL,
   `createdById` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `knowledge_base_companyId_idx` (`companyId`),
-  KEY `knowledge_base_category_idx` (`category`),
-  KEY `knowledge_base_isPublished_idx` (`isPublished`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Travel Management
+-- TravelRequest
 CREATE TABLE IF NOT EXISTS `travel_requests` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `employeeId` VARCHAR(191) NOT NULL,
   `purpose` VARCHAR(191) NOT NULL,
   `destination` VARCHAR(191) NOT NULL,
@@ -3408,167 +2801,659 @@ CREATE TABLE IF NOT EXISTS `travel_requests` (
   `endDate` DATETIME(3) NOT NULL,
   `travelType` VARCHAR(191) NOT NULL DEFAULT 'domestic',
   `status` VARCHAR(191) NOT NULL DEFAULT 'pending',
-  `approvedBy` VARCHAR(191) NULL,
-  `approvedAt` DATETIME(3) NULL,
-  `rejectionReason` TEXT NULL,
-  `estimatedCost` DECIMAL(10,2) NULL,
+  `approvedBy` VARCHAR(191),
+  `approvedAt` DATETIME(3),
+  `rejectionReason` TEXT,
+  `estimatedCost` DECIMAL(10, 2),
   `currency` VARCHAR(191) NOT NULL DEFAULT 'AED',
-  `notes` TEXT NULL,
+  `notes` TEXT,
   `companyId` VARCHAR(191) NOT NULL,
   `createdById` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `travel_requests_companyId_idx` (`companyId`),
-  KEY `travel_requests_employeeId_idx` (`employeeId`),
-  KEY `travel_requests_status_idx` (`status`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- TravelExpense
 CREATE TABLE IF NOT EXISTS `travel_expenses` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `requestId` VARCHAR(191) NOT NULL,
   `category` VARCHAR(191) NOT NULL,
   `description` VARCHAR(191) NOT NULL,
-  `amount` DECIMAL(10,2) NOT NULL,
+  `amount` DECIMAL(10, 2) NOT NULL,
   `currency` VARCHAR(191) NOT NULL DEFAULT 'AED',
-  `receiptUrl` VARCHAR(191) NULL,
+  `receiptUrl` VARCHAR(191),
   `date` DATETIME(3) NOT NULL,
   `status` VARCHAR(191) NOT NULL DEFAULT 'pending',
-  `approvedBy` VARCHAR(191) NULL,
-  `approvedAt` DATETIME(3) NULL,
+  `approvedBy` VARCHAR(191),
+  `approvedAt` DATETIME(3),
   `companyId` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `travel_expenses_companyId_idx` (`companyId`),
-  KEY `travel_expenses_requestId_idx` (`requestId`),
-  KEY `travel_expenses_status_idx` (`status`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- TravelAdvance
 CREATE TABLE IF NOT EXISTS `travel_advances` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `requestId` VARCHAR(191) NOT NULL,
-  `amount` DECIMAL(10,2) NOT NULL,
+  `amount` DECIMAL(10, 2) NOT NULL,
   `currency` VARCHAR(191) NOT NULL DEFAULT 'AED',
   `status` VARCHAR(191) NOT NULL DEFAULT 'pending',
-  `approvedBy` VARCHAR(191) NULL,
-  `approvedAt` DATETIME(3) NULL,
-  `paidAt` DATETIME(3) NULL,
-  `settledAt` DATETIME(3) NULL,
-  `notes` TEXT NULL,
+  `approvedBy` VARCHAR(191),
+  `approvedAt` DATETIME(3),
+  `paidAt` DATETIME(3),
+  `settledAt` DATETIME(3),
+  `notes` TEXT,
   `companyId` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `travel_advances_companyId_idx` (`companyId`),
-  KEY `travel_advances_requestId_idx` (`requestId`),
-  KEY `travel_advances_status_idx` (`status`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Contingent Workforce
+-- ContingentWorker
 CREATE TABLE IF NOT EXISTS `contingent_workers` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `firstName` VARCHAR(191) NOT NULL,
   `lastName` VARCHAR(191) NOT NULL,
   `email` VARCHAR(191) NOT NULL,
-  `phone` VARCHAR(191) NULL,
+  `phone` VARCHAR(191),
   `workerType` VARCHAR(191) NOT NULL DEFAULT 'contractor',
-  `companyName` VARCHAR(191) NULL,
+  `companyName` VARCHAR(191),
   `startDate` DATETIME(3) NOT NULL,
-  `endDate` DATETIME(3) NULL,
+  `endDate` DATETIME(3),
   `status` VARCHAR(191) NOT NULL DEFAULT 'active',
-  `hourlyRate` DECIMAL(10,2) NULL,
+  `hourlyRate` DECIMAL(10, 2),
   `currency` VARCHAR(191) NOT NULL DEFAULT 'AED',
-  `departmentId` VARCHAR(191) NULL,
-  `designationId` VARCHAR(191) NULL,
-  `projectId` VARCHAR(191) NULL,
-  `notes` TEXT NULL,
+  `departmentId` VARCHAR(191),
+  `designationId` VARCHAR(191),
+  `projectId` VARCHAR(191),
+  `notes` TEXT,
   `companyId` VARCHAR(191) NOT NULL,
   `createdById` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `contingent_workers_companyId_idx` (`companyId`),
-  KEY `contingent_workers_email_idx` (`email`),
-  KEY `contingent_workers_status_idx` (`status`),
-  KEY `contingent_workers_workerType_idx` (`workerType`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- ContingentTimesheet
 CREATE TABLE IF NOT EXISTS `contingent_timesheets` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `workerId` VARCHAR(191) NOT NULL,
-  `periodStart` DATE NOT NULL,
-  `periodEnd` DATE NOT NULL,
-  `totalHours` DECIMAL(10,2) NOT NULL,
+  `weekStartDate` DATE NOT NULL,
+  `weekEndDate` DATE NOT NULL,
+  `totalHours` DECIMAL(10, 2) NOT NULL,
   `status` VARCHAR(191) NOT NULL DEFAULT 'draft',
-  `submittedAt` DATETIME(3) NULL,
-  `approvedAt` DATETIME(3) NULL,
-  `approvedBy` VARCHAR(191) NULL,
-  `notes` TEXT NULL,
+  `submittedAt` DATETIME(3),
+  `approvedBy` VARCHAR(191),
+  `approvedAt` DATETIME(3),
+  `rejectionReason` TEXT,
+  `notes` TEXT,
   `companyId` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `contingent_timesheets_companyId_idx` (`companyId`),
-  KEY `contingent_timesheets_workerId_idx` (`workerId`),
-  KEY `contingent_timesheets_status_idx` (`status`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- ContingentTimesheetEntry
 CREATE TABLE IF NOT EXISTS `contingent_timesheet_entries` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `timesheetId` VARCHAR(191) NOT NULL,
   `date` DATE NOT NULL,
-  `hours` DECIMAL(10,2) NOT NULL,
-  `description` TEXT NULL,
-  `projectId` VARCHAR(191) NULL,
-  `taskId` VARCHAR(191) NULL,
+  `hours` DECIMAL(5, 2) NOT NULL,
+  `projectId` VARCHAR(191),
+  `task` VARCHAR(191),
   `companyId` VARCHAR(191) NOT NULL,
-  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  PRIMARY KEY (`id`),
-  KEY `contingent_timesheet_entries_timesheetId_idx` (`timesheetId`),
-  KEY `contingent_timesheet_entries_companyId_idx` (`companyId`)
+  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- ContingentPayment
 CREATE TABLE IF NOT EXISTS `contingent_payments` (
-  `id` VARCHAR(191) NOT NULL,
+  `id` VARCHAR(191) PRIMARY KEY,
   `workerId` VARCHAR(191) NOT NULL,
-  `timesheetId` VARCHAR(191) NULL,
-  `amount` DECIMAL(10,2) NOT NULL,
+  `timesheetId` VARCHAR(191),
+  `amount` DECIMAL(10, 2) NOT NULL,
   `currency` VARCHAR(191) NOT NULL DEFAULT 'AED',
-  `paymentDate` DATETIME(3) NOT NULL,
+  `periodStart` DATETIME(3) NOT NULL,
+  `periodEnd` DATETIME(3) NOT NULL,
   `status` VARCHAR(191) NOT NULL DEFAULT 'pending',
-  `paidAt` DATETIME(3) NULL,
-  `paymentMethod` VARCHAR(191) NULL,
-  `transactionId` VARCHAR(191) NULL,
-  `notes` TEXT NULL,
+  `processedAt` DATETIME(3),
+  `paidAt` DATETIME(3),
+  `paymentMethod` VARCHAR(191),
+  `transactionId` VARCHAR(191),
+  `notes` TEXT,
   `companyId` VARCHAR(191) NOT NULL,
   `createdById` VARCHAR(191) NOT NULL,
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` DATETIME(3) NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `contingent_payments_companyId_idx` (`companyId`),
-  KEY `contingent_payments_workerId_idx` (`workerId`),
-  KEY `contingent_payments_timesheetId_idx` (`timesheetId`),
-  KEY `contingent_payments_status_idx` (`status`)
+  `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 SAVEPOINT sp_all_tables_created;
 
--- ==================== FOREIGN KEY CONSTRAINTS ====================
+-- =============================================================================
+-- CREATE INDEXES
+-- =============================================================================
 
--- NOTE: If constraints already exist, you may need to drop them first:
--- ALTER TABLE `users` DROP FOREIGN KEY `users_companyId_fkey`;
--- Then re-run the ADD CONSTRAINT statements below.
+CREATE INDEX IF NOT EXISTS `companies_slug_idx` ON `companies` (`slug`);
+CREATE INDEX IF NOT EXISTS `companies_email_idx` ON `companies` (`email`);
+CREATE INDEX IF NOT EXISTS `users_compId_idx` ON `users` (`companyId`);
+CREATE INDEX IF NOT EXISTS `users_email_idx` ON `users` (`email`);
+CREATE INDEX IF NOT EXISTS `users_googleId_idx` ON `users` (`googleId`);
+CREATE INDEX IF NOT EXISTS `sessions_usrId_idx` ON `sessions` (`userId`);
+CREATE INDEX IF NOT EXISTS `sessions_token_idx` ON `sessions` (`token`);
+CREATE INDEX IF NOT EXISTS `sessions_isActive_idx` ON `sessions` (`isActive`);
+CREATE INDEX IF NOT EXISTS `sessions_lastActi_idx` ON `sessions` (`lastActivityAt`);
+CREATE INDEX IF NOT EXISTS `roles_compId_idx` ON `roles` (`companyId`);
+CREATE UNIQUE INDEX IF NOT EXISTS `roles_compId_slug_uniq` ON `roles` (`companyId`, `slug`);
+CREATE INDEX IF NOT EXISTS `role_permissions_roleId_idx` ON `role_permissions` (`roleId`);
+CREATE UNIQUE INDEX IF NOT EXISTS `role_permissions_roleId_permissi_uniq` ON `role_permissions` (`roleId`, `permissionId`);
+CREATE INDEX IF NOT EXISTS `user_permissions_usrId_idx` ON `user_permissions` (`userId`);
+CREATE UNIQUE INDEX IF NOT EXISTS `user_permissions_usrId_permissi_uniq` ON `user_permissions` (`userId`, `permissionId`);
+CREATE INDEX IF NOT EXISTS `company_admin_permissions_compId_idx` ON `company_admin_permissions` (`companyId`);
+CREATE INDEX IF NOT EXISTS `company_admin_permissions_adminId_idx` ON `company_admin_permissions` (`adminId`);
+CREATE UNIQUE INDEX IF NOT EXISTS `company_admin_permissions_compId_adminId_permissi_uniq` ON `company_admin_permissions` (`companyId`, `adminId`, `permissionId`);
+CREATE INDEX IF NOT EXISTS `leads_compId_idx` ON `leads` (`companyId`);
+CREATE INDEX IF NOT EXISTS `leads_status_idx` ON `leads` (`status`);
+CREATE INDEX IF NOT EXISTS `leads_crBy_idx` ON `leads` (`createdById`);
+CREATE INDEX IF NOT EXISTS `leads_score_idx` ON `leads` (`score`);
+CREATE INDEX IF NOT EXISTS `leads_email_idx` ON `leads` (`email`);
+CREATE INDEX IF NOT EXISTS `leads_nextFoll_idx` ON `leads` (`nextFollowUpDate`);
+CREATE INDEX IF NOT EXISTS `lead_delegations_leadId_idx` ON `lead_delegations` (`leadId`);
+CREATE INDEX IF NOT EXISTS `lead_delegations_usrId_idx` ON `lead_delegations` (`userId`);
+CREATE UNIQUE INDEX IF NOT EXISTS `lead_delegations_leadId_usrId_uniq` ON `lead_delegations` (`leadId`, `userId`);
+CREATE INDEX IF NOT EXISTS `lead_followups_leadId_idx` ON `lead_followups` (`leadId`);
+CREATE INDEX IF NOT EXISTS `lead_followups_compId_idx` ON `lead_followups` (`companyId`);
+CREATE INDEX IF NOT EXISTS `lead_followups_status_idx` ON `lead_followups` (`status`);
+CREATE INDEX IF NOT EXISTS `lead_followups_schedule_idx` ON `lead_followups` (`scheduledAt`);
+CREATE INDEX IF NOT EXISTS `lead_followups_crBy_idx` ON `lead_followups` (`createdById`);
+CREATE INDEX IF NOT EXISTS `contacts_compId_idx` ON `contacts` (`companyId`);
+CREATE INDEX IF NOT EXISTS `contacts_email_idx` ON `contacts` (`email`);
+CREATE INDEX IF NOT EXISTS `contacts_accId_idx` ON `contacts` (`accountId`);
+CREATE INDEX IF NOT EXISTS `contacts_nextFoll_idx` ON `contacts` (`nextFollowUpDate`);
+CREATE INDEX IF NOT EXISTS `accounts_compId_idx` ON `accounts` (`companyId`);
+CREATE INDEX IF NOT EXISTS `accounts_name_idx` ON `accounts` (`name`);
+CREATE INDEX IF NOT EXISTS `accounts_parentAc_idx` ON `accounts` (`parentAccountId`);
+CREATE INDEX IF NOT EXISTS `accounts_nextFoll_idx` ON `accounts` (`nextFollowUpDate`);
+CREATE INDEX IF NOT EXISTS `deals_compId_idx` ON `deals` (`companyId`);
+CREATE INDEX IF NOT EXISTS `deals_stage_idx` ON `deals` (`stage`);
+CREATE INDEX IF NOT EXISTS `deals_assigned_idx` ON `deals` (`assignedToId`);
+CREATE INDEX IF NOT EXISTS `deals_expected_idx` ON `deals` (`expectedCloseDate`);
+CREATE INDEX IF NOT EXISTS `deals_forecast_idx` ON `deals` (`forecastCategory`);
+CREATE INDEX IF NOT EXISTS `activities_compId_idx` ON `activities` (`companyId`);
+CREATE INDEX IF NOT EXISTS `activities_usrId_idx` ON `activities` (`userId`);
+CREATE INDEX IF NOT EXISTS `activities_type_idx` ON `activities` (`type`);
+CREATE INDEX IF NOT EXISTS `activities_status_idx` ON `activities` (`status`);
+CREATE INDEX IF NOT EXISTS `activities_dueDate_idx` ON `activities` (`dueDate`);
+CREATE INDEX IF NOT EXISTS `activities_reminder_idx` ON `activities` (`reminderDate`);
+CREATE INDEX IF NOT EXISTS `tags_compId_idx` ON `tags` (`companyId`);
+CREATE UNIQUE INDEX IF NOT EXISTS `tags_compId_name_uniq` ON `tags` (`companyId`, `name`);
+CREATE INDEX IF NOT EXISTS `lead_tags_leadId_idx` ON `lead_tags` (`leadId`);
+CREATE INDEX IF NOT EXISTS `lead_tags_tagId_idx` ON `lead_tags` (`tagId`);
+CREATE UNIQUE INDEX IF NOT EXISTS `lead_tags_leadId_tagId_uniq` ON `lead_tags` (`leadId`, `tagId`);
+CREATE INDEX IF NOT EXISTS `contact_tags_contId_idx` ON `contact_tags` (`contactId`);
+CREATE INDEX IF NOT EXISTS `contact_tags_tagId_idx` ON `contact_tags` (`tagId`);
+CREATE UNIQUE INDEX IF NOT EXISTS `contact_tags_contId_tagId_uniq` ON `contact_tags` (`contactId`, `tagId`);
+CREATE INDEX IF NOT EXISTS `account_tags_accId_idx` ON `account_tags` (`accountId`);
+CREATE INDEX IF NOT EXISTS `account_tags_tagId_idx` ON `account_tags` (`tagId`);
+CREATE UNIQUE INDEX IF NOT EXISTS `account_tags_accId_tagId_uniq` ON `account_tags` (`accountId`, `tagId`);
+CREATE INDEX IF NOT EXISTS `deal_tags_dealId_idx` ON `deal_tags` (`dealId`);
+CREATE INDEX IF NOT EXISTS `deal_tags_tagId_idx` ON `deal_tags` (`tagId`);
+CREATE UNIQUE INDEX IF NOT EXISTS `deal_tags_dealId_tagId_uniq` ON `deal_tags` (`dealId`, `tagId`);
+CREATE INDEX IF NOT EXISTS `attachments_compId_idx` ON `attachments` (`companyId`);
+CREATE INDEX IF NOT EXISTS `attachments_entityTy_entityId_idx` ON `attachments` (`entityType`, `entityId`);
+CREATE INDEX IF NOT EXISTS `attachments_uploaded_idx` ON `attachments` (`uploadedById`);
+CREATE INDEX IF NOT EXISTS `attachments_leadId_idx` ON `attachments` (`leadId`);
+CREATE INDEX IF NOT EXISTS `attachments_contId_idx` ON `attachments` (`contactId`);
+CREATE INDEX IF NOT EXISTS `attachments_accId_idx` ON `attachments` (`accountId`);
+CREATE INDEX IF NOT EXISTS `attachments_dealId_idx` ON `attachments` (`dealId`);
+CREATE INDEX IF NOT EXISTS `attachments_activity_idx` ON `attachments` (`activityId`);
+CREATE INDEX IF NOT EXISTS `attachments_opportun_idx` ON `attachments` (`opportunityId`);
+CREATE INDEX IF NOT EXISTS `attachments_salesOrd_idx` ON `attachments` (`salesOrderId`);
+CREATE INDEX IF NOT EXISTS `attachments_caseId_idx` ON `attachments` (`caseId`);
+CREATE INDEX IF NOT EXISTS `notes_compId_idx` ON `notes` (`companyId`);
+CREATE INDEX IF NOT EXISTS `notes_entityTy_entityId_idx` ON `notes` (`entityType`, `entityId`);
+CREATE INDEX IF NOT EXISTS `notes_crBy_idx` ON `notes` (`createdById`);
+CREATE INDEX IF NOT EXISTS `notes_leadId_idx` ON `notes` (`leadId`);
+CREATE INDEX IF NOT EXISTS `notes_contId_idx` ON `notes` (`contactId`);
+CREATE INDEX IF NOT EXISTS `notes_accId_idx` ON `notes` (`accountId`);
+CREATE INDEX IF NOT EXISTS `notes_dealId_idx` ON `notes` (`dealId`);
+CREATE INDEX IF NOT EXISTS `email_templates_compId_idx` ON `email_templates` (`companyId`);
+CREATE INDEX IF NOT EXISTS `email_templates_type_idx` ON `email_templates` (`type`);
+CREATE INDEX IF NOT EXISTS `products_compId_idx` ON `products` (`companyId`);
+CREATE INDEX IF NOT EXISTS `products_sku_idx` ON `products` (`sku`);
+CREATE INDEX IF NOT EXISTS `products_category_idx` ON `products` (`category`);
+CREATE INDEX IF NOT EXISTS `deal_products_dealId_idx` ON `deal_products` (`dealId`);
+CREATE INDEX IF NOT EXISTS `deal_products_productI_idx` ON `deal_products` (`productId`);
+CREATE INDEX IF NOT EXISTS `campaigns_compId_idx` ON `campaigns` (`companyId`);
+CREATE INDEX IF NOT EXISTS `campaigns_status_idx` ON `campaigns` (`status`);
+CREATE INDEX IF NOT EXISTS `campaigns_startDat_idx` ON `campaigns` (`startDate`);
+CREATE INDEX IF NOT EXISTS `campaigns_endDate_idx` ON `campaigns` (`endDate`);
+CREATE INDEX IF NOT EXISTS `campaign_members_compId_idx` ON `campaign_members` (`companyId`);
+CREATE INDEX IF NOT EXISTS `campaign_members_campaign_idx` ON `campaign_members` (`campaignId`);
+CREATE UNIQUE INDEX IF NOT EXISTS `campaign_members_campaign_entityTy_entityId_uniq` ON `campaign_members` (`campaignId`, `entityType`, `entityId`);
+CREATE INDEX IF NOT EXISTS `sales_forecasts_compId_idx` ON `sales_forecasts` (`companyId`);
+CREATE INDEX IF NOT EXISTS `sales_forecasts_period_idx` ON `sales_forecasts` (`period`);
+CREATE INDEX IF NOT EXISTS `sales_forecasts_status_idx` ON `sales_forecasts` (`status`);
+CREATE INDEX IF NOT EXISTS `sales_forecast_items_compId_idx` ON `sales_forecast_items` (`companyId`);
+CREATE INDEX IF NOT EXISTS `sales_forecast_items_forecast_idx` ON `sales_forecast_items` (`forecastId`);
+CREATE INDEX IF NOT EXISTS `sales_forecast_adjustments_compId_idx` ON `sales_forecast_adjustments` (`companyId`);
+CREATE INDEX IF NOT EXISTS `sales_forecast_adjustments_forecast_idx` ON `sales_forecast_adjustments` (`forecastId`);
+CREATE INDEX IF NOT EXISTS `territories_compId_idx` ON `territories` (`companyId`);
+CREATE INDEX IF NOT EXISTS `territories_parentId_idx` ON `territories` (`parentId`);
+CREATE UNIQUE INDEX IF NOT EXISTS `territories_compId_code_uniq` ON `territories` (`companyId`, `code`);
+CREATE INDEX IF NOT EXISTS `territory_assignments_compId_idx` ON `territory_assignments` (`companyId`);
+CREATE INDEX IF NOT EXISTS `territory_assignments_territor_idx` ON `territory_assignments` (`territoryId`);
+CREATE UNIQUE INDEX IF NOT EXISTS `territory_assignments_territor_entityTy_entityId_uniq` ON `territory_assignments` (`territoryId`, `entityType`, `entityId`);
+CREATE INDEX IF NOT EXISTS `partners_compId_idx` ON `partners` (`companyId`);
+CREATE INDEX IF NOT EXISTS `partners_type_idx` ON `partners` (`type`);
+CREATE INDEX IF NOT EXISTS `partners_status_idx` ON `partners` (`status`);
+CREATE INDEX IF NOT EXISTS `partner_programs_compId_idx` ON `partner_programs` (`companyId`);
+CREATE INDEX IF NOT EXISTS `partner_referrals_compId_idx` ON `partner_referrals` (`companyId`);
+CREATE INDEX IF NOT EXISTS `partner_referrals_partnerI_idx` ON `partner_referrals` (`partnerId`);
+CREATE INDEX IF NOT EXISTS `partner_referrals_status_idx` ON `partner_referrals` (`status`);
+CREATE INDEX IF NOT EXISTS `contracts_compId_idx` ON `contracts` (`companyId`);
+CREATE INDEX IF NOT EXISTS `contracts_accId_idx` ON `contracts` (`accountId`);
+CREATE INDEX IF NOT EXISTS `contracts_status_idx` ON `contracts` (`status`);
+CREATE INDEX IF NOT EXISTS `contracts_endDate_idx` ON `contracts` (`endDate`);
+CREATE INDEX IF NOT EXISTS `contracts_contract_idx` ON `contracts` (`contractNumber`);
+CREATE INDEX IF NOT EXISTS `contract_line_items_compId_idx` ON `contract_line_items` (`companyId`);
+CREATE INDEX IF NOT EXISTS `contract_line_items_contract_idx` ON `contract_line_items` (`contractId`);
+CREATE INDEX IF NOT EXISTS `contract_renewals_compId_idx` ON `contract_renewals` (`companyId`);
+CREATE INDEX IF NOT EXISTS `contract_renewals_contract_idx` ON `contract_renewals` (`contractId`);
+CREATE INDEX IF NOT EXISTS `contract_amendments_compId_idx` ON `contract_amendments` (`companyId`);
+CREATE INDEX IF NOT EXISTS `contract_amendments_contract_idx` ON `contract_amendments` (`contractId`);
+CREATE INDEX IF NOT EXISTS `quotes_compId_idx` ON `quotes` (`companyId`);
+CREATE INDEX IF NOT EXISTS `quotes_accId_idx` ON `quotes` (`accountId`);
+CREATE INDEX IF NOT EXISTS `quotes_status_idx` ON `quotes` (`status`);
+CREATE INDEX IF NOT EXISTS `quotes_validUnt_idx` ON `quotes` (`validUntil`);
+CREATE INDEX IF NOT EXISTS `quotes_quoteNum_idx` ON `quotes` (`quoteNumber`);
+CREATE INDEX IF NOT EXISTS `quote_line_items_compId_idx` ON `quote_line_items` (`companyId`);
+CREATE INDEX IF NOT EXISTS `quote_line_items_quoteId_idx` ON `quote_line_items` (`quoteId`);
+CREATE INDEX IF NOT EXISTS `quote_versions_compId_idx` ON `quote_versions` (`companyId`);
+CREATE INDEX IF NOT EXISTS `quote_versions_quoteId_idx` ON `quote_versions` (`quoteId`);
+CREATE UNIQUE INDEX IF NOT EXISTS `quote_versions_quoteId_version_uniq` ON `quote_versions` (`quoteId`, `version`);
+CREATE INDEX IF NOT EXISTS `opportunities_compId_idx` ON `opportunities` (`companyId`);
+CREATE INDEX IF NOT EXISTS `opportunities_stage_idx` ON `opportunities` (`stage`);
+CREATE INDEX IF NOT EXISTS `opportunities_assigned_idx` ON `opportunities` (`assignedToId`);
+CREATE INDEX IF NOT EXISTS `opportunities_expected_idx` ON `opportunities` (`expectedCloseDate`);
+CREATE INDEX IF NOT EXISTS `opportunity_products_compId_idx` ON `opportunity_products` (`companyId`);
+CREATE INDEX IF NOT EXISTS `opportunity_products_opportun_idx` ON `opportunity_products` (`opportunityId`);
+CREATE UNIQUE INDEX IF NOT EXISTS `opportunity_products_opportun_productI_uniq` ON `opportunity_products` (`opportunityId`, `productId`);
+CREATE INDEX IF NOT EXISTS `opportunity_competitors_compId_idx` ON `opportunity_competitors` (`companyId`);
+CREATE INDEX IF NOT EXISTS `opportunity_competitors_opportun_idx` ON `opportunity_competitors` (`opportunityId`);
+CREATE INDEX IF NOT EXISTS `sales_orders_compId_idx` ON `sales_orders` (`companyId`);
+CREATE INDEX IF NOT EXISTS `sales_orders_accId_idx` ON `sales_orders` (`accountId`);
+CREATE INDEX IF NOT EXISTS `sales_orders_status_idx` ON `sales_orders` (`status`);
+CREATE INDEX IF NOT EXISTS `sales_orders_orderDat_idx` ON `sales_orders` (`orderDate`);
+CREATE INDEX IF NOT EXISTS `sales_orders_orderNum_idx` ON `sales_orders` (`orderNumber`);
+CREATE INDEX IF NOT EXISTS `sales_order_line_items_compId_idx` ON `sales_order_line_items` (`companyId`);
+CREATE INDEX IF NOT EXISTS `sales_order_line_items_orderId_idx` ON `sales_order_line_items` (`orderId`);
+CREATE INDEX IF NOT EXISTS `shipments_compId_idx` ON `shipments` (`companyId`);
+CREATE INDEX IF NOT EXISTS `shipments_orderId_idx` ON `shipments` (`orderId`);
+CREATE INDEX IF NOT EXISTS `shipments_status_idx` ON `shipments` (`status`);
+CREATE INDEX IF NOT EXISTS `shipments_shipment_idx` ON `shipments` (`shipmentNumber`);
+CREATE INDEX IF NOT EXISTS `shipment_items_compId_idx` ON `shipment_items` (`companyId`);
+CREATE INDEX IF NOT EXISTS `shipment_items_shipment_idx` ON `shipment_items` (`shipmentId`);
+CREATE INDEX IF NOT EXISTS `cases_compId_idx` ON `cases` (`companyId`);
+CREATE INDEX IF NOT EXISTS `cases_accId_idx` ON `cases` (`accountId`);
+CREATE INDEX IF NOT EXISTS `cases_contId_idx` ON `cases` (`contactId`);
+CREATE INDEX IF NOT EXISTS `cases_assigned_idx` ON `cases` (`assignedToId`);
+CREATE INDEX IF NOT EXISTS `cases_status_idx` ON `cases` (`status`);
+CREATE INDEX IF NOT EXISTS `cases_priority_idx` ON `cases` (`priority`);
+CREATE INDEX IF NOT EXISTS `cases_caseNumb_idx` ON `cases` (`caseNumber`);
+CREATE INDEX IF NOT EXISTS `case_comments_compId_idx` ON `case_comments` (`companyId`);
+CREATE INDEX IF NOT EXISTS `case_comments_caseId_idx` ON `case_comments` (`caseId`);
+CREATE INDEX IF NOT EXISTS `lead_scoring_rules_compId_idx` ON `lead_scoring_rules` (`companyId`);
+CREATE INDEX IF NOT EXISTS `lead_scoring_rules_isActive_idx` ON `lead_scoring_rules` (`isActive`);
+CREATE INDEX IF NOT EXISTS `lead_routing_rules_compId_idx` ON `lead_routing_rules` (`companyId`);
+CREATE INDEX IF NOT EXISTS `lead_routing_rules_isActive_idx` ON `lead_routing_rules` (`isActive`);
+CREATE INDEX IF NOT EXISTS `account_relationships_compId_idx` ON `account_relationships` (`companyId`);
+CREATE INDEX IF NOT EXISTS `account_relationships_accId_idx` ON `account_relationships` (`accountId`);
+CREATE UNIQUE INDEX IF NOT EXISTS `account_relationships_accId_relAccId_relType_uniq` ON `account_relationships` (`accountId`, `relatedAccountId`, `relationshipType`);
+CREATE INDEX IF NOT EXISTS `contact_relationships_compId_idx` ON `contact_relationships` (`companyId`);
+CREATE INDEX IF NOT EXISTS `contact_relationships_contId_idx` ON `contact_relationships` (`contactId`);
+CREATE UNIQUE INDEX IF NOT EXISTS `contact_relationships_contId_relContId_relType_uniq` ON `contact_relationships` (`contactId`, `relatedContactId`, `relationshipType`);
+CREATE INDEX IF NOT EXISTS `price_books_compId_idx` ON `price_books` (`companyId`);
+CREATE INDEX IF NOT EXISTS `price_books_isActive_idx` ON `price_books` (`isActive`);
+CREATE INDEX IF NOT EXISTS `price_book_entries_compId_idx` ON `price_book_entries` (`companyId`);
+CREATE INDEX IF NOT EXISTS `price_book_entries_priceBoo_idx` ON `price_book_entries` (`priceBookId`);
+CREATE UNIQUE INDEX IF NOT EXISTS `price_book_entries_priceBoo_productI_uniq` ON `price_book_entries` (`priceBookId`, `productId`);
+CREATE INDEX IF NOT EXISTS `price_book_assignments_compId_idx` ON `price_book_assignments` (`companyId`);
+CREATE INDEX IF NOT EXISTS `price_book_assignments_priceBoo_idx` ON `price_book_assignments` (`priceBookId`);
+CREATE UNIQUE INDEX IF NOT EXISTS `price_book_assignments_priceBoo_entityTy_entityId_uniq` ON `price_book_assignments` (`priceBookId`, `entityType`, `entityId`);
+CREATE INDEX IF NOT EXISTS `sales_processes_compId_idx` ON `sales_processes` (`companyId`);
+CREATE INDEX IF NOT EXISTS `sales_processes_entityTy_idx` ON `sales_processes` (`entityType`);
+CREATE INDEX IF NOT EXISTS `sales_process_stages_compId_idx` ON `sales_process_stages` (`companyId`);
+CREATE INDEX IF NOT EXISTS `sales_process_stages_processI_idx` ON `sales_process_stages` (`processId`);
+CREATE UNIQUE INDEX IF NOT EXISTS `sales_process_stages_processI_order_uniq` ON `sales_process_stages` (`processId`, `order`);
+CREATE INDEX IF NOT EXISTS `crm_reports_compId_idx` ON `crm_reports` (`companyId`);
+CREATE INDEX IF NOT EXISTS `crm_reports_type_idx` ON `crm_reports` (`type`);
+CREATE INDEX IF NOT EXISTS `crm_dashboards_compId_idx` ON `crm_dashboards` (`companyId`);
+CREATE INDEX IF NOT EXISTS `crm_dashboard_widgets_compId_idx` ON `crm_dashboard_widgets` (`companyId`);
+CREATE INDEX IF NOT EXISTS `crm_dashboard_widgets_dashboar_idx` ON `crm_dashboard_widgets` (`dashboardId`);
+CREATE INDEX IF NOT EXISTS `social_profiles_compId_idx` ON `social_profiles` (`companyId`);
+CREATE INDEX IF NOT EXISTS `social_profiles_entityTy_entityId_idx` ON `social_profiles` (`entityType`, `entityId`);
+CREATE UNIQUE INDEX IF NOT EXISTS `social_profiles_entityTy_entityId_platform_uniq` ON `social_profiles` (`entityType`, `entityId`, `platform`);
+CREATE INDEX IF NOT EXISTS `social_interactions_compId_idx` ON `social_interactions` (`companyId`);
+CREATE INDEX IF NOT EXISTS `social_interactions_socialPr_idx` ON `social_interactions` (`socialProfileId`);
+CREATE INDEX IF NOT EXISTS `social_interactions_postedAt_idx` ON `social_interactions` (`postedAt`);
+CREATE INDEX IF NOT EXISTS `employees_compId_idx` ON `employees` (`companyId`);
+CREATE INDEX IF NOT EXISTS `employees_empId_idx` ON `employees` (`employeeId`);
+CREATE INDEX IF NOT EXISTS `employees_email_idx` ON `employees` (`email`);
+CREATE INDEX IF NOT EXISTS `employees_departme_idx` ON `employees` (`departmentId`);
+CREATE INDEX IF NOT EXISTS `departments_compId_idx` ON `departments` (`companyId`);
+CREATE UNIQUE INDEX IF NOT EXISTS `departments_compId_name_uniq` ON `departments` (`companyId`, `name`);
+CREATE INDEX IF NOT EXISTS `designations_compId_idx` ON `designations` (`companyId`);
+CREATE UNIQUE INDEX IF NOT EXISTS `designations_compId_name_uniq` ON `designations` (`companyId`, `name`);
+CREATE INDEX IF NOT EXISTS `attendances_compId_idx` ON `attendances` (`companyId`);
+CREATE INDEX IF NOT EXISTS `attendances_empId_idx` ON `attendances` (`employeeId`);
+CREATE INDEX IF NOT EXISTS `attendances_date_idx` ON `attendances` (`date`);
+CREATE UNIQUE INDEX IF NOT EXISTS `attendances_empId_date_uniq` ON `attendances` (`employeeId`, `date`);
+CREATE INDEX IF NOT EXISTS `leave_requests_compId_idx` ON `leave_requests` (`companyId`);
+CREATE INDEX IF NOT EXISTS `leave_requests_empId_idx` ON `leave_requests` (`employeeId`);
+CREATE INDEX IF NOT EXISTS `leave_requests_status_idx` ON `leave_requests` (`status`);
+CREATE INDEX IF NOT EXISTS `leave_requests_type_idx` ON `leave_requests` (`type`);
+CREATE INDEX IF NOT EXISTS `leave_configurations_compId_idx` ON `leave_configurations` (`companyId`);
+CREATE INDEX IF NOT EXISTS `leave_types_compId_idx` ON `leave_types` (`companyId`);
+CREATE INDEX IF NOT EXISTS `leave_types_code_idx` ON `leave_types` (`code`);
+CREATE UNIQUE INDEX IF NOT EXISTS `leave_types_compId_code_uniq` ON `leave_types` (`companyId`, `code`);
+CREATE INDEX IF NOT EXISTS `payrolls_compId_idx` ON `payrolls` (`companyId`);
+CREATE INDEX IF NOT EXISTS `payrolls_empId_idx` ON `payrolls` (`employeeId`);
+CREATE INDEX IF NOT EXISTS `payrolls_currency_idx` ON `payrolls` (`currency`);
+CREATE UNIQUE INDEX IF NOT EXISTS `payrolls_empId_month_year_uniq` ON `payrolls` (`employeeId`, `month`, `year`);
+CREATE INDEX IF NOT EXISTS `payroll_transactions_payrollI_idx` ON `payroll_transactions` (`payrollId`);
+CREATE INDEX IF NOT EXISTS `payroll_transactions_transact_transact_idx` ON `payroll_transactions` (`transactionType`, `transactionId`);
+CREATE INDEX IF NOT EXISTS `payroll_transactions_compId_idx` ON `payroll_transactions` (`companyId`);
+CREATE UNIQUE INDEX IF NOT EXISTS `payroll_transactions_payrollI_transact_transact_uniq` ON `payroll_transactions` (`payrollId`, `transactionType`, `transactionId`);
+CREATE INDEX IF NOT EXISTS `currency_exchange_rates_fromCurr_toCurren_idx` ON `currency_exchange_rates` (`fromCurrency`, `toCurrency`);
+CREATE INDEX IF NOT EXISTS `currency_exchange_rates_compId_idx` ON `currency_exchange_rates` (`companyId`);
+CREATE UNIQUE INDEX IF NOT EXISTS `currency_exchange_rates_fromCurr_toCurren_effectiv_compId_uniq` ON `currency_exchange_rates` (`fromCurrency`, `toCurrency`, `effectiveDate`, `companyId`);
+CREATE INDEX IF NOT EXISTS `currencies_code_idx` ON `currencies` (`code`);
+CREATE INDEX IF NOT EXISTS `currencies_compId_idx` ON `currencies` (`companyId`);
+CREATE INDEX IF NOT EXISTS `currencies_isActive_idx` ON `currencies` (`isActive`);
+CREATE UNIQUE INDEX IF NOT EXISTS `currencies_code_compId_uniq` ON `currencies` (`code`, `companyId`);
+CREATE INDEX IF NOT EXISTS `payroll_configurations_countryC_idx` ON `payroll_configurations` (`countryCode`);
+CREATE INDEX IF NOT EXISTS `payroll_configurations_compId_idx` ON `payroll_configurations` (`companyId`);
+CREATE UNIQUE INDEX IF NOT EXISTS `payroll_configurations_countryC_compId_uniq` ON `payroll_configurations` (`countryCode`, `companyId`);
+CREATE INDEX IF NOT EXISTS `payroll_templates_compId_idx` ON `payroll_templates` (`companyId`);
+CREATE INDEX IF NOT EXISTS `payroll_templates_countryC_idx` ON `payroll_templates` (`countryCode`);
+CREATE INDEX IF NOT EXISTS `invoices_compId_idx` ON `invoices` (`companyId`);
+CREATE INDEX IF NOT EXISTS `invoices_invoiceN_idx` ON `invoices` (`invoiceNumber`);
+CREATE INDEX IF NOT EXISTS `invoices_orderId_idx` ON `invoices` (`orderId`);
+CREATE INDEX IF NOT EXISTS `invoices_status_idx` ON `invoices` (`status`);
+CREATE INDEX IF NOT EXISTS `payments_invoiceI_idx` ON `payments` (`invoiceId`);
+CREATE INDEX IF NOT EXISTS `payments_compId_idx` ON `payments` (`companyId`);
+CREATE INDEX IF NOT EXISTS `payments_status_idx` ON `payments` (`status`);
+CREATE INDEX IF NOT EXISTS `kanban_boards_compId_idx` ON `kanban_boards` (`companyId`);
+CREATE INDEX IF NOT EXISTS `kanban_boards_type_idx` ON `kanban_boards` (`type`);
+CREATE INDEX IF NOT EXISTS `kanban_columns_boardId_idx` ON `kanban_columns` (`boardId`);
+CREATE INDEX IF NOT EXISTS `kanban_cards_boardId_idx` ON `kanban_cards` (`boardId`);
+CREATE INDEX IF NOT EXISTS `kanban_cards_columnId_idx` ON `kanban_cards` (`columnId`);
+CREATE INDEX IF NOT EXISTS `dashboards_compId_idx` ON `dashboards` (`companyId`);
+CREATE INDEX IF NOT EXISTS `dashboards_isTempla_idx` ON `dashboards` (`isTemplate`);
+CREATE INDEX IF NOT EXISTS `dashboard_widgets_dashboar_idx` ON `dashboard_widgets` (`dashboardId`);
+CREATE INDEX IF NOT EXISTS `dashboard_widgets_usrId_idx` ON `dashboard_widgets` (`userId`);
+CREATE INDEX IF NOT EXISTS `activity_sources_compId_idx` ON `activity_sources` (`companyId`);
+CREATE UNIQUE INDEX IF NOT EXISTS `activity_sources_compId_name_uniq` ON `activity_sources` (`companyId`, `name`);
+CREATE INDEX IF NOT EXISTS `statuses_compId_idx` ON `statuses` (`companyId`);
+CREATE INDEX IF NOT EXISTS `statuses_type_idx` ON `statuses` (`type`);
+CREATE UNIQUE INDEX IF NOT EXISTS `statuses_compId_type_name_uniq` ON `statuses` (`companyId`, `type`, `name`);
+CREATE INDEX IF NOT EXISTS `custom_fields_compId_idx` ON `custom_fields` (`companyId`);
+CREATE INDEX IF NOT EXISTS `custom_fields_entityTy_idx` ON `custom_fields` (`entityType`);
+CREATE UNIQUE INDEX IF NOT EXISTS `custom_fields_compId_entityTy_name_uniq` ON `custom_fields` (`companyId`, `entityType`, `name`);
+CREATE INDEX IF NOT EXISTS `lead_custom_fields_leadId_idx` ON `lead_custom_fields` (`leadId`);
+CREATE UNIQUE INDEX IF NOT EXISTS `lead_custom_fields_leadId_customFi_uniq` ON `lead_custom_fields` (`leadId`, `customFieldId`);
+CREATE INDEX IF NOT EXISTS `contact_custom_fields_contId_idx` ON `contact_custom_fields` (`contactId`);
+CREATE UNIQUE INDEX IF NOT EXISTS `contact_custom_fields_contId_customFi_uniq` ON `contact_custom_fields` (`contactId`, `customFieldId`);
+CREATE INDEX IF NOT EXISTS `account_custom_fields_accId_idx` ON `account_custom_fields` (`accountId`);
+CREATE UNIQUE INDEX IF NOT EXISTS `account_custom_fields_accId_customFi_uniq` ON `account_custom_fields` (`accountId`, `customFieldId`);
+CREATE INDEX IF NOT EXISTS `deal_custom_fields_dealId_idx` ON `deal_custom_fields` (`dealId`);
+CREATE UNIQUE INDEX IF NOT EXISTS `deal_custom_fields_dealId_customFi_uniq` ON `deal_custom_fields` (`dealId`, `customFieldId`);
+CREATE INDEX IF NOT EXISTS `employee_custom_fields_empId_idx` ON `employee_custom_fields` (`employeeId`);
+CREATE UNIQUE INDEX IF NOT EXISTS `employee_custom_fields_empId_customFi_uniq` ON `employee_custom_fields` (`employeeId`, `customFieldId`);
+CREATE INDEX IF NOT EXISTS `import_logs_compId_idx` ON `import_logs` (`companyId`);
+CREATE INDEX IF NOT EXISTS `import_logs_usrId_idx` ON `import_logs` (`userId`);
+CREATE INDEX IF NOT EXISTS `import_logs_entityTy_idx` ON `import_logs` (`entityType`);
+CREATE INDEX IF NOT EXISTS `export_logs_compId_idx` ON `export_logs` (`companyId`);
+CREATE INDEX IF NOT EXISTS `export_logs_usrId_idx` ON `export_logs` (`userId`);
+CREATE INDEX IF NOT EXISTS `export_logs_entityTy_idx` ON `export_logs` (`entityType`);
+CREATE INDEX IF NOT EXISTS `edit_logs_compId_idx` ON `edit_logs` (`companyId`);
+CREATE INDEX IF NOT EXISTS `edit_logs_usrId_idx` ON `edit_logs` (`userId`);
+CREATE INDEX IF NOT EXISTS `edit_logs_entityTy_idx` ON `edit_logs` (`entityType`);
+CREATE INDEX IF NOT EXISTS `edit_logs_entityId_idx` ON `edit_logs` (`entityId`);
+CREATE INDEX IF NOT EXISTS `edit_logs_entityTy_entityId_idx` ON `edit_logs` (`entityType`, `entityId`);
+CREATE INDEX IF NOT EXISTS `edit_logs_crAt_idx` ON `edit_logs` (`createdAt`);
+CREATE INDEX IF NOT EXISTS `notifications_isActive_idx` ON `notifications` (`isActive`);
+CREATE INDEX IF NOT EXISTS `notifications_isGlobal_idx` ON `notifications` (`isGlobal`);
+CREATE INDEX IF NOT EXISTS `notifications_targetCo_idx` ON `notifications` (`targetCompanyId`);
+CREATE INDEX IF NOT EXISTS `notifications_category_idx` ON `notifications` (`category`);
+CREATE INDEX IF NOT EXISTS `notifications_startDat_idx` ON `notifications` (`startDate`);
+CREATE INDEX IF NOT EXISTS `notifications_endDate_idx` ON `notifications` (`endDate`);
+CREATE INDEX IF NOT EXISTS `notifications_crBy_idx` ON `notifications` (`createdById`);
+CREATE INDEX IF NOT EXISTS `api_keys_compId_idx` ON `api_keys` (`companyId`);
+CREATE INDEX IF NOT EXISTS `api_keys_requeste_idx` ON `api_keys` (`requestedById`);
+CREATE INDEX IF NOT EXISTS `api_keys_status_idx` ON `api_keys` (`status`);
+CREATE INDEX IF NOT EXISTS `api_keys_expiresA_idx` ON `api_keys` (`expiresAt`);
+CREATE INDEX IF NOT EXISTS `api_keys_keyHash_idx` ON `api_keys` (`keyHash`);
+CREATE INDEX IF NOT EXISTS `job_requisitions_compId_idx` ON `job_requisitions` (`companyId`);
+CREATE INDEX IF NOT EXISTS `job_requisitions_status_idx` ON `job_requisitions` (`status`);
+CREATE INDEX IF NOT EXISTS `job_requisitions_hiringMa_idx` ON `job_requisitions` (`hiringManagerId`);
+CREATE INDEX IF NOT EXISTS `job_requisitions_recruite_idx` ON `job_requisitions` (`recruiterId`);
+CREATE INDEX IF NOT EXISTS `job_postings_compId_idx` ON `job_postings` (`companyId`);
+CREATE INDEX IF NOT EXISTS `job_postings_requisit_idx` ON `job_postings` (`requisitionId`);
+CREATE INDEX IF NOT EXISTS `job_postings_status_idx` ON `job_postings` (`status`);
+CREATE INDEX IF NOT EXISTS `candidates_compId_idx` ON `candidates` (`companyId`);
+CREATE INDEX IF NOT EXISTS `candidates_email_idx` ON `candidates` (`email`);
+CREATE INDEX IF NOT EXISTS `candidates_status_idx` ON `candidates` (`status`);
+CREATE INDEX IF NOT EXISTS `candidates_source_idx` ON `candidates` (`source`);
+CREATE INDEX IF NOT EXISTS `applications_compId_idx` ON `applications` (`companyId`);
+CREATE INDEX IF NOT EXISTS `applications_requisit_idx` ON `applications` (`requisitionId`);
+CREATE INDEX IF NOT EXISTS `applications_candidat_idx` ON `applications` (`candidateId`);
+CREATE INDEX IF NOT EXISTS `applications_status_idx` ON `applications` (`status`);
+CREATE INDEX IF NOT EXISTS `applications_appliedD_idx` ON `applications` (`appliedDate`);
+CREATE INDEX IF NOT EXISTS `interviews_compId_idx` ON `interviews` (`companyId`);
+CREATE INDEX IF NOT EXISTS `interviews_applicat_idx` ON `interviews` (`applicationId`);
+CREATE INDEX IF NOT EXISTS `interviews_candidat_idx` ON `interviews` (`candidateId`);
+CREATE INDEX IF NOT EXISTS `interviews_schedule_idx` ON `interviews` (`scheduledAt`);
+CREATE INDEX IF NOT EXISTS `interviews_status_idx` ON `interviews` (`status`);
+CREATE INDEX IF NOT EXISTS `interview_feedbacks_compId_idx` ON `interview_feedbacks` (`companyId`);
+CREATE INDEX IF NOT EXISTS `interview_feedbacks_intervie_idx` ON `interview_feedbacks` (`interviewId`);
+CREATE UNIQUE INDEX IF NOT EXISTS `interview_feedbacks_intervie_intervie_uniq` ON `interview_feedbacks` (`interviewId`, `interviewerId`);
+CREATE INDEX IF NOT EXISTS `offers_compId_idx` ON `offers` (`companyId`);
+CREATE INDEX IF NOT EXISTS `offers_candidat_idx` ON `offers` (`candidateId`);
+CREATE INDEX IF NOT EXISTS `offers_status_idx` ON `offers` (`status`);
+CREATE INDEX IF NOT EXISTS `offers_offerDat_idx` ON `offers` (`offerDate`);
+CREATE INDEX IF NOT EXISTS `onboarding_plans_compId_idx` ON `onboarding_plans` (`companyId`);
+CREATE INDEX IF NOT EXISTS `onboarding_plans_isDefaul_idx` ON `onboarding_plans` (`isDefault`);
+CREATE INDEX IF NOT EXISTS `onboarding_tasks_compId_idx` ON `onboarding_tasks` (`companyId`);
+CREATE INDEX IF NOT EXISTS `onboarding_tasks_planId_idx` ON `onboarding_tasks` (`planId`);
+CREATE INDEX IF NOT EXISTS `onboarding_instances_compId_idx` ON `onboarding_instances` (`companyId`);
+CREATE INDEX IF NOT EXISTS `onboarding_instances_empId_idx` ON `onboarding_instances` (`employeeId`);
+CREATE INDEX IF NOT EXISTS `onboarding_instances_status_idx` ON `onboarding_instances` (`status`);
+CREATE INDEX IF NOT EXISTS `onboarding_task_instances_compId_idx` ON `onboarding_task_instances` (`companyId`);
+CREATE INDEX IF NOT EXISTS `onboarding_task_instances_instance_idx` ON `onboarding_task_instances` (`instanceId`);
+CREATE UNIQUE INDEX IF NOT EXISTS `onboarding_task_instances_instance_taskId_uniq` ON `onboarding_task_instances` (`instanceId`, `taskId`);
+CREATE INDEX IF NOT EXISTS `onboarding_documents_compId_idx` ON `onboarding_documents` (`companyId`);
+CREATE INDEX IF NOT EXISTS `onboarding_documents_instance_idx` ON `onboarding_documents` (`instanceId`);
+CREATE INDEX IF NOT EXISTS `onboarding_documents_status_idx` ON `onboarding_documents` (`status`);
+CREATE INDEX IF NOT EXISTS `offboarding_plans_compId_idx` ON `offboarding_plans` (`companyId`);
+CREATE INDEX IF NOT EXISTS `offboarding_tasks_compId_idx` ON `offboarding_tasks` (`companyId`);
+CREATE INDEX IF NOT EXISTS `offboarding_tasks_planId_idx` ON `offboarding_tasks` (`planId`);
+CREATE INDEX IF NOT EXISTS `offboarding_instances_compId_idx` ON `offboarding_instances` (`companyId`);
+CREATE INDEX IF NOT EXISTS `offboarding_instances_empId_idx` ON `offboarding_instances` (`employeeId`);
+CREATE INDEX IF NOT EXISTS `offboarding_instances_status_idx` ON `offboarding_instances` (`status`);
+CREATE INDEX IF NOT EXISTS `offboarding_task_instances_compId_idx` ON `offboarding_task_instances` (`companyId`);
+CREATE INDEX IF NOT EXISTS `offboarding_task_instances_instance_idx` ON `offboarding_task_instances` (`instanceId`);
+CREATE UNIQUE INDEX IF NOT EXISTS `offboarding_task_instances_instance_taskId_uniq` ON `offboarding_task_instances` (`instanceId`, `taskId`);
+CREATE INDEX IF NOT EXISTS `performance_cycles_compId_idx` ON `performance_cycles` (`companyId`);
+CREATE INDEX IF NOT EXISTS `performance_cycles_status_idx` ON `performance_cycles` (`status`);
+CREATE INDEX IF NOT EXISTS `performance_reviews_compId_idx` ON `performance_reviews` (`companyId`);
+CREATE INDEX IF NOT EXISTS `performance_reviews_cycleId_idx` ON `performance_reviews` (`cycleId`);
+CREATE INDEX IF NOT EXISTS `performance_reviews_empId_idx` ON `performance_reviews` (`employeeId`);
+CREATE INDEX IF NOT EXISTS `performance_reviews_status_idx` ON `performance_reviews` (`status`);
+CREATE INDEX IF NOT EXISTS `competencies_compId_idx` ON `competencies` (`companyId`);
+CREATE INDEX IF NOT EXISTS `competencies_category_idx` ON `competencies` (`category`);
+CREATE INDEX IF NOT EXISTS `performance_review_competencies_compId_idx` ON `performance_review_competencies` (`companyId`);
+CREATE INDEX IF NOT EXISTS `performance_review_competencies_reviewId_idx` ON `performance_review_competencies` (`reviewId`);
+CREATE UNIQUE INDEX IF NOT EXISTS `performance_review_competencies_reviewId_competen_uniq` ON `performance_review_competencies` (`reviewId`, `competencyId`);
+CREATE INDEX IF NOT EXISTS `goals_compId_idx` ON `goals` (`companyId`);
+CREATE INDEX IF NOT EXISTS `goals_empId_idx` ON `goals` (`employeeId`);
+CREATE INDEX IF NOT EXISTS `goals_status_idx` ON `goals` (`status`);
+CREATE INDEX IF NOT EXISTS `goals_startDat_idx` ON `goals` (`startDate`);
+CREATE INDEX IF NOT EXISTS `goals_endDate_idx` ON `goals` (`endDate`);
+CREATE INDEX IF NOT EXISTS `goal_updates_compId_idx` ON `goal_updates` (`companyId`);
+CREATE INDEX IF NOT EXISTS `goal_updates_goalId_idx` ON `goal_updates` (`goalId`);
+CREATE INDEX IF NOT EXISTS `goal_check_ins_compId_idx` ON `goal_check_ins` (`companyId`);
+CREATE INDEX IF NOT EXISTS `goal_check_ins_goalId_idx` ON `goal_check_ins` (`goalId`);
+CREATE INDEX IF NOT EXISTS `courses_compId_idx` ON `courses` (`companyId`);
+CREATE INDEX IF NOT EXISTS `courses_category_idx` ON `courses` (`category`);
+CREATE INDEX IF NOT EXISTS `courses_isPublis_idx` ON `courses` (`isPublished`);
+CREATE INDEX IF NOT EXISTS `course_modules_compId_idx` ON `course_modules` (`companyId`);
+CREATE INDEX IF NOT EXISTS `course_modules_courseId_idx` ON `course_modules` (`courseId`);
+CREATE INDEX IF NOT EXISTS `enrollments_compId_idx` ON `enrollments` (`companyId`);
+CREATE INDEX IF NOT EXISTS `enrollments_empId_idx` ON `enrollments` (`employeeId`);
+CREATE INDEX IF NOT EXISTS `enrollments_status_idx` ON `enrollments` (`status`);
+CREATE UNIQUE INDEX IF NOT EXISTS `enrollments_courseId_empId_uniq` ON `enrollments` (`courseId`, `employeeId`);
+CREATE INDEX IF NOT EXISTS `module_progresses_compId_idx` ON `module_progresses` (`companyId`);
+CREATE INDEX IF NOT EXISTS `module_progresses_enrollme_idx` ON `module_progresses` (`enrollmentId`);
+CREATE UNIQUE INDEX IF NOT EXISTS `module_progresses_enrollme_moduleId_uniq` ON `module_progresses` (`enrollmentId`, `moduleId`);
+CREATE INDEX IF NOT EXISTS `quizzes_compId_idx` ON `quizzes` (`companyId`);
+CREATE INDEX IF NOT EXISTS `quizzes_moduleId_idx` ON `quizzes` (`moduleId`);
+CREATE INDEX IF NOT EXISTS `quiz_questions_compId_idx` ON `quiz_questions` (`companyId`);
+CREATE INDEX IF NOT EXISTS `quiz_questions_quizId_idx` ON `quiz_questions` (`quizId`);
+CREATE INDEX IF NOT EXISTS `quiz_attempts_compId_idx` ON `quiz_attempts` (`companyId`);
+CREATE INDEX IF NOT EXISTS `quiz_attempts_quizId_idx` ON `quiz_attempts` (`quizId`);
+CREATE INDEX IF NOT EXISTS `quiz_attempts_enrollme_idx` ON `quiz_attempts` (`enrollmentId`);
+CREATE INDEX IF NOT EXISTS `quiz_answers_compId_idx` ON `quiz_answers` (`companyId`);
+CREATE INDEX IF NOT EXISTS `quiz_answers_attemptI_idx` ON `quiz_answers` (`attemptId`);
+CREATE UNIQUE INDEX IF NOT EXISTS `quiz_answers_attemptI_question_uniq` ON `quiz_answers` (`attemptId`, `questionId`);
+CREATE INDEX IF NOT EXISTS `certificates_compId_idx` ON `certificates` (`companyId`);
+CREATE INDEX IF NOT EXISTS `certificates_empId_idx` ON `certificates` (`employeeId`);
+CREATE INDEX IF NOT EXISTS `certificates_certific_idx` ON `certificates` (`certificateNumber`);
+CREATE INDEX IF NOT EXISTS `succession_plans_compId_idx` ON `succession_plans` (`companyId`);
+CREATE INDEX IF NOT EXISTS `succession_plans_position_idx` ON `succession_plans` (`positionId`);
+CREATE INDEX IF NOT EXISTS `succession_plans_empId_idx` ON `succession_plans` (`employeeId`);
+CREATE INDEX IF NOT EXISTS `succession_candidates_compId_idx` ON `succession_candidates` (`companyId`);
+CREATE INDEX IF NOT EXISTS `succession_candidates_planId_idx` ON `succession_candidates` (`planId`);
+CREATE UNIQUE INDEX IF NOT EXISTS `succession_candidates_planId_empId_uniq` ON `succession_candidates` (`planId`, `employeeId`);
+CREATE INDEX IF NOT EXISTS `development_plans_compId_idx` ON `development_plans` (`companyId`);
+CREATE INDEX IF NOT EXISTS `development_plans_empId_idx` ON `development_plans` (`employeeId`);
+CREATE INDEX IF NOT EXISTS `development_plans_status_idx` ON `development_plans` (`status`);
+CREATE INDEX IF NOT EXISTS `development_activities_compId_idx` ON `development_activities` (`companyId`);
+CREATE INDEX IF NOT EXISTS `development_activities_planId_idx` ON `development_activities` (`planId`);
+CREATE INDEX IF NOT EXISTS `development_milestones_compId_idx` ON `development_milestones` (`companyId`);
+CREATE INDEX IF NOT EXISTS `development_milestones_planId_idx` ON `development_milestones` (`planId`);
+CREATE INDEX IF NOT EXISTS `mentorships_compId_idx` ON `mentorships` (`companyId`);
+CREATE INDEX IF NOT EXISTS `mentorships_mentorId_idx` ON `mentorships` (`mentorId`);
+CREATE INDEX IF NOT EXISTS `mentorships_menteeId_idx` ON `mentorships` (`menteeId`);
+CREATE UNIQUE INDEX IF NOT EXISTS `mentorships_mentorId_menteeId_uniq` ON `mentorships` (`mentorId`, `menteeId`);
+CREATE INDEX IF NOT EXISTS `mentorship_sessions_compId_idx` ON `mentorship_sessions` (`companyId`);
+CREATE INDEX IF NOT EXISTS `mentorship_sessions_mentorsh_idx` ON `mentorship_sessions` (`mentorshipId`);
+CREATE INDEX IF NOT EXISTS `compensation_plans_compId_idx` ON `compensation_plans` (`companyId`);
+CREATE INDEX IF NOT EXISTS `compensation_plans_status_idx` ON `compensation_plans` (`status`);
+CREATE INDEX IF NOT EXISTS `compensation_components_compId_idx` ON `compensation_components` (`companyId`);
+CREATE INDEX IF NOT EXISTS `compensation_components_planId_idx` ON `compensation_components` (`planId`);
+CREATE INDEX IF NOT EXISTS `compensation_allocations_compId_idx` ON `compensation_allocations` (`companyId`);
+CREATE INDEX IF NOT EXISTS `compensation_allocations_empId_idx` ON `compensation_allocations` (`employeeId`);
+CREATE INDEX IF NOT EXISTS `compensation_allocations_planId_idx` ON `compensation_allocations` (`planId`);
+CREATE INDEX IF NOT EXISTS `compensation_allocations_status_idx` ON `compensation_allocations` (`status`);
+CREATE INDEX IF NOT EXISTS `stock_options_compId_idx` ON `stock_options` (`companyId`);
+CREATE INDEX IF NOT EXISTS `stock_options_empId_idx` ON `stock_options` (`employeeId`);
+CREATE INDEX IF NOT EXISTS `stock_options_status_idx` ON `stock_options` (`status`);
+CREATE INDEX IF NOT EXISTS `total_rewards_statements_compId_idx` ON `total_rewards_statements` (`companyId`);
+CREATE INDEX IF NOT EXISTS `total_rewards_statements_empId_idx` ON `total_rewards_statements` (`employeeId`);
+CREATE UNIQUE INDEX IF NOT EXISTS `total_rewards_statements_empId_year_period_uniq` ON `total_rewards_statements` (`employeeId`, `year`, `period`);
+CREATE INDEX IF NOT EXISTS `shifts_compId_idx` ON `shifts` (`companyId`);
+CREATE UNIQUE INDEX IF NOT EXISTS `shifts_compId_code_uniq` ON `shifts` (`companyId`, `code`);
+CREATE INDEX IF NOT EXISTS `rosters_compId_idx` ON `rosters` (`companyId`);
+CREATE INDEX IF NOT EXISTS `rosters_departme_idx` ON `rosters` (`departmentId`);
+CREATE INDEX IF NOT EXISTS `rosters_status_idx` ON `rosters` (`status`);
+CREATE INDEX IF NOT EXISTS `roster_shifts_compId_idx` ON `roster_shifts` (`companyId`);
+CREATE INDEX IF NOT EXISTS `roster_shifts_rosterId_idx` ON `roster_shifts` (`rosterId`);
+CREATE INDEX IF NOT EXISTS `roster_shifts_empId_idx` ON `roster_shifts` (`employeeId`);
+CREATE INDEX IF NOT EXISTS `roster_shifts_date_idx` ON `roster_shifts` (`date`);
+CREATE UNIQUE INDEX IF NOT EXISTS `roster_shifts_rosterId_empId_date_uniq` ON `roster_shifts` (`rosterId`, `employeeId`, `date`);
+CREATE INDEX IF NOT EXISTS `time_tracking_compId_idx` ON `time_tracking` (`companyId`);
+CREATE INDEX IF NOT EXISTS `time_tracking_empId_idx` ON `time_tracking` (`employeeId`);
+CREATE INDEX IF NOT EXISTS `time_tracking_date_idx` ON `time_tracking` (`date`);
+CREATE INDEX IF NOT EXISTS `time_tracking_approved_idx` ON `time_tracking` (`approved`);
+CREATE INDEX IF NOT EXISTS `positions_compId_idx` ON `positions` (`companyId`);
+CREATE INDEX IF NOT EXISTS `positions_departme_idx` ON `positions` (`departmentId`);
+CREATE INDEX IF NOT EXISTS `positions_costCent_idx` ON `positions` (`costCenterId`);
+CREATE UNIQUE INDEX IF NOT EXISTS `positions_compId_code_uniq` ON `positions` (`companyId`, `code`);
+CREATE INDEX IF NOT EXISTS `job_profiles_compId_idx` ON `job_profiles` (`companyId`);
+CREATE UNIQUE INDEX IF NOT EXISTS `job_profiles_compId_code_uniq` ON `job_profiles` (`companyId`, `code`);
+CREATE INDEX IF NOT EXISTS `cost_centers_compId_idx` ON `cost_centers` (`companyId`);
+CREATE INDEX IF NOT EXISTS `cost_centers_parentId_idx` ON `cost_centers` (`parentId`);
+CREATE UNIQUE INDEX IF NOT EXISTS `cost_centers_compId_code_uniq` ON `cost_centers` (`companyId`, `code`);
+CREATE INDEX IF NOT EXISTS `organizational_units_compId_idx` ON `organizational_units` (`companyId`);
+CREATE INDEX IF NOT EXISTS `organizational_units_parentId_idx` ON `organizational_units` (`parentId`);
+CREATE UNIQUE INDEX IF NOT EXISTS `organizational_units_compId_code_uniq` ON `organizational_units` (`companyId`, `code`);
+CREATE INDEX IF NOT EXISTS `workforce_plans_compId_idx` ON `workforce_plans` (`companyId`);
+CREATE INDEX IF NOT EXISTS `workforce_plans_status_idx` ON `workforce_plans` (`status`);
+CREATE INDEX IF NOT EXISTS `workforce_plan_positions_compId_idx` ON `workforce_plan_positions` (`companyId`);
+CREATE INDEX IF NOT EXISTS `workforce_plan_positions_planId_idx` ON `workforce_plan_positions` (`planId`);
+CREATE INDEX IF NOT EXISTS `workforce_budgets_compId_idx` ON `workforce_budgets` (`companyId`);
+CREATE INDEX IF NOT EXISTS `workforce_budgets_planId_idx` ON `workforce_budgets` (`planId`);
+CREATE INDEX IF NOT EXISTS `people_analytics_reports_compId_idx` ON `people_analytics_reports` (`companyId`);
+CREATE INDEX IF NOT EXISTS `people_analytics_reports_type_idx` ON `people_analytics_reports` (`type`);
+CREATE INDEX IF NOT EXISTS `people_analytics_dashboards_compId_idx` ON `people_analytics_dashboards` (`companyId`);
+CREATE INDEX IF NOT EXISTS `people_analytics_widgets_compId_idx` ON `people_analytics_widgets` (`companyId`);
+CREATE INDEX IF NOT EXISTS `people_analytics_widgets_dashboar_idx` ON `people_analytics_widgets` (`dashboardId`);
+CREATE INDEX IF NOT EXISTS `employee_journeys_compId_idx` ON `employee_journeys` (`companyId`);
+CREATE INDEX IF NOT EXISTS `employee_journey_steps_compId_idx` ON `employee_journey_steps` (`companyId`);
+CREATE INDEX IF NOT EXISTS `employee_journey_steps_journeyI_idx` ON `employee_journey_steps` (`journeyId`);
+CREATE INDEX IF NOT EXISTS `employee_journey_instances_compId_idx` ON `employee_journey_instances` (`companyId`);
+CREATE INDEX IF NOT EXISTS `employee_journey_instances_empId_idx` ON `employee_journey_instances` (`employeeId`);
+CREATE INDEX IF NOT EXISTS `employee_journey_instances_status_idx` ON `employee_journey_instances` (`status`);
+CREATE INDEX IF NOT EXISTS `employee_journey_step_instances_compId_idx` ON `employee_journey_step_instances` (`companyId`);
+CREATE INDEX IF NOT EXISTS `employee_journey_step_instances_instance_idx` ON `employee_journey_step_instances` (`instanceId`);
+CREATE UNIQUE INDEX IF NOT EXISTS `employee_journey_step_instances_instance_stepId_uniq` ON `employee_journey_step_instances` (`instanceId`, `stepId`);
+CREATE INDEX IF NOT EXISTS `service_requests_compId_idx` ON `service_requests` (`companyId`);
+CREATE INDEX IF NOT EXISTS `service_requests_empId_idx` ON `service_requests` (`employeeId`);
+CREATE INDEX IF NOT EXISTS `service_requests_usrId_idx` ON `service_requests` (`userId`);
+CREATE INDEX IF NOT EXISTS `service_requests_assigned_idx` ON `service_requests` (`assignedToId`);
+CREATE INDEX IF NOT EXISTS `service_requests_status_idx` ON `service_requests` (`status`);
+CREATE INDEX IF NOT EXISTS `service_requests_category_idx` ON `service_requests` (`category`);
+CREATE INDEX IF NOT EXISTS `service_request_comments_compId_idx` ON `service_request_comments` (`companyId`);
+CREATE INDEX IF NOT EXISTS `service_request_comments_requestI_idx` ON `service_request_comments` (`requestId`);
+CREATE INDEX IF NOT EXISTS `service_request_history_compId_idx` ON `service_request_history` (`companyId`);
+CREATE INDEX IF NOT EXISTS `service_request_history_requestI_idx` ON `service_request_history` (`requestId`);
+CREATE INDEX IF NOT EXISTS `knowledge_base_compId_idx` ON `knowledge_base` (`companyId`);
+CREATE INDEX IF NOT EXISTS `knowledge_base_category_idx` ON `knowledge_base` (`category`);
+CREATE INDEX IF NOT EXISTS `knowledge_base_isPublis_idx` ON `knowledge_base` (`isPublished`);
+CREATE INDEX IF NOT EXISTS `travel_requests_compId_idx` ON `travel_requests` (`companyId`);
+CREATE INDEX IF NOT EXISTS `travel_requests_empId_idx` ON `travel_requests` (`employeeId`);
+CREATE INDEX IF NOT EXISTS `travel_requests_status_idx` ON `travel_requests` (`status`);
+CREATE INDEX IF NOT EXISTS `travel_expenses_compId_idx` ON `travel_expenses` (`companyId`);
+CREATE INDEX IF NOT EXISTS `travel_expenses_requestI_idx` ON `travel_expenses` (`requestId`);
+CREATE INDEX IF NOT EXISTS `travel_expenses_status_idx` ON `travel_expenses` (`status`);
+CREATE INDEX IF NOT EXISTS `travel_advances_compId_idx` ON `travel_advances` (`companyId`);
+CREATE INDEX IF NOT EXISTS `travel_advances_requestI_idx` ON `travel_advances` (`requestId`);
+CREATE INDEX IF NOT EXISTS `travel_advances_status_idx` ON `travel_advances` (`status`);
+CREATE INDEX IF NOT EXISTS `contingent_workers_compId_idx` ON `contingent_workers` (`companyId`);
+CREATE INDEX IF NOT EXISTS `contingent_workers_email_idx` ON `contingent_workers` (`email`);
+CREATE INDEX IF NOT EXISTS `contingent_workers_status_idx` ON `contingent_workers` (`status`);
+CREATE INDEX IF NOT EXISTS `contingent_workers_workerTy_idx` ON `contingent_workers` (`workerType`);
+CREATE INDEX IF NOT EXISTS `contingent_timesheets_compId_idx` ON `contingent_timesheets` (`companyId`);
+CREATE INDEX IF NOT EXISTS `contingent_timesheets_workerId_idx` ON `contingent_timesheets` (`workerId`);
+CREATE INDEX IF NOT EXISTS `contingent_timesheets_status_idx` ON `contingent_timesheets` (`status`);
+CREATE UNIQUE INDEX IF NOT EXISTS `contingent_timesheets_workerId_weekStar_uniq` ON `contingent_timesheets` (`workerId`, `weekStartDate`);
+CREATE INDEX IF NOT EXISTS `contingent_timesheet_entries_compId_idx` ON `contingent_timesheet_entries` (`companyId`);
+CREATE INDEX IF NOT EXISTS `contingent_timesheet_entries_timeshee_idx` ON `contingent_timesheet_entries` (`timesheetId`);
+CREATE INDEX IF NOT EXISTS `contingent_timesheet_entries_date_idx` ON `contingent_timesheet_entries` (`date`);
+CREATE INDEX IF NOT EXISTS `contingent_payments_compId_idx` ON `contingent_payments` (`companyId`);
+CREATE INDEX IF NOT EXISTS `contingent_payments_workerId_idx` ON `contingent_payments` (`workerId`);
+CREATE INDEX IF NOT EXISTS `contingent_payments_status_idx` ON `contingent_payments` (`status`);
 
--- Add foreign key constraints after all tables are created
--- Drop constraints if they exist (for re-running the script)
-SET @dbname = DATABASE();
+SAVEPOINT sp_indexes_created;
+
+-- =============================================================================
+-- CREATE FOREIGN KEY CONSTRAINTS
+-- =============================================================================
+
+-- Foreign key: users.companyId -> companies.id
 SET @tablename = 'users';
 SET @constraintname = 'users_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -3577,11 +3462,15 @@ PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
+ALTER TABLE `users` ADD CONSTRAINT `users_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: users.roleId -> roles.id
+SET @tablename = 'users';
 SET @constraintname = 'users_roleId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -3590,17 +3479,15 @@ PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
--- Now add the constraints
-ALTER TABLE `users` ADD CONSTRAINT `users_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
-ALTER TABLE `users` ADD CONSTRAINT `users_roleId_fkey` FOREIGN KEY (`roleId`) REFERENCES `roles`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE `users` ADD CONSTRAINT `users_roleId_fkey` FOREIGN KEY (`roleId`) REFERENCES `roles`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Sessions
+-- Foreign key: sessions.userId -> users.id
 SET @tablename = 'sessions';
 SET @constraintname = 'sessions_userId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -3611,13 +3498,13 @@ DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `sessions` ADD CONSTRAINT `sessions_userId_fkey` FOREIGN KEY (`userId`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Roles
+-- Foreign key: roles.companyId -> companies.id
 SET @tablename = 'roles';
 SET @constraintname = 'roles_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -3628,26 +3515,13 @@ DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `roles` ADD CONSTRAINT `roles_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Role Permissions
+-- Foreign key: role_permissions.roleId -> roles.id
 SET @tablename = 'role_permissions';
 SET @constraintname = 'role_permissions_roleId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @constraintname = 'role_permissions_permissionId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -3657,15 +3531,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `role_permissions` ADD CONSTRAINT `role_permissions_roleId_fkey` FOREIGN KEY (`roleId`) REFERENCES `roles`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
-ALTER TABLE `role_permissions` ADD CONSTRAINT `role_permissions_permissionId_fkey` FOREIGN KEY (`permissionId`) REFERENCES `permissions`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- User Permissions
-SET @tablename = 'user_permissions';
-SET @constraintname = 'user_permissions_userId_fkey';
+-- Foreign key: role_permissions.permissionId -> permissions.id
+SET @tablename = 'role_permissions';
+SET @constraintname = 'role_permissions_permissionId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -3674,11 +3547,15 @@ PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
-SET @constraintname = 'user_permissions_permissionId_fkey';
+ALTER TABLE `role_permissions` ADD CONSTRAINT `role_permissions_permissionId_fkey` FOREIGN KEY (`permissionId`) REFERENCES `permissions`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: user_permissions.userId -> users.id
+SET @tablename = 'user_permissions';
+SET @constraintname = 'user_permissions_userId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -3688,15 +3565,31 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `user_permissions` ADD CONSTRAINT `user_permissions_userId_fkey` FOREIGN KEY (`userId`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: user_permissions.permissionId -> permissions.id
+SET @tablename = 'user_permissions';
+SET @constraintname = 'user_permissions_permissionId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
 ALTER TABLE `user_permissions` ADD CONSTRAINT `user_permissions_permissionId_fkey` FOREIGN KEY (`permissionId`) REFERENCES `permissions`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Edit Logs
-SET @tablename = 'edit_logs';
-SET @constraintname = 'edit_logs_userId_fkey';
+-- Foreign key: company_admin_permissions.companyId -> companies.id
+SET @tablename = 'company_admin_permissions';
+SET @constraintname = 'company_admin_permissions_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -3705,11 +3598,15 @@ PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
-SET @constraintname = 'edit_logs_companyId_fkey';
+ALTER TABLE `company_admin_permissions` ADD CONSTRAINT `company_admin_permissions_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: company_admin_permissions.adminId -> users.id
+SET @tablename = 'company_admin_permissions';
+SET @constraintname = 'company_admin_permissions_adminId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -3718,16 +3615,15 @@ PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
-ALTER TABLE `edit_logs` ADD CONSTRAINT `edit_logs_userId_fkey` FOREIGN KEY (`userId`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
-ALTER TABLE `edit_logs` ADD CONSTRAINT `edit_logs_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE `company_admin_permissions` ADD CONSTRAINT `company_admin_permissions_adminId_fkey` FOREIGN KEY (`adminId`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Currency Exchange Rates
-SET @tablename = 'currency_exchange_rates';
-SET @constraintname = 'currency_exchange_rates_companyId_fkey';
+-- Foreign key: company_admin_permissions.permissionId -> permissions.id
+SET @tablename = 'company_admin_permissions';
+SET @constraintname = 'company_admin_permissions_permissionId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -3736,2009 +3632,15 @@ PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
-ALTER TABLE `currency_exchange_rates` ADD CONSTRAINT `currency_exchange_rates_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE `company_admin_permissions` ADD CONSTRAINT `company_admin_permissions_permissionId_fkey` FOREIGN KEY (`permissionId`) REFERENCES `permissions`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Currencies
-SET @tablename = 'currencies';
-SET @constraintname = 'currencies_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-ALTER TABLE `currencies` ADD CONSTRAINT `currencies_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
-
--- Payroll Configurations
-SET @tablename = 'payroll_configurations';
-SET @constraintname = 'payroll_configurations_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-ALTER TABLE `payroll_configurations` ADD CONSTRAINT `payroll_configurations_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
-
--- Payroll Templates
-SET @tablename = 'payroll_templates';
-SET @constraintname = 'payroll_templates_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-ALTER TABLE `payroll_templates` ADD CONSTRAINT `payroll_templates_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
-
--- Notifications
-SET @tablename = 'notifications';
-SET @constraintname = 'notifications_createdById_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @constraintname = 'notifications_targetCompanyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-ALTER TABLE `notifications` ADD CONSTRAINT `notifications_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
-ALTER TABLE `notifications` ADD CONSTRAINT `notifications_targetCompanyId_fkey` FOREIGN KEY (`targetCompanyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
-
--- API Keys
-SET @tablename = 'api_keys';
-SET @constraintname = 'api_keys_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @constraintname = 'api_keys_requestedById_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @constraintname = 'api_keys_generatedById_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-ALTER TABLE `api_keys` ADD CONSTRAINT `api_keys_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
-ALTER TABLE `api_keys` ADD CONSTRAINT `api_keys_requestedById_fkey` FOREIGN KEY (`requestedById`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
-ALTER TABLE `api_keys` ADD CONSTRAINT `api_keys_generatedById_fkey` FOREIGN KEY (`generatedById`) REFERENCES `users`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
-
-SAVEPOINT sp_foreign_keys_created;
-
--- ==================== API KEYS MIGRATIONS ====================
-SAVEPOINT api_keys_migrations_start;
-
--- Add plainKeyEncrypted column to api_keys table if it doesn't exist
-SET @tablename = 'api_keys';
-SET @columnname = 'plainKeyEncrypted';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(500) NULL AFTER `keyHash`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add sKey column to api_keys table if it doesn't exist
-SET @columnname = 'sKey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(500) NULL AFTER `plainKeyEncrypted`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SAVEPOINT api_keys_migrations_complete;
-
--- Payrolls - Add missing columns if table already exists (migration support)
-SET @tablename = 'payrolls';
-
--- Add currency column if missing
-SET @columnname = 'currency';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(191) NOT NULL DEFAULT ''AED'' AFTER `companyId`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add exchangeRate column if missing
-SET @columnname = 'exchangeRate';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` DECIMAL(10,6) NULL AFTER `currency`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add overtimeHours
-SET @columnname = 'overtimeHours';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` DECIMAL(10,2) NULL AFTER `exchangeRate`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add overtimePay
-SET @columnname = 'overtimePay';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` DECIMAL(10,2) NULL AFTER `overtimeHours`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add bonus
-SET @columnname = 'bonus';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` DECIMAL(10,2) NULL AFTER `overtimePay`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add commission
-SET @columnname = 'commission';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` DECIMAL(10,2) NULL AFTER `bonus`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add grossSalary
-SET @columnname = 'grossSalary';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` DECIMAL(10,2) NULL AFTER `commission`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add taxAmount
-SET @columnname = 'taxAmount';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` DECIMAL(10,2) NULL AFTER `grossSalary`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add insuranceAmount
-SET @columnname = 'insuranceAmount';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` DECIMAL(10,2) NULL AFTER `taxAmount`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add otherDeductions
-SET @columnname = 'otherDeductions';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` DECIMAL(10,2) NULL AFTER `insuranceAmount`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add housingAllowance
-SET @columnname = 'housingAllowance';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` DECIMAL(10,2) NULL AFTER `otherDeductions`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add transportAllowance
-SET @columnname = 'transportAllowance';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` DECIMAL(10,2) NULL AFTER `housingAllowance`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add medicalAllowance
-SET @columnname = 'medicalAllowance';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` DECIMAL(10,2) NULL AFTER `transportAllowance`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add otherAllowances
-SET @columnname = 'otherAllowances';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` DECIMAL(10,2) NULL AFTER `medicalAllowance`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add payrollTemplateId
-SET @columnname = 'payrollTemplateId';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(191) NULL AFTER `otherAllowances`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add countryCode
-SET @columnname = 'countryCode';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(191) NULL AFTER `payrollTemplateId`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add isScheduled
-SET @columnname = 'isScheduled';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` BOOLEAN NOT NULL DEFAULT FALSE AFTER `countryCode`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add scheduledAt
-SET @columnname = 'scheduledAt';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` DATETIME(3) NULL AFTER `isScheduled`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add isAutoProcessed
-SET @columnname = 'isAutoProcessed';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` BOOLEAN NOT NULL DEFAULT FALSE AFTER `scheduledAt`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add autoProcessedAt
-SET @columnname = 'autoProcessedAt';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` DATETIME(3) NULL AFTER `isAutoProcessed`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add isPaymentScheduled
-SET @columnname = 'isPaymentScheduled';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` BOOLEAN NOT NULL DEFAULT FALSE AFTER `autoProcessedAt`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add paymentScheduledAt
-SET @columnname = 'paymentScheduledAt';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` DATETIME(3) NULL AFTER `isPaymentScheduled`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add isAutoPaid
-SET @columnname = 'isAutoPaid';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` BOOLEAN NOT NULL DEFAULT FALSE AFTER `paymentScheduledAt`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add autoPaidAt
-SET @columnname = 'autoPaidAt';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` DATETIME(3) NULL AFTER `isAutoPaid`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Payrolls - PayrollTemplate relation
-
--- Now add the foreign key constraint
-SET @constraintname = 'payrolls_payrollTemplateId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-ALTER TABLE `payrolls` ADD CONSTRAINT `payrolls_payrollTemplateId_fkey` FOREIGN KEY (`payrollTemplateId`) REFERENCES `payroll_templates`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
-
--- Payroll Transactions
-SET @tablename = 'payroll_transactions';
-SET @constraintname = 'payroll_transactions_payrollId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @constraintname = 'payroll_transactions_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-ALTER TABLE `payroll_transactions` ADD CONSTRAINT `payroll_transactions_payrollId_fkey` FOREIGN KEY (`payrollId`) REFERENCES `payrolls`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
-ALTER TABLE `payroll_transactions` ADD CONSTRAINT `payroll_transactions_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
-
--- ==================== COMPANY MIGRATIONS ====================
--- Add employeeUserLinkingEnabled column to companies table if it doesn't exist
-SET @tablename = 'companies';
-SET @columnname = 'employeeUserLinkingEnabled';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` BOOLEAN NOT NULL DEFAULT TRUE AFTER `currency`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- ==================== CRM ENHANCEMENTS MIGRATIONS (MUST RUN BEFORE FOREIGN KEYS) ====================
-
--- Add new columns to leads table
+-- Foreign key: leads.companyId -> companies.id
 SET @tablename = 'leads';
-
--- Add currency
-SET @columnname = 'currency';
+SET @constraintname = 'leads_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
    WHERE TABLE_SCHEMA = @dbname
    AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(191) NOT NULL DEFAULT ''AED'' AFTER `value`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Update existing leads to use company's default currency
--- Temporarily disable safe update mode for this migration
-SET @old_safe_updates = @@SQL_SAFE_UPDATES;
-SET SQL_SAFE_UPDATES = 0;
-
-UPDATE `leads` l
-INNER JOIN `companies` c ON l.companyId = c.id
-SET l.currency = COALESCE(c.currency, 'AED')
-WHERE (l.currency IS NULL OR l.currency = '');
-
--- Re-enable safe update mode
-SET SQL_SAFE_UPDATES = @old_safe_updates;
-
--- Add score
-SET @columnname = 'score';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` INT NULL DEFAULT 0 AFTER `notes`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add budget
-SET @columnname = 'budget';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` DECIMAL(15,2) NULL AFTER `score`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add authority
-SET @columnname = 'authority';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` BOOLEAN NULL AFTER `budget`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add need
-SET @columnname = 'need';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` TEXT NULL AFTER `authority`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add timeline
-SET @columnname = 'timeline';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(191) NULL AFTER `need`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add linkedinUrl
-SET @columnname = 'linkedinUrl';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(191) NULL AFTER `timeline`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add twitterUrl
-SET @columnname = 'twitterUrl';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(191) NULL AFTER `linkedinUrl`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add facebookUrl
-SET @columnname = 'facebookUrl';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(191) NULL AFTER `twitterUrl`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add website
-SET @columnname = 'website';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(191) NULL AFTER `facebookUrl`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add leadSource
-SET @columnname = 'leadSource';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(191) NULL AFTER `website`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add campaignId
-SET @columnname = 'campaignId';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(191) NULL AFTER `leadSource`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add lastContactedAt
-SET @columnname = 'lastContactedAt';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` DATETIME(3) NULL AFTER `campaignId`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add nextFollowUpDate
-SET @columnname = 'nextFollowUpDate';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` DATETIME(3) NULL AFTER `lastContactedAt`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add isDuplicate
-SET @columnname = 'isDuplicate';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` BOOLEAN NOT NULL DEFAULT FALSE AFTER `nextFollowUpDate`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add duplicateOfId
-SET @columnname = 'duplicateOfId';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(191) NULL AFTER `isDuplicate`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add convertedAt
-SET @columnname = 'convertedAt';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` DATETIME(3) NULL AFTER `convertedToDealId`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add indexes for leads
-SET @indexname = 'leads_score_idx';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.STATISTICS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND INDEX_NAME = @indexname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD INDEX `', @indexname, '` (`score`);')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @indexname = 'leads_email_idx';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.STATISTICS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND INDEX_NAME = @indexname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD INDEX `', @indexname, '` (`email`);')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @indexname = 'leads_nextFollowUpDate_idx';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.STATISTICS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND INDEX_NAME = @indexname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD INDEX `', @indexname, '` (`nextFollowUpDate`);')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add new columns to contacts table
-SET @tablename = 'contacts';
-
--- Add linkedinUrl
-SET @columnname = 'linkedinUrl';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(191) NULL AFTER `notes`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add twitterUrl
-SET @columnname = 'twitterUrl';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(191) NULL AFTER `linkedinUrl`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add facebookUrl
-SET @columnname = 'facebookUrl';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(191) NULL AFTER `twitterUrl`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add birthday
-SET @columnname = 'birthday';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` DATETIME(3) NULL AFTER `facebookUrl`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add assistantName
-SET @columnname = 'assistantName';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(191) NULL AFTER `birthday`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add assistantPhone
-SET @columnname = 'assistantPhone';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(191) NULL AFTER `assistantName`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add department
-SET @columnname = 'department';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(191) NULL AFTER `assistantPhone`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add lastContactedAt
-SET @columnname = 'lastContactedAt';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` DATETIME(3) NULL AFTER `department`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add nextFollowUpDate
-SET @columnname = 'nextFollowUpDate';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` DATETIME(3) NULL AFTER `lastContactedAt`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add isDuplicate
-SET @columnname = 'isDuplicate';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` BOOLEAN NOT NULL DEFAULT FALSE AFTER `nextFollowUpDate`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add duplicateOfId
-SET @columnname = 'duplicateOfId';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(191) NULL AFTER `isDuplicate`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add index for contacts
-SET @indexname = 'contacts_nextFollowUpDate_idx';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.STATISTICS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND INDEX_NAME = @indexname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD INDEX `', @indexname, '` (`nextFollowUpDate`);')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add new columns to accounts table
-SET @tablename = 'accounts';
-
--- Add currency
-SET @columnname = 'currency';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(191) NOT NULL DEFAULT ''AED'' AFTER `annualRevenue`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Update existing accounts to use company's default currency
--- Temporarily disable safe update mode for this migration
-SET @old_safe_updates = @@SQL_SAFE_UPDATES;
-SET SQL_SAFE_UPDATES = 0;
-
-UPDATE `accounts` a
-INNER JOIN `companies` c ON a.companyId = c.id
-SET a.currency = COALESCE(c.currency, 'AED')
-WHERE (a.currency IS NULL OR a.currency = '');
-
--- Re-enable safe update mode
-SET SQL_SAFE_UPDATES = @old_safe_updates;
-
--- Add parentAccountId
-SET @columnname = 'parentAccountId';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(191) NULL AFTER `notes`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add ownership
-SET @columnname = 'ownership';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(191) NULL AFTER `parentAccountId`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add tickerSymbol
-SET @columnname = 'tickerSymbol';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(191) NULL AFTER `ownership`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add description
-SET @columnname = 'description';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` TEXT NULL AFTER `tickerSymbol`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add sicCode
-SET @columnname = 'sicCode';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(191) NULL AFTER `description`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add naicsCode
-SET @columnname = 'naicsCode';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(191) NULL AFTER `sicCode`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add billingAddress
-SET @columnname = 'billingAddress';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(191) NULL AFTER `naicsCode`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add billingCity
-SET @columnname = 'billingCity';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(191) NULL AFTER `billingAddress`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add billingState
-SET @columnname = 'billingState';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(191) NULL AFTER `billingCity`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add billingCountry
-SET @columnname = 'billingCountry';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(191) NULL AFTER `billingState`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add billingZipCode
-SET @columnname = 'billingZipCode';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(191) NULL AFTER `billingCountry`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add shippingAddress
-SET @columnname = 'shippingAddress';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(191) NULL AFTER `billingZipCode`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add shippingCity
-SET @columnname = 'shippingCity';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(191) NULL AFTER `shippingAddress`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add shippingState
-SET @columnname = 'shippingState';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(191) NULL AFTER `shippingCity`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add shippingCountry
-SET @columnname = 'shippingCountry';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(191) NULL AFTER `shippingState`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add shippingZipCode
-SET @columnname = 'shippingZipCode';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(191) NULL AFTER `shippingCountry`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add lastContactedAt
-SET @columnname = 'lastContactedAt';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` DATETIME(3) NULL AFTER `shippingZipCode`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add nextFollowUpDate
-SET @columnname = 'nextFollowUpDate';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` DATETIME(3) NULL AFTER `lastContactedAt`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add isDuplicate
-SET @columnname = 'isDuplicate';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` BOOLEAN NOT NULL DEFAULT FALSE AFTER `nextFollowUpDate`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add duplicateOfId
-SET @columnname = 'duplicateOfId';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(191) NULL AFTER `isDuplicate`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add indexes for accounts
-SET @indexname = 'accounts_parentAccountId_idx';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.STATISTICS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND INDEX_NAME = @indexname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD INDEX `', @indexname, '` (`parentAccountId`);')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @indexname = 'accounts_nextFollowUpDate_idx';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.STATISTICS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND INDEX_NAME = @indexname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD INDEX `', @indexname, '` (`nextFollowUpDate`);')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add new columns to deals table
-SET @tablename = 'deals';
-
--- Add type
-SET @columnname = 'type';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(191) NULL AFTER `notes`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add forecastCategory
-SET @columnname = 'forecastCategory';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(191) NULL AFTER `type`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add nextStep
-SET @columnname = 'nextStep';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` TEXT NULL AFTER `forecastCategory`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add competitor
-SET @columnname = 'competitor';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(191) NULL AFTER `nextStep`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add winReason
-SET @columnname = 'winReason';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` TEXT NULL AFTER `competitor`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add lossReason
-SET @columnname = 'lossReason';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` TEXT NULL AFTER `winReason`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add lossCategory
-SET @columnname = 'lossCategory';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(191) NULL AFTER `lossReason`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add contractStartDate
-SET @columnname = 'contractStartDate';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` DATETIME(3) NULL AFTER `lossCategory`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add contractEndDate
-SET @columnname = 'contractEndDate';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` DATETIME(3) NULL AFTER `contractStartDate`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add renewalDate
-SET @columnname = 'renewalDate';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` DATETIME(3) NULL AFTER `contractEndDate`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add indexes for deals
-SET @indexname = 'deals_expectedCloseDate_idx';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.STATISTICS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND INDEX_NAME = @indexname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD INDEX `', @indexname, '` (`expectedCloseDate`);')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @indexname = 'deals_forecastCategory_idx';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.STATISTICS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND INDEX_NAME = @indexname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD INDEX `', @indexname, '` (`forecastCategory`);')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add new columns to activities table
-SET @tablename = 'activities';
-
--- Add location
-SET @columnname = 'location';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(191) NULL AFTER `source`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add duration
-SET @columnname = 'duration';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` INT NULL AFTER `location`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add callType
-SET @columnname = 'callType';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(191) NULL AFTER `duration`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add emailStatus
-SET @columnname = 'emailStatus';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(191) NULL AFTER `callType`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add emailOpenedAt
-SET @columnname = 'emailOpenedAt';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` DATETIME(3) NULL AFTER `emailStatus`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add emailClickedAt
-SET @columnname = 'emailClickedAt';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` DATETIME(3) NULL AFTER `emailOpenedAt`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add emailRepliedAt
-SET @columnname = 'emailRepliedAt';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` DATETIME(3) NULL AFTER `emailClickedAt`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add reminderDate
-SET @columnname = 'reminderDate';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` DATETIME(3) NULL AFTER `emailRepliedAt`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add isAllDay
-SET @columnname = 'isAllDay';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` BOOLEAN NOT NULL DEFAULT FALSE AFTER `reminderDate`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add startTime
-SET @columnname = 'startTime';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` DATETIME(3) NULL AFTER `isAllDay`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add endTime
-SET @columnname = 'endTime';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` DATETIME(3) NULL AFTER `startTime`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add attendees
-SET @columnname = 'attendees';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` JSON NULL AFTER `endTime`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add indexes for activities
-SET @indexname = 'activities_dueDate_idx';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.STATISTICS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND INDEX_NAME = @indexname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD INDEX `', @indexname, '` (`dueDate`);')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @indexname = 'activities_reminderDate_idx';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.STATISTICS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND INDEX_NAME = @indexname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD INDEX `', @indexname, '` (`reminderDate`);')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- ==================== ATTACHMENTS AND NOTES MIGRATIONS ====================
-
--- Add new columns to attachments table
-SET @tablename = 'attachments';
-
--- Add leadId
-SET @columnname = 'leadId';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(191) NULL AFTER `description`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add contactId
-SET @columnname = 'contactId';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(191) NULL AFTER `leadId`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add accountId
-SET @columnname = 'accountId';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(191) NULL AFTER `contactId`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add dealId
-SET @columnname = 'dealId';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(191) NULL AFTER `accountId`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add activityId
-SET @columnname = 'activityId';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(191) NULL AFTER `dealId`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add indexes for attachments
-SET @indexname = 'attachments_leadId_idx';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.STATISTICS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND INDEX_NAME = @indexname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD INDEX `', @indexname, '` (`leadId`);')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @indexname = 'attachments_contactId_idx';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.STATISTICS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND INDEX_NAME = @indexname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD INDEX `', @indexname, '` (`contactId`);')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @indexname = 'attachments_accountId_idx';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.STATISTICS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND INDEX_NAME = @indexname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD INDEX `', @indexname, '` (`accountId`);')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @indexname = 'attachments_dealId_idx';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.STATISTICS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND INDEX_NAME = @indexname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD INDEX `', @indexname, '` (`dealId`);')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @indexname = 'attachments_activityId_idx';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.STATISTICS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND INDEX_NAME = @indexname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD INDEX `', @indexname, '` (`activityId`);')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add new columns to notes table
-SET @tablename = 'notes';
-
--- Add leadId
-SET @columnname = 'leadId';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(191) NULL AFTER `createdById`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add contactId
-SET @columnname = 'contactId';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(191) NULL AFTER `leadId`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add accountId
-SET @columnname = 'accountId';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(191) NULL AFTER `contactId`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add dealId
-SET @columnname = 'dealId';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(191) NULL AFTER `accountId`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add indexes for notes
-SET @indexname = 'notes_leadId_idx';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.STATISTICS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND INDEX_NAME = @indexname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD INDEX `', @indexname, '` (`leadId`);')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @indexname = 'notes_contactId_idx';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.STATISTICS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND INDEX_NAME = @indexname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD INDEX `', @indexname, '` (`contactId`);')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @indexname = 'notes_accountId_idx';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.STATISTICS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND INDEX_NAME = @indexname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD INDEX `', @indexname, '` (`accountId`);')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @indexname = 'notes_dealId_idx';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.STATISTICS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND INDEX_NAME = @indexname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD INDEX `', @indexname, '` (`dealId`);')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- ==================== CRM ENHANCEMENTS FOREIGN KEYS ====================
-
--- Tags
-SET @tablename = 'tags';
-SET @constraintname = 'tags_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -5747,15 +3649,15 @@ PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
-ALTER TABLE `tags` ADD CONSTRAINT `tags_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE `leads` ADD CONSTRAINT `leads_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Lead Tags
-SET @tablename = 'lead_tags';
-SET @constraintname = 'lead_tags_leadId_fkey';
+-- Foreign key: leads.createdById -> users.id
+SET @tablename = 'leads';
+SET @constraintname = 'leads_createdById_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -5764,11 +3666,15 @@ PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
-SET @constraintname = 'lead_tags_tagId_fkey';
+ALTER TABLE `leads` ADD CONSTRAINT `leads_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: leads.assignedToId -> users.id
+SET @tablename = 'leads';
+SET @constraintname = 'leads_assignedToId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -5777,383 +3683,15 @@ PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
-ALTER TABLE `lead_tags` ADD CONSTRAINT `lead_tags_leadId_fkey` FOREIGN KEY (`leadId`) REFERENCES `leads`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
-ALTER TABLE `lead_tags` ADD CONSTRAINT `lead_tags_tagId_fkey` FOREIGN KEY (`tagId`) REFERENCES `tags`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE `leads` ADD CONSTRAINT `leads_assignedToId_fkey` FOREIGN KEY (`assignedToId`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Contact Tags
-SET @tablename = 'contact_tags';
-SET @constraintname = 'contact_tags_contactId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @constraintname = 'contact_tags_tagId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-ALTER TABLE `contact_tags` ADD CONSTRAINT `contact_tags_contactId_fkey` FOREIGN KEY (`contactId`) REFERENCES `contacts`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
-ALTER TABLE `contact_tags` ADD CONSTRAINT `contact_tags_tagId_fkey` FOREIGN KEY (`tagId`) REFERENCES `tags`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
-
--- Account Tags
-SET @tablename = 'account_tags';
-SET @constraintname = 'account_tags_accountId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @constraintname = 'account_tags_tagId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-ALTER TABLE `account_tags` ADD CONSTRAINT `account_tags_accountId_fkey` FOREIGN KEY (`accountId`) REFERENCES `accounts`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
-ALTER TABLE `account_tags` ADD CONSTRAINT `account_tags_tagId_fkey` FOREIGN KEY (`tagId`) REFERENCES `tags`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
-
--- Deal Tags
-SET @tablename = 'deal_tags';
-SET @constraintname = 'deal_tags_dealId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @constraintname = 'deal_tags_tagId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-ALTER TABLE `deal_tags` ADD CONSTRAINT `deal_tags_dealId_fkey` FOREIGN KEY (`dealId`) REFERENCES `deals`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
-ALTER TABLE `deal_tags` ADD CONSTRAINT `deal_tags_tagId_fkey` FOREIGN KEY (`tagId`) REFERENCES `tags`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
-
--- Attachments
-SET @tablename = 'attachments';
-SET @constraintname = 'attachments_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @constraintname = 'attachments_uploadedById_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-ALTER TABLE `attachments` ADD CONSTRAINT `attachments_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
-ALTER TABLE `attachments` ADD CONSTRAINT `attachments_uploadedById_fkey` FOREIGN KEY (`uploadedById`) REFERENCES `users`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
-
--- Add foreign keys for polymorphic relations in attachments
-SET @constraintname = 'attachments_leadId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = 'attachments' 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  'SELECT 1;',
-  'ALTER TABLE `attachments` ADD CONSTRAINT `attachments_leadId_fkey` FOREIGN KEY (`leadId`) REFERENCES `leads`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @constraintname = 'attachments_contactId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = 'attachments' 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  'SELECT 1;',
-  'ALTER TABLE `attachments` ADD CONSTRAINT `attachments_contactId_fkey` FOREIGN KEY (`contactId`) REFERENCES `contacts`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @constraintname = 'attachments_accountId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = 'attachments' 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  'SELECT 1;',
-  'ALTER TABLE `attachments` ADD CONSTRAINT `attachments_accountId_fkey` FOREIGN KEY (`accountId`) REFERENCES `accounts`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @constraintname = 'attachments_dealId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = 'attachments' 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  'SELECT 1;',
-  'ALTER TABLE `attachments` ADD CONSTRAINT `attachments_dealId_fkey` FOREIGN KEY (`dealId`) REFERENCES `deals`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @constraintname = 'attachments_activityId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = 'attachments' 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  'SELECT 1;',
-  'ALTER TABLE `attachments` ADD CONSTRAINT `attachments_activityId_fkey` FOREIGN KEY (`activityId`) REFERENCES `activities`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Notes
-SET @tablename = 'notes';
-SET @constraintname = 'notes_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @constraintname = 'notes_createdById_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-ALTER TABLE `notes` ADD CONSTRAINT `notes_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
-ALTER TABLE `notes` ADD CONSTRAINT `notes_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
-
--- Add foreign keys for polymorphic relations in notes
-SET @constraintname = 'notes_leadId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = 'notes' 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  'SELECT 1;',
-  'ALTER TABLE `notes` ADD CONSTRAINT `notes_leadId_fkey` FOREIGN KEY (`leadId`) REFERENCES `leads`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @constraintname = 'notes_contactId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = 'notes' 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  'SELECT 1;',
-  'ALTER TABLE `notes` ADD CONSTRAINT `notes_contactId_fkey` FOREIGN KEY (`contactId`) REFERENCES `contacts`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @constraintname = 'notes_accountId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = 'notes' 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  'SELECT 1;',
-  'ALTER TABLE `notes` ADD CONSTRAINT `notes_accountId_fkey` FOREIGN KEY (`accountId`) REFERENCES `accounts`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @constraintname = 'notes_dealId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = 'notes' 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  'SELECT 1;',
-  'ALTER TABLE `notes` ADD CONSTRAINT `notes_dealId_fkey` FOREIGN KEY (`dealId`) REFERENCES `deals`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Email Templates
-SET @tablename = 'email_templates';
-SET @constraintname = 'email_templates_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @constraintname = 'email_templates_createdById_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-ALTER TABLE `email_templates` ADD CONSTRAINT `email_templates_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
-ALTER TABLE `email_templates` ADD CONSTRAINT `email_templates_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
-
--- Products
-SET @tablename = 'products';
-SET @constraintname = 'products_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @constraintname = 'products_createdById_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-ALTER TABLE `products` ADD CONSTRAINT `products_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
-ALTER TABLE `products` ADD CONSTRAINT `products_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
-
--- Deal Products
-SET @tablename = 'deal_products';
-SET @constraintname = 'deal_products_dealId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @constraintname = 'deal_products_productId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-ALTER TABLE `deal_products` ADD CONSTRAINT `deal_products_dealId_fkey` FOREIGN KEY (`dealId`) REFERENCES `deals`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
-ALTER TABLE `deal_products` ADD CONSTRAINT `deal_products_productId_fkey` FOREIGN KEY (`productId`) REFERENCES `products`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
-
--- Lead duplicate self-reference
+-- Foreign key: leads.duplicateOfId -> leads.id
 SET @tablename = 'leads';
 SET @constraintname = 'leads_duplicateOfId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -6164,71 +3702,13 @@ DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `leads` ADD CONSTRAINT `leads_duplicateOfId_fkey` FOREIGN KEY (`duplicateOfId`) REFERENCES `leads`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
 
--- Lead Follow-ups foreign keys
-SET @tablename = 'lead_followups';
-SET @constraintname = 'lead_followups_leadId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @constraintname = 'lead_followups_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @constraintname = 'lead_followups_createdById_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-ALTER TABLE `lead_followups` ADD CONSTRAINT `lead_followups_leadId_fkey` FOREIGN KEY (`leadId`) REFERENCES `leads`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
-ALTER TABLE `lead_followups` ADD CONSTRAINT `lead_followups_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
-ALTER TABLE `lead_followups` ADD CONSTRAINT `lead_followups_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
-
--- Lead Delegations foreign keys
+-- Foreign key: lead_delegations.leadId -> leads.id
 SET @tablename = 'lead_delegations';
 SET @constraintname = 'lead_delegations_leadId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @constraintname = 'lead_delegations_userId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -6238,15 +3718,133 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `lead_delegations` ADD CONSTRAINT `lead_delegations_leadId_fkey` FOREIGN KEY (`leadId`) REFERENCES `leads`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: lead_delegations.userId -> users.id
+SET @tablename = 'lead_delegations';
+SET @constraintname = 'lead_delegations_userId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
 ALTER TABLE `lead_delegations` ADD CONSTRAINT `lead_delegations_userId_fkey` FOREIGN KEY (`userId`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Contact duplicate self-reference
+-- Foreign key: lead_followups.leadId -> leads.id
+SET @tablename = 'lead_followups';
+SET @constraintname = 'lead_followups_leadId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `lead_followups` ADD CONSTRAINT `lead_followups_leadId_fkey` FOREIGN KEY (`leadId`) REFERENCES `leads`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: lead_followups.companyId -> companies.id
+SET @tablename = 'lead_followups';
+SET @constraintname = 'lead_followups_companyId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `lead_followups` ADD CONSTRAINT `lead_followups_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: lead_followups.createdById -> users.id
+SET @tablename = 'lead_followups';
+SET @constraintname = 'lead_followups_createdById_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `lead_followups` ADD CONSTRAINT `lead_followups_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: contacts.companyId -> companies.id
+SET @tablename = 'contacts';
+SET @constraintname = 'contacts_companyId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `contacts` ADD CONSTRAINT `contacts_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: contacts.accountId -> accounts.id
+SET @tablename = 'contacts';
+SET @constraintname = 'contacts_accountId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `contacts` ADD CONSTRAINT `contacts_accountId_fkey` FOREIGN KEY (`accountId`) REFERENCES `accounts`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- Foreign key: contacts.createdById -> users.id
+SET @tablename = 'contacts';
+SET @constraintname = 'contacts_createdById_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `contacts` ADD CONSTRAINT `contacts_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: contacts.duplicateOfId -> contacts.id
 SET @tablename = 'contacts';
 SET @constraintname = 'contacts_duplicateOfId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -6257,13 +3855,13 @@ DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `contacts` ADD CONSTRAINT `contacts_duplicateOfId_fkey` FOREIGN KEY (`duplicateOfId`) REFERENCES `contacts`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
 
--- Account duplicate and parent self-references
+-- Foreign key: accounts.companyId -> companies.id
 SET @tablename = 'accounts';
-SET @constraintname = 'accounts_duplicateOfId_fkey';
+SET @constraintname = 'accounts_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -6272,11 +3870,49 @@ PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
+ALTER TABLE `accounts` ADD CONSTRAINT `accounts_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: accounts.createdById -> users.id
+SET @tablename = 'accounts';
+SET @constraintname = 'accounts_createdById_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `accounts` ADD CONSTRAINT `accounts_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: accounts.parentAccountId -> accounts.id
+SET @tablename = 'accounts';
 SET @constraintname = 'accounts_parentAccountId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `accounts` ADD CONSTRAINT `accounts_parentAccountId_fkey` FOREIGN KEY (`parentAccountId`) REFERENCES `accounts`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- Foreign key: accounts.duplicateOfId -> accounts.id
+SET @tablename = 'accounts';
+SET @constraintname = 'accounts_duplicateOfId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -6286,69 +3922,813 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `accounts` ADD CONSTRAINT `accounts_duplicateOfId_fkey` FOREIGN KEY (`duplicateOfId`) REFERENCES `accounts`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
-ALTER TABLE `accounts` ADD CONSTRAINT `accounts_parentAccountId_fkey` FOREIGN KEY (`parentAccountId`) REFERENCES `accounts`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
 
--- ==================== ADVANCED CRM FOREIGN KEYS ====================
+-- Foreign key: deals.companyId -> companies.id
+SET @tablename = 'deals';
+SET @constraintname = 'deals_companyId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
 
--- Campaigns
+ALTER TABLE `deals` ADD CONSTRAINT `deals_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: deals.accountId -> accounts.id
+SET @tablename = 'deals';
+SET @constraintname = 'deals_accountId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `deals` ADD CONSTRAINT `deals_accountId_fkey` FOREIGN KEY (`accountId`) REFERENCES `accounts`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- Foreign key: deals.contactId -> contacts.id
+SET @tablename = 'deals';
+SET @constraintname = 'deals_contactId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `deals` ADD CONSTRAINT `deals_contactId_fkey` FOREIGN KEY (`contactId`) REFERENCES `contacts`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- Foreign key: deals.createdById -> users.id
+SET @tablename = 'deals';
+SET @constraintname = 'deals_createdById_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `deals` ADD CONSTRAINT `deals_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: deals.assignedToId -> users.id
+SET @tablename = 'deals';
+SET @constraintname = 'deals_assignedToId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `deals` ADD CONSTRAINT `deals_assignedToId_fkey` FOREIGN KEY (`assignedToId`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: deals.kanbanCardId -> kanban_cards.id
+SET @tablename = 'deals';
+SET @constraintname = 'deals_kanbanCardId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `deals` ADD CONSTRAINT `deals_kanbanCardId_fkey` FOREIGN KEY (`kanbanCardId`) REFERENCES `kanban_cards`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- Foreign key: deals.partnerId -> partners.id
+SET @tablename = 'deals';
+SET @constraintname = 'deals_partnerId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `deals` ADD CONSTRAINT `deals_partnerId_fkey` FOREIGN KEY (`partnerId`) REFERENCES `partners`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: activities.companyId -> companies.id
+SET @tablename = 'activities';
+SET @constraintname = 'activities_companyId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `activities` ADD CONSTRAINT `activities_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: activities.userId -> users.id
+SET @tablename = 'activities';
+SET @constraintname = 'activities_userId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `activities` ADD CONSTRAINT `activities_userId_fkey` FOREIGN KEY (`userId`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: activities.leadId -> leads.id
+SET @tablename = 'activities';
+SET @constraintname = 'activities_leadId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `activities` ADD CONSTRAINT `activities_leadId_fkey` FOREIGN KEY (`leadId`) REFERENCES `leads`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: activities.contactId -> contacts.id
+SET @tablename = 'activities';
+SET @constraintname = 'activities_contactId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `activities` ADD CONSTRAINT `activities_contactId_fkey` FOREIGN KEY (`contactId`) REFERENCES `contacts`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: activities.accountId -> accounts.id
+SET @tablename = 'activities';
+SET @constraintname = 'activities_accountId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `activities` ADD CONSTRAINT `activities_accountId_fkey` FOREIGN KEY (`accountId`) REFERENCES `accounts`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: activities.dealId -> deals.id
+SET @tablename = 'activities';
+SET @constraintname = 'activities_dealId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `activities` ADD CONSTRAINT `activities_dealId_fkey` FOREIGN KEY (`dealId`) REFERENCES `deals`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: activities.campaignId -> campaigns.id
+SET @tablename = 'activities';
+SET @constraintname = 'activities_campaignId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `activities` ADD CONSTRAINT `activities_campaignId_fkey` FOREIGN KEY (`campaignId`) REFERENCES `campaigns`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- Foreign key: activities.opportunityId -> opportunities.id
+SET @tablename = 'activities';
+SET @constraintname = 'activities_opportunityId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `activities` ADD CONSTRAINT `activities_opportunityId_fkey` FOREIGN KEY (`opportunityId`) REFERENCES `opportunities`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- Foreign key: activities.caseId -> cases.id
+SET @tablename = 'activities';
+SET @constraintname = 'activities_caseId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `activities` ADD CONSTRAINT `activities_caseId_fkey` FOREIGN KEY (`caseId`) REFERENCES `cases`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- Foreign key: tags.companyId -> companies.id
+SET @tablename = 'tags';
+SET @constraintname = 'tags_companyId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `tags` ADD CONSTRAINT `tags_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: lead_tags.leadId -> leads.id
+SET @tablename = 'lead_tags';
+SET @constraintname = 'lead_tags_leadId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `lead_tags` ADD CONSTRAINT `lead_tags_leadId_fkey` FOREIGN KEY (`leadId`) REFERENCES `leads`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: lead_tags.tagId -> tags.id
+SET @tablename = 'lead_tags';
+SET @constraintname = 'lead_tags_tagId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `lead_tags` ADD CONSTRAINT `lead_tags_tagId_fkey` FOREIGN KEY (`tagId`) REFERENCES `tags`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: contact_tags.contactId -> contacts.id
+SET @tablename = 'contact_tags';
+SET @constraintname = 'contact_tags_contactId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `contact_tags` ADD CONSTRAINT `contact_tags_contactId_fkey` FOREIGN KEY (`contactId`) REFERENCES `contacts`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: contact_tags.tagId -> tags.id
+SET @tablename = 'contact_tags';
+SET @constraintname = 'contact_tags_tagId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `contact_tags` ADD CONSTRAINT `contact_tags_tagId_fkey` FOREIGN KEY (`tagId`) REFERENCES `tags`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: account_tags.accountId -> accounts.id
+SET @tablename = 'account_tags';
+SET @constraintname = 'account_tags_accountId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `account_tags` ADD CONSTRAINT `account_tags_accountId_fkey` FOREIGN KEY (`accountId`) REFERENCES `accounts`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: account_tags.tagId -> tags.id
+SET @tablename = 'account_tags';
+SET @constraintname = 'account_tags_tagId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `account_tags` ADD CONSTRAINT `account_tags_tagId_fkey` FOREIGN KEY (`tagId`) REFERENCES `tags`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: deal_tags.dealId -> deals.id
+SET @tablename = 'deal_tags';
+SET @constraintname = 'deal_tags_dealId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `deal_tags` ADD CONSTRAINT `deal_tags_dealId_fkey` FOREIGN KEY (`dealId`) REFERENCES `deals`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: deal_tags.tagId -> tags.id
+SET @tablename = 'deal_tags';
+SET @constraintname = 'deal_tags_tagId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `deal_tags` ADD CONSTRAINT `deal_tags_tagId_fkey` FOREIGN KEY (`tagId`) REFERENCES `tags`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: attachments.companyId -> companies.id
+SET @tablename = 'attachments';
+SET @constraintname = 'attachments_companyId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `attachments` ADD CONSTRAINT `attachments_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: attachments.uploadedById -> users.id
+SET @tablename = 'attachments';
+SET @constraintname = 'attachments_uploadedById_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `attachments` ADD CONSTRAINT `attachments_uploadedById_fkey` FOREIGN KEY (`uploadedById`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: attachments.leadId -> leads.id
+SET @tablename = 'attachments';
+SET @constraintname = 'attachments_leadId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `attachments` ADD CONSTRAINT `attachments_leadId_fkey` FOREIGN KEY (`leadId`) REFERENCES `leads`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: attachments.contactId -> contacts.id
+SET @tablename = 'attachments';
+SET @constraintname = 'attachments_contactId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `attachments` ADD CONSTRAINT `attachments_contactId_fkey` FOREIGN KEY (`contactId`) REFERENCES `contacts`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: attachments.accountId -> accounts.id
+SET @tablename = 'attachments';
+SET @constraintname = 'attachments_accountId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `attachments` ADD CONSTRAINT `attachments_accountId_fkey` FOREIGN KEY (`accountId`) REFERENCES `accounts`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: attachments.dealId -> deals.id
+SET @tablename = 'attachments';
+SET @constraintname = 'attachments_dealId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `attachments` ADD CONSTRAINT `attachments_dealId_fkey` FOREIGN KEY (`dealId`) REFERENCES `deals`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: attachments.activityId -> activities.id
+SET @tablename = 'attachments';
+SET @constraintname = 'attachments_activityId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `attachments` ADD CONSTRAINT `attachments_activityId_fkey` FOREIGN KEY (`activityId`) REFERENCES `activities`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: attachments.opportunityId -> opportunities.id
+SET @tablename = 'attachments';
+SET @constraintname = 'attachments_opportunityId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `attachments` ADD CONSTRAINT `attachments_opportunityId_fkey` FOREIGN KEY (`opportunityId`) REFERENCES `opportunities`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: attachments.salesOrderId -> sales_orders.id
+SET @tablename = 'attachments';
+SET @constraintname = 'attachments_salesOrderId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `attachments` ADD CONSTRAINT `attachments_salesOrderId_fkey` FOREIGN KEY (`salesOrderId`) REFERENCES `sales_orders`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: attachments.caseId -> cases.id
+SET @tablename = 'attachments';
+SET @constraintname = 'attachments_caseId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `attachments` ADD CONSTRAINT `attachments_caseId_fkey` FOREIGN KEY (`caseId`) REFERENCES `cases`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: notes.companyId -> companies.id
+SET @tablename = 'notes';
+SET @constraintname = 'notes_companyId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `notes` ADD CONSTRAINT `notes_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: notes.createdById -> users.id
+SET @tablename = 'notes';
+SET @constraintname = 'notes_createdById_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `notes` ADD CONSTRAINT `notes_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: notes.leadId -> leads.id
+SET @tablename = 'notes';
+SET @constraintname = 'notes_leadId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `notes` ADD CONSTRAINT `notes_leadId_fkey` FOREIGN KEY (`leadId`) REFERENCES `leads`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: notes.contactId -> contacts.id
+SET @tablename = 'notes';
+SET @constraintname = 'notes_contactId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `notes` ADD CONSTRAINT `notes_contactId_fkey` FOREIGN KEY (`contactId`) REFERENCES `contacts`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: notes.accountId -> accounts.id
+SET @tablename = 'notes';
+SET @constraintname = 'notes_accountId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `notes` ADD CONSTRAINT `notes_accountId_fkey` FOREIGN KEY (`accountId`) REFERENCES `accounts`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: notes.dealId -> deals.id
+SET @tablename = 'notes';
+SET @constraintname = 'notes_dealId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `notes` ADD CONSTRAINT `notes_dealId_fkey` FOREIGN KEY (`dealId`) REFERENCES `deals`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: email_templates.companyId -> companies.id
+SET @tablename = 'email_templates';
+SET @constraintname = 'email_templates_companyId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `email_templates` ADD CONSTRAINT `email_templates_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: email_templates.createdById -> users.id
+SET @tablename = 'email_templates';
+SET @constraintname = 'email_templates_createdById_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `email_templates` ADD CONSTRAINT `email_templates_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: products.companyId -> companies.id
+SET @tablename = 'products';
+SET @constraintname = 'products_companyId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `products` ADD CONSTRAINT `products_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: products.createdById -> users.id
+SET @tablename = 'products';
+SET @constraintname = 'products_createdById_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `products` ADD CONSTRAINT `products_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: deal_products.dealId -> deals.id
+SET @tablename = 'deal_products';
+SET @constraintname = 'deal_products_dealId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `deal_products` ADD CONSTRAINT `deal_products_dealId_fkey` FOREIGN KEY (`dealId`) REFERENCES `deals`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: deal_products.productId -> products.id
+SET @tablename = 'deal_products';
+SET @constraintname = 'deal_products_productId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `deal_products` ADD CONSTRAINT `deal_products_productId_fkey` FOREIGN KEY (`productId`) REFERENCES `products`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: campaigns.companyId -> companies.id
 SET @tablename = 'campaigns';
 SET @constraintname = 'campaigns_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @constraintname = 'campaigns_createdById_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @constraintname = 'campaigns_leadId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @constraintname = 'campaigns_contactId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @constraintname = 'campaigns_accountId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -6358,18 +4738,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `campaigns` ADD CONSTRAINT `campaigns_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
-ALTER TABLE `campaigns` ADD CONSTRAINT `campaigns_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
-ALTER TABLE `campaigns` ADD CONSTRAINT `campaigns_leadId_fkey` FOREIGN KEY (`leadId`) REFERENCES `leads`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
-ALTER TABLE `campaigns` ADD CONSTRAINT `campaigns_contactId_fkey` FOREIGN KEY (`contactId`) REFERENCES `contacts`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
-ALTER TABLE `campaigns` ADD CONSTRAINT `campaigns_accountId_fkey` FOREIGN KEY (`accountId`) REFERENCES `accounts`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
 
--- Campaign Members
-SET @tablename = 'campaign_members';
-SET @constraintname = 'campaign_members_companyId_fkey';
+-- Foreign key: campaigns.createdById -> users.id
+SET @tablename = 'campaigns';
+SET @constraintname = 'campaigns_createdById_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -6378,11 +4754,66 @@ PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
-SET @constraintname = 'campaign_members_campaignId_fkey';
+ALTER TABLE `campaigns` ADD CONSTRAINT `campaigns_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: campaigns.leadId -> leads.id
+SET @tablename = 'campaigns';
+SET @constraintname = 'campaigns_leadId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `campaigns` ADD CONSTRAINT `campaigns_leadId_fkey` FOREIGN KEY (`leadId`) REFERENCES `leads`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: campaigns.contactId -> contacts.id
+SET @tablename = 'campaigns';
+SET @constraintname = 'campaigns_contactId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `campaigns` ADD CONSTRAINT `campaigns_contactId_fkey` FOREIGN KEY (`contactId`) REFERENCES `contacts`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: campaigns.accountId -> accounts.id
+SET @tablename = 'campaigns';
+SET @constraintname = 'campaigns_accountId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `campaigns` ADD CONSTRAINT `campaigns_accountId_fkey` FOREIGN KEY (`accountId`) REFERENCES `accounts`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: campaign_members.companyId -> companies.id
+SET @tablename = 'campaign_members';
+SET @constraintname = 'campaign_members_companyId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -6392,15 +4823,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `campaign_members` ADD CONSTRAINT `campaign_members_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
-ALTER TABLE `campaign_members` ADD CONSTRAINT `campaign_members_campaignId_fkey` FOREIGN KEY (`campaignId`) REFERENCES `campaigns`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Sales Forecasts
-SET @tablename = 'sales_forecasts';
-SET @constraintname = 'sales_forecasts_companyId_fkey';
+-- Foreign key: campaign_members.campaignId -> campaigns.id
+SET @tablename = 'campaign_members';
+SET @constraintname = 'campaign_members_campaignId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -6409,11 +4839,15 @@ PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
-SET @constraintname = 'sales_forecasts_createdById_fkey';
+ALTER TABLE `campaign_members` ADD CONSTRAINT `campaign_members_campaignId_fkey` FOREIGN KEY (`campaignId`) REFERENCES `campaigns`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: sales_forecasts.companyId -> companies.id
+SET @tablename = 'sales_forecasts';
+SET @constraintname = 'sales_forecasts_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -6423,42 +4857,31 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `sales_forecasts` ADD CONSTRAINT `sales_forecasts_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
-ALTER TABLE `sales_forecasts` ADD CONSTRAINT `sales_forecasts_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
 
--- Sales Forecast Items
+-- Foreign key: sales_forecasts.createdById -> users.id
+SET @tablename = 'sales_forecasts';
+SET @constraintname = 'sales_forecasts_createdById_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `sales_forecasts` ADD CONSTRAINT `sales_forecasts_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: sales_forecast_items.companyId -> companies.id
 SET @tablename = 'sales_forecast_items';
-SET @columnname = 'companyId';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(191) NOT NULL;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add index for companyId if it doesn't exist
-SET @indexname = 'sales_forecast_items_companyId_idx';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.STATISTICS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND INDEX_NAME = @indexname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD INDEX `', @indexname, '` (`', @columnname, '`);')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
 SET @constraintname = 'sales_forecast_items_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -6469,11 +4892,13 @@ DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `sales_forecast_items` ADD CONSTRAINT `sales_forecast_items_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
+-- Foreign key: sales_forecast_items.forecastId -> sales_forecasts.id
+SET @tablename = 'sales_forecast_items';
 SET @constraintname = 'sales_forecast_items_forecastId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -6484,40 +4909,47 @@ DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `sales_forecast_items` ADD CONSTRAINT `sales_forecast_items_forecastId_fkey` FOREIGN KEY (`forecastId`) REFERENCES `sales_forecasts`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Sales Forecast Adjustments
+-- Foreign key: sales_forecast_items.userId -> users.id
+SET @tablename = 'sales_forecast_items';
+SET @constraintname = 'sales_forecast_items_userId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `sales_forecast_items` ADD CONSTRAINT `sales_forecast_items_userId_fkey` FOREIGN KEY (`userId`) REFERENCES `users`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- Foreign key: sales_forecast_items.territoryId -> territories.id
+SET @tablename = 'sales_forecast_items';
+SET @constraintname = 'sales_forecast_items_territoryId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `sales_forecast_items` ADD CONSTRAINT `sales_forecast_items_territoryId_fkey` FOREIGN KEY (`territoryId`) REFERENCES `territories`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- Foreign key: sales_forecast_adjustments.companyId -> companies.id
 SET @tablename = 'sales_forecast_adjustments';
-SET @columnname = 'companyId';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(191) NOT NULL;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add index for companyId if it doesn't exist
-SET @indexname = 'sales_forecast_adjustments_companyId_idx';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.STATISTICS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND INDEX_NAME = @indexname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD INDEX `', @indexname, '` (`', @columnname, '`);')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
 SET @constraintname = 'sales_forecast_adjustments_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -6528,24 +4960,13 @@ DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `sales_forecast_adjustments` ADD CONSTRAINT `sales_forecast_adjustments_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
+-- Foreign key: sales_forecast_adjustments.forecastId -> sales_forecasts.id
+SET @tablename = 'sales_forecast_adjustments';
 SET @constraintname = 'sales_forecast_adjustments_forecastId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @constraintname = 'sales_forecast_adjustments_createdById_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -6555,15 +4976,48 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `sales_forecast_adjustments` ADD CONSTRAINT `sales_forecast_adjustments_forecastId_fkey` FOREIGN KEY (`forecastId`) REFERENCES `sales_forecasts`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
-ALTER TABLE `sales_forecast_adjustments` ADD CONSTRAINT `sales_forecast_adjustments_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
 
--- Territories
+-- Foreign key: sales_forecast_adjustments.itemId -> sales_forecast_items.id
+SET @tablename = 'sales_forecast_adjustments';
+SET @constraintname = 'sales_forecast_adjustments_itemId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `sales_forecast_adjustments` ADD CONSTRAINT `sales_forecast_adjustments_itemId_fkey` FOREIGN KEY (`itemId`) REFERENCES `sales_forecast_items`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- Foreign key: sales_forecast_adjustments.adjustedBy -> users.id
+SET @tablename = 'sales_forecast_adjustments';
+SET @constraintname = 'sales_forecast_adjustments_adjustedBy_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `sales_forecast_adjustments` ADD CONSTRAINT `sales_forecast_adjustments_adjustedBy_fkey` FOREIGN KEY (`adjustedBy`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: territories.companyId -> companies.id
 SET @tablename = 'territories';
 SET @constraintname = 'territories_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -6571,30 +5025,50 @@ SET @preparedStatement = (SELECT IF(
 PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
-SET @constraintname = 'territories_createdById_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
 
 ALTER TABLE `territories` ADD CONSTRAINT `territories_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
-ALTER TABLE `territories` ADD CONSTRAINT `territories_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
 
--- Territory Assignments
+-- Foreign key: territories.parentId -> territories.id
+SET @tablename = 'territories';
+SET @constraintname = 'territories_parentId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `territories` ADD CONSTRAINT `territories_parentId_fkey` FOREIGN KEY (`parentId`) REFERENCES `territories`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- Foreign key: territory_assignments.companyId -> companies.id
+SET @tablename = 'territory_assignments';
+SET @constraintname = 'territory_assignments_companyId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `territory_assignments` ADD CONSTRAINT `territory_assignments_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: territory_assignments.territoryId -> territories.id
 SET @tablename = 'territory_assignments';
 SET @constraintname = 'territory_assignments_territoryId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -6602,44 +5076,50 @@ SET @preparedStatement = (SELECT IF(
 PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
-SET @constraintname = 'territory_assignments_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @constraintname = 'territory_assignments_userId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
 
 ALTER TABLE `territory_assignments` ADD CONSTRAINT `territory_assignments_territoryId_fkey` FOREIGN KEY (`territoryId`) REFERENCES `territories`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
-ALTER TABLE `territory_assignments` ADD CONSTRAINT `territory_assignments_userId_fkey` FOREIGN KEY (`userId`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
-ALTER TABLE `territory_assignments` ADD CONSTRAINT `territory_assignments_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Partners
+-- Foreign key: territory_assignments.assignedBy -> users.id
+SET @tablename = 'territory_assignments';
+SET @constraintname = 'territory_assignments_assignedBy_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `territory_assignments` ADD CONSTRAINT `territory_assignments_assignedBy_fkey` FOREIGN KEY (`assignedBy`) REFERENCES `users`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- Foreign key: territory_assignments.accountId -> accounts.id
+SET @tablename = 'territory_assignments';
+SET @constraintname = 'territory_assignments_accountId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `territory_assignments` ADD CONSTRAINT `territory_assignments_accountId_fkey` FOREIGN KEY (`accountId`) REFERENCES `accounts`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: partners.companyId -> companies.id
 SET @tablename = 'partners';
 SET @constraintname = 'partners_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -6647,44 +5127,67 @@ SET @preparedStatement = (SELECT IF(
 PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
-SET @constraintname = 'partners_createdById_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @constraintname = 'partners_accountId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
 
 ALTER TABLE `partners` ADD CONSTRAINT `partners_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
-ALTER TABLE `partners` ADD CONSTRAINT `partners_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- Foreign key: partners.createdById -> users.id
+SET @tablename = 'partners';
+SET @constraintname = 'partners_createdById_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `partners` ADD CONSTRAINT `partners_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: partners.accountId -> accounts.id
+SET @tablename = 'partners';
+SET @constraintname = 'partners_accountId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
 ALTER TABLE `partners` ADD CONSTRAINT `partners_accountId_fkey` FOREIGN KEY (`accountId`) REFERENCES `accounts`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
 
--- Partner Programs
+-- Foreign key: partners.partnerProgramId -> partner_programs.id
+SET @tablename = 'partners';
+SET @constraintname = 'partners_partnerProgramId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `partners` ADD CONSTRAINT `partners_partnerProgramId_fkey` FOREIGN KEY (`partnerProgramId`) REFERENCES `partner_programs`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- Foreign key: partner_programs.companyId -> companies.id
 SET @tablename = 'partner_programs';
 SET @constraintname = 'partner_programs_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -6692,30 +5195,50 @@ SET @preparedStatement = (SELECT IF(
 PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
-SET @constraintname = 'partner_programs_createdById_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
 
 ALTER TABLE `partner_programs` ADD CONSTRAINT `partner_programs_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
-ALTER TABLE `partner_programs` ADD CONSTRAINT `partner_programs_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
 
--- Partner Referrals
+-- Foreign key: partner_programs.createdById -> users.id
+SET @tablename = 'partner_programs';
+SET @constraintname = 'partner_programs_createdById_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `partner_programs` ADD CONSTRAINT `partner_programs_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: partner_referrals.companyId -> companies.id
+SET @tablename = 'partner_referrals';
+SET @constraintname = 'partner_referrals_companyId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `partner_referrals` ADD CONSTRAINT `partner_referrals_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: partner_referrals.partnerId -> partners.id
 SET @tablename = 'partner_referrals';
 SET @constraintname = 'partner_referrals_partnerId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -6723,88 +5246,50 @@ SET @preparedStatement = (SELECT IF(
 PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
-
-SET @constraintname = 'partner_referrals_dealId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @constraintname = 'partner_referrals_contactId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @constraintname = 'partner_referrals_programId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @constraintname = 'partner_referrals_leadId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @constraintname = 'partner_referrals_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-
 
 ALTER TABLE `partner_referrals` ADD CONSTRAINT `partner_referrals_partnerId_fkey` FOREIGN KEY (`partnerId`) REFERENCES `partners`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
-ALTER TABLE `partner_referrals` ADD CONSTRAINT `partner_referrals_programId_fkey` FOREIGN KEY (`programId`) REFERENCES `partner_programs`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
-ALTER TABLE `partner_referrals` ADD CONSTRAINT `partner_referrals_dealId_fkey` FOREIGN KEY (`dealId`) REFERENCES `deals`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
-ALTER TABLE `partner_referrals` ADD CONSTRAINT `partner_referrals_leadId_fkey` FOREIGN KEY (`leadId`) REFERENCES `leads`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
-ALTER TABLE `partner_referrals` ADD CONSTRAINT `partner_referrals_contactId_fkey` FOREIGN KEY (`contactId`) REFERENCES `contacts`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
-ALTER TABLE `partner_referrals` ADD CONSTRAINT `partner_referrals_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Contracts
+-- Foreign key: partner_referrals.leadId -> leads.id
+SET @tablename = 'partner_referrals';
+SET @constraintname = 'partner_referrals_leadId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `partner_referrals` ADD CONSTRAINT `partner_referrals_leadId_fkey` FOREIGN KEY (`leadId`) REFERENCES `leads`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- Foreign key: partner_referrals.dealId -> deals.id
+SET @tablename = 'partner_referrals';
+SET @constraintname = 'partner_referrals_dealId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `partner_referrals` ADD CONSTRAINT `partner_referrals_dealId_fkey` FOREIGN KEY (`dealId`) REFERENCES `deals`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- Foreign key: contracts.companyId -> companies.id
 SET @tablename = 'contracts';
 SET @constraintname = 'contracts_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -6812,99 +5297,84 @@ SET @preparedStatement = (SELECT IF(
 PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
-SET @constraintname = 'contracts_accountId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @constraintname = 'contracts_createdById_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @constraintname = 'contracts_contactId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @constraintname = 'contracts_dealId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
 
 ALTER TABLE `contracts` ADD CONSTRAINT `contracts_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
-ALTER TABLE `contracts` ADD CONSTRAINT `contracts_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- Foreign key: contracts.createdById -> users.id
+SET @tablename = 'contracts';
+SET @constraintname = 'contracts_createdById_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `contracts` ADD CONSTRAINT `contracts_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: contracts.accountId -> accounts.id
+SET @tablename = 'contracts';
+SET @constraintname = 'contracts_accountId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
 ALTER TABLE `contracts` ADD CONSTRAINT `contracts_accountId_fkey` FOREIGN KEY (`accountId`) REFERENCES `accounts`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- Foreign key: contracts.contactId -> contacts.id
+SET @tablename = 'contracts';
+SET @constraintname = 'contracts_contactId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
 ALTER TABLE `contracts` ADD CONSTRAINT `contracts_contactId_fkey` FOREIGN KEY (`contactId`) REFERENCES `contacts`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- Foreign key: contracts.dealId -> deals.id
+SET @tablename = 'contracts';
+SET @constraintname = 'contracts_dealId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
 ALTER TABLE `contracts` ADD CONSTRAINT `contracts_dealId_fkey` FOREIGN KEY (`dealId`) REFERENCES `deals`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
 
--- Contract Line Items
+-- Foreign key: contract_line_items.companyId -> companies.id
 SET @tablename = 'contract_line_items';
-SET @columnname = 'companyId';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(191) NOT NULL;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add index for companyId if it doesn't exist
-SET @indexname = 'contract_line_items_companyId_idx';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.STATISTICS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND INDEX_NAME = @indexname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD INDEX `', @indexname, '` (`', @columnname, '`);')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
 SET @constraintname = 'contract_line_items_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -6915,11 +5385,13 @@ DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `contract_line_items` ADD CONSTRAINT `contract_line_items_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
+-- Foreign key: contract_line_items.contractId -> contracts.id
+SET @tablename = 'contract_line_items';
 SET @constraintname = 'contract_line_items_contractId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -6927,58 +5399,33 @@ SET @preparedStatement = (SELECT IF(
 PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
-SET @constraintname = 'contract_line_items_productId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-
 
 ALTER TABLE `contract_line_items` ADD CONSTRAINT `contract_line_items_contractId_fkey` FOREIGN KEY (`contractId`) REFERENCES `contracts`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
-ALTER TABLE `contract_line_items` ADD CONSTRAINT `contract_line_items_productId_fkey` FOREIGN KEY (`productId`) REFERENCES `products`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Contract Renewals
+-- Foreign key: contract_line_items.productId -> products.id
+SET @tablename = 'contract_line_items';
+SET @constraintname = 'contract_line_items_productId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `contract_line_items` ADD CONSTRAINT `contract_line_items_productId_fkey` FOREIGN KEY (`productId`) REFERENCES `products`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- Foreign key: contract_renewals.companyId -> companies.id
 SET @tablename = 'contract_renewals';
-SET @columnname = 'companyId';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(191) NOT NULL;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add index for companyId if it doesn't exist
-SET @indexname = 'contract_renewals_companyId_idx';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.STATISTICS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND INDEX_NAME = @indexname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD INDEX `', @indexname, '` (`', @columnname, '`);')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
 SET @constraintname = 'contract_renewals_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -6989,23 +5436,13 @@ DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `contract_renewals` ADD CONSTRAINT `contract_renewals_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
-SET @constraintname = 'contract_renewals_contractId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
+-- Foreign key: contract_renewals.createdById -> users.id
+SET @tablename = 'contract_renewals';
 SET @constraintname = 'contract_renewals_createdById_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -7014,44 +5451,32 @@ PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
+ALTER TABLE `contract_renewals` ADD CONSTRAINT `contract_renewals_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: contract_renewals.contractId -> contracts.id
+SET @tablename = 'contract_renewals';
+SET @constraintname = 'contract_renewals_contractId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `contract_renewals` ADD CONSTRAINT `contract_renewals_contractId_fkey` FOREIGN KEY (`contractId`) REFERENCES `contracts`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
-ALTER TABLE `contract_renewals` ADD CONSTRAINT `contract_renewals_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
 
--- Contract Amendments
+-- Foreign key: contract_amendments.companyId -> companies.id
 SET @tablename = 'contract_amendments';
-SET @columnname = 'companyId';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(191) NOT NULL;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add index for companyId if it doesn't exist
-SET @indexname = 'contract_amendments_companyId_idx';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.STATISTICS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND INDEX_NAME = @indexname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD INDEX `', @indexname, '` (`', @columnname, '`);')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
 SET @constraintname = 'contract_amendments_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -7062,23 +5487,13 @@ DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `contract_amendments` ADD CONSTRAINT `contract_amendments_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
-SET @constraintname = 'contract_amendments_contractId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
+-- Foreign key: contract_amendments.createdById -> users.id
+SET @tablename = 'contract_amendments';
 SET @constraintname = 'contract_amendments_createdById_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -7087,17 +5502,32 @@ PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
+ALTER TABLE `contract_amendments` ADD CONSTRAINT `contract_amendments_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: contract_amendments.contractId -> contracts.id
+SET @tablename = 'contract_amendments';
+SET @constraintname = 'contract_amendments_contractId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `contract_amendments` ADD CONSTRAINT `contract_amendments_contractId_fkey` FOREIGN KEY (`contractId`) REFERENCES `contracts`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
-ALTER TABLE `contract_amendments` ADD CONSTRAINT `contract_amendments_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
 
--- Quotes
+-- Foreign key: quotes.companyId -> companies.id
 SET @tablename = 'quotes';
 SET @constraintname = 'quotes_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -7105,113 +5535,84 @@ SET @preparedStatement = (SELECT IF(
 PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
-SET @constraintname = 'quotes_accountId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @constraintname = 'quotes_createdById_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @constraintname = 'quotes_contactId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @constraintname = 'quotes_opportunityId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @constraintname = 'quotes_dealId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
 
 ALTER TABLE `quotes` ADD CONSTRAINT `quotes_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
-ALTER TABLE `quotes` ADD CONSTRAINT `quotes_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- Foreign key: quotes.createdById -> users.id
+SET @tablename = 'quotes';
+SET @constraintname = 'quotes_createdById_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `quotes` ADD CONSTRAINT `quotes_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: quotes.accountId -> accounts.id
+SET @tablename = 'quotes';
+SET @constraintname = 'quotes_accountId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
 ALTER TABLE `quotes` ADD CONSTRAINT `quotes_accountId_fkey` FOREIGN KEY (`accountId`) REFERENCES `accounts`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- Foreign key: quotes.contactId -> contacts.id
+SET @tablename = 'quotes';
+SET @constraintname = 'quotes_contactId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
 ALTER TABLE `quotes` ADD CONSTRAINT `quotes_contactId_fkey` FOREIGN KEY (`contactId`) REFERENCES `contacts`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- Foreign key: quotes.dealId -> deals.id
+SET @tablename = 'quotes';
+SET @constraintname = 'quotes_dealId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
 ALTER TABLE `quotes` ADD CONSTRAINT `quotes_dealId_fkey` FOREIGN KEY (`dealId`) REFERENCES `deals`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
-ALTER TABLE `quotes` ADD CONSTRAINT `quotes_opportunityId_fkey` FOREIGN KEY (`opportunityId`) REFERENCES `opportunities`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
 
--- Quote Line Items
+-- Foreign key: quote_line_items.companyId -> companies.id
 SET @tablename = 'quote_line_items';
-SET @columnname = 'companyId';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(191) NOT NULL;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add index for companyId if it doesn't exist
-SET @indexname = 'quote_line_items_companyId_idx';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.STATISTICS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND INDEX_NAME = @indexname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD INDEX `', @indexname, '` (`', @columnname, '`);')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
 SET @constraintname = 'quote_line_items_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -7222,11 +5623,13 @@ DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `quote_line_items` ADD CONSTRAINT `quote_line_items_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
+-- Foreign key: quote_line_items.quoteId -> quotes.id
+SET @tablename = 'quote_line_items';
 SET @constraintname = 'quote_line_items_quoteId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -7234,58 +5637,33 @@ SET @preparedStatement = (SELECT IF(
 PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
-SET @constraintname = 'quote_line_items_productId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-
 
 ALTER TABLE `quote_line_items` ADD CONSTRAINT `quote_line_items_quoteId_fkey` FOREIGN KEY (`quoteId`) REFERENCES `quotes`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
-ALTER TABLE `quote_line_items` ADD CONSTRAINT `quote_line_items_productId_fkey` FOREIGN KEY (`productId`) REFERENCES `products`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Quote Versions
+-- Foreign key: quote_line_items.productId -> products.id
+SET @tablename = 'quote_line_items';
+SET @constraintname = 'quote_line_items_productId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `quote_line_items` ADD CONSTRAINT `quote_line_items_productId_fkey` FOREIGN KEY (`productId`) REFERENCES `products`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- Foreign key: quote_versions.companyId -> companies.id
 SET @tablename = 'quote_versions';
-SET @columnname = 'companyId';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(191) NOT NULL;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add index for companyId if it doesn't exist
-SET @indexname = 'quote_versions_companyId_idx';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.STATISTICS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND INDEX_NAME = @indexname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD INDEX `', @indexname, '` (`', @columnname, '`);')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
 SET @constraintname = 'quote_versions_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -7296,23 +5674,13 @@ DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `quote_versions` ADD CONSTRAINT `quote_versions_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
-SET @constraintname = 'quote_versions_quoteId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
+-- Foreign key: quote_versions.createdById -> users.id
+SET @tablename = 'quote_versions';
 SET @constraintname = 'quote_versions_createdById_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -7321,17 +5689,32 @@ PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
+ALTER TABLE `quote_versions` ADD CONSTRAINT `quote_versions_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: quote_versions.quoteId -> quotes.id
+SET @tablename = 'quote_versions';
+SET @constraintname = 'quote_versions_quoteId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `quote_versions` ADD CONSTRAINT `quote_versions_quoteId_fkey` FOREIGN KEY (`quoteId`) REFERENCES `quotes`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
-ALTER TABLE `quote_versions` ADD CONSTRAINT `quote_versions_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
 
--- Opportunities
+-- Foreign key: opportunities.companyId -> companies.id
 SET @tablename = 'opportunities';
 SET @constraintname = 'opportunities_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -7339,114 +5722,135 @@ SET @preparedStatement = (SELECT IF(
 PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
-SET @constraintname = 'opportunities_accountId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @constraintname = 'opportunities_contactId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @constraintname = 'opportunities_createdById_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @constraintname = 'opportunities_assignedToId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @constraintname = 'opportunities_leadId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @constraintname = 'opportunities_quoteId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-SET @constraintname = 'opportunities_dealId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-
 
 ALTER TABLE `opportunities` ADD CONSTRAINT `opportunities_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
-ALTER TABLE `opportunities` ADD CONSTRAINT `opportunities_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
-ALTER TABLE `opportunities` ADD CONSTRAINT `opportunities_assignedToId_fkey` FOREIGN KEY (`assignedToId`) REFERENCES `users`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- Foreign key: opportunities.createdById -> users.id
+SET @tablename = 'opportunities';
+SET @constraintname = 'opportunities_createdById_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `opportunities` ADD CONSTRAINT `opportunities_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: opportunities.assignedToId -> users.id
+SET @tablename = 'opportunities';
+SET @constraintname = 'opportunities_assignedToId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `opportunities` ADD CONSTRAINT `opportunities_assignedToId_fkey` FOREIGN KEY (`assignedToId`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: opportunities.accountId -> accounts.id
+SET @tablename = 'opportunities';
+SET @constraintname = 'opportunities_accountId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
 ALTER TABLE `opportunities` ADD CONSTRAINT `opportunities_accountId_fkey` FOREIGN KEY (`accountId`) REFERENCES `accounts`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- Foreign key: opportunities.contactId -> contacts.id
+SET @tablename = 'opportunities';
+SET @constraintname = 'opportunities_contactId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
 ALTER TABLE `opportunities` ADD CONSTRAINT `opportunities_contactId_fkey` FOREIGN KEY (`contactId`) REFERENCES `contacts`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- Foreign key: opportunities.leadId -> leads.id
+SET @tablename = 'opportunities';
+SET @constraintname = 'opportunities_leadId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
 ALTER TABLE `opportunities` ADD CONSTRAINT `opportunities_leadId_fkey` FOREIGN KEY (`leadId`) REFERENCES `leads`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- Foreign key: opportunities.dealId -> deals.id
+SET @tablename = 'opportunities';
+SET @constraintname = 'opportunities_dealId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
 ALTER TABLE `opportunities` ADD CONSTRAINT `opportunities_dealId_fkey` FOREIGN KEY (`dealId`) REFERENCES `deals`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- Foreign key: opportunities.quoteId -> quotes.id
+SET @tablename = 'opportunities';
+SET @constraintname = 'opportunities_quoteId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
 ALTER TABLE `opportunities` ADD CONSTRAINT `opportunities_quoteId_fkey` FOREIGN KEY (`quoteId`) REFERENCES `quotes`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
 
--- Opportunity Products
+-- Foreign key: opportunity_products.companyId -> companies.id
 SET @tablename = 'opportunity_products';
 SET @constraintname = 'opportunity_products_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -7454,45 +5858,50 @@ SET @preparedStatement = (SELECT IF(
 PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
-SET @constraintname = 'opportunity_products_productId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @constraintname = 'opportunity_products_opportunityId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-
 
 ALTER TABLE `opportunity_products` ADD CONSTRAINT `opportunity_products_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: opportunity_products.opportunityId -> opportunities.id
+SET @tablename = 'opportunity_products';
+SET @constraintname = 'opportunity_products_opportunityId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
 ALTER TABLE `opportunity_products` ADD CONSTRAINT `opportunity_products_opportunityId_fkey` FOREIGN KEY (`opportunityId`) REFERENCES `opportunities`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: opportunity_products.productId -> products.id
+SET @tablename = 'opportunity_products';
+SET @constraintname = 'opportunity_products_productId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
 ALTER TABLE `opportunity_products` ADD CONSTRAINT `opportunity_products_productId_fkey` FOREIGN KEY (`productId`) REFERENCES `products`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Opportunity Competitors
+-- Foreign key: opportunity_competitors.companyId -> companies.id
 SET @tablename = 'opportunity_competitors';
 SET @constraintname = 'opportunity_competitors_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -7500,31 +5909,33 @@ SET @preparedStatement = (SELECT IF(
 PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
-SET @constraintname = 'opportunity_competitors_opportunityId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-
 
 ALTER TABLE `opportunity_competitors` ADD CONSTRAINT `opportunity_competitors_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: opportunity_competitors.opportunityId -> opportunities.id
+SET @tablename = 'opportunity_competitors';
+SET @constraintname = 'opportunity_competitors_opportunityId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
 ALTER TABLE `opportunity_competitors` ADD CONSTRAINT `opportunity_competitors_opportunityId_fkey` FOREIGN KEY (`opportunityId`) REFERENCES `opportunities`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Sales Orders
+-- Foreign key: sales_orders.companyId -> companies.id
 SET @tablename = 'sales_orders';
 SET @constraintname = 'sales_orders_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -7532,100 +5943,118 @@ SET @preparedStatement = (SELECT IF(
 PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
-SET @constraintname = 'sales_orders_accountId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @constraintname = 'sales_orders_contactId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @constraintname = 'sales_orders_createdById_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @constraintname = 'sales_orders_opportunityId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @constraintname = 'sales_orders_quoteId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-SET @constraintname = 'sales_orders_dealId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-
 
 ALTER TABLE `sales_orders` ADD CONSTRAINT `sales_orders_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
-ALTER TABLE `sales_orders` ADD CONSTRAINT `sales_orders_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- Foreign key: sales_orders.createdById -> users.id
+SET @tablename = 'sales_orders';
+SET @constraintname = 'sales_orders_createdById_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `sales_orders` ADD CONSTRAINT `sales_orders_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: sales_orders.quoteId -> quotes.id
+SET @tablename = 'sales_orders';
+SET @constraintname = 'sales_orders_quoteId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
 ALTER TABLE `sales_orders` ADD CONSTRAINT `sales_orders_quoteId_fkey` FOREIGN KEY (`quoteId`) REFERENCES `quotes`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- Foreign key: sales_orders.dealId -> deals.id
+SET @tablename = 'sales_orders';
+SET @constraintname = 'sales_orders_dealId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
 ALTER TABLE `sales_orders` ADD CONSTRAINT `sales_orders_dealId_fkey` FOREIGN KEY (`dealId`) REFERENCES `deals`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- Foreign key: sales_orders.opportunityId -> opportunities.id
+SET @tablename = 'sales_orders';
+SET @constraintname = 'sales_orders_opportunityId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
 ALTER TABLE `sales_orders` ADD CONSTRAINT `sales_orders_opportunityId_fkey` FOREIGN KEY (`opportunityId`) REFERENCES `opportunities`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- Foreign key: sales_orders.accountId -> accounts.id
+SET @tablename = 'sales_orders';
+SET @constraintname = 'sales_orders_accountId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
 ALTER TABLE `sales_orders` ADD CONSTRAINT `sales_orders_accountId_fkey` FOREIGN KEY (`accountId`) REFERENCES `accounts`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- Foreign key: sales_orders.contactId -> contacts.id
+SET @tablename = 'sales_orders';
+SET @constraintname = 'sales_orders_contactId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
 ALTER TABLE `sales_orders` ADD CONSTRAINT `sales_orders_contactId_fkey` FOREIGN KEY (`contactId`) REFERENCES `contacts`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
 
--- Sales Order Line Items
+-- Foreign key: sales_order_line_items.companyId -> companies.id
 SET @tablename = 'sales_order_line_items';
 SET @constraintname = 'sales_order_line_items_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -7633,45 +6062,50 @@ SET @preparedStatement = (SELECT IF(
 PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
-SET @constraintname = 'sales_order_line_items_productId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @constraintname = 'sales_order_line_items_orderId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-
 
 ALTER TABLE `sales_order_line_items` ADD CONSTRAINT `sales_order_line_items_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: sales_order_line_items.orderId -> sales_orders.id
+SET @tablename = 'sales_order_line_items';
+SET @constraintname = 'sales_order_line_items_orderId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
 ALTER TABLE `sales_order_line_items` ADD CONSTRAINT `sales_order_line_items_orderId_fkey` FOREIGN KEY (`orderId`) REFERENCES `sales_orders`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: sales_order_line_items.productId -> products.id
+SET @tablename = 'sales_order_line_items';
+SET @constraintname = 'sales_order_line_items_productId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
 ALTER TABLE `sales_order_line_items` ADD CONSTRAINT `sales_order_line_items_productId_fkey` FOREIGN KEY (`productId`) REFERENCES `products`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Shipments
+-- Foreign key: shipments.companyId -> companies.id
 SET @tablename = 'shipments';
 SET @constraintname = 'shipments_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -7679,44 +6113,67 @@ SET @preparedStatement = (SELECT IF(
 PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
-SET @constraintname = 'shipments_orderId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @constraintname = 'shipments_createdById_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
 
 ALTER TABLE `shipments` ADD CONSTRAINT `shipments_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
-ALTER TABLE `shipments` ADD CONSTRAINT `shipments_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- Foreign key: shipments.createdById -> users.id
+SET @tablename = 'shipments';
+SET @constraintname = 'shipments_createdById_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `shipments` ADD CONSTRAINT `shipments_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: shipments.orderId -> sales_orders.id
+SET @tablename = 'shipments';
+SET @constraintname = 'shipments_orderId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
 ALTER TABLE `shipments` ADD CONSTRAINT `shipments_orderId_fkey` FOREIGN KEY (`orderId`) REFERENCES `sales_orders`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Shipment Items
+-- Foreign key: shipment_items.companyId -> companies.id
+SET @tablename = 'shipment_items';
+SET @constraintname = 'shipment_items_companyId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `shipment_items` ADD CONSTRAINT `shipment_items_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: shipment_items.shipmentId -> shipments.id
 SET @tablename = 'shipment_items';
 SET @constraintname = 'shipment_items_shipmentId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -7724,45 +6181,33 @@ SET @preparedStatement = (SELECT IF(
 PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
-SET @constraintname = 'shipment_items_orderLineItemId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @constraintname = 'shipment_items_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-
 
 ALTER TABLE `shipment_items` ADD CONSTRAINT `shipment_items_shipmentId_fkey` FOREIGN KEY (`shipmentId`) REFERENCES `shipments`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
-ALTER TABLE `shipment_items` ADD CONSTRAINT `shipment_items_orderLineItemId_fkey` FOREIGN KEY (`orderLineItemId`) REFERENCES `sales_order_line_items`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
-ALTER TABLE `shipment_items` ADD CONSTRAINT `shipment_items_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Cases
+-- Foreign key: shipment_items.orderLineItemId -> sales_order_line_items.id
+SET @tablename = 'shipment_items';
+SET @constraintname = 'shipment_items_orderLineItemId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `shipment_items` ADD CONSTRAINT `shipment_items_orderLineItemId_fkey` FOREIGN KEY (`orderLineItemId`) REFERENCES `sales_order_line_items`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: cases.companyId -> companies.id
 SET @tablename = 'cases';
 SET @constraintname = 'cases_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -7770,86 +6215,118 @@ SET @preparedStatement = (SELECT IF(
 PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
-SET @constraintname = 'cases_accountId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @constraintname = 'cases_contactId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @constraintname = 'cases_createdById_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @constraintname = 'cases_assignedToId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @constraintname = 'cases_productId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
 
 ALTER TABLE `cases` ADD CONSTRAINT `cases_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
-ALTER TABLE `cases` ADD CONSTRAINT `cases_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
-ALTER TABLE `cases` ADD CONSTRAINT `cases_assignedToId_fkey` FOREIGN KEY (`assignedToId`) REFERENCES `users`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- Foreign key: cases.createdById -> users.id
+SET @tablename = 'cases';
+SET @constraintname = 'cases_createdById_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `cases` ADD CONSTRAINT `cases_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: cases.assignedToId -> users.id
+SET @tablename = 'cases';
+SET @constraintname = 'cases_assignedToId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `cases` ADD CONSTRAINT `cases_assignedToId_fkey` FOREIGN KEY (`assignedToId`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: cases.accountId -> accounts.id
+SET @tablename = 'cases';
+SET @constraintname = 'cases_accountId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
 ALTER TABLE `cases` ADD CONSTRAINT `cases_accountId_fkey` FOREIGN KEY (`accountId`) REFERENCES `accounts`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- Foreign key: cases.contactId -> contacts.id
+SET @tablename = 'cases';
+SET @constraintname = 'cases_contactId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
 ALTER TABLE `cases` ADD CONSTRAINT `cases_contactId_fkey` FOREIGN KEY (`contactId`) REFERENCES `contacts`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- Foreign key: cases.productId -> products.id
+SET @tablename = 'cases';
+SET @constraintname = 'cases_productId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
 ALTER TABLE `cases` ADD CONSTRAINT `cases_productId_fkey` FOREIGN KEY (`productId`) REFERENCES `products`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
 
--- Case Comments
+-- Foreign key: case_comments.companyId -> companies.id
+SET @tablename = 'case_comments';
+SET @constraintname = 'case_comments_companyId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `case_comments` ADD CONSTRAINT `case_comments_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: case_comments.caseId -> cases.id
 SET @tablename = 'case_comments';
 SET @constraintname = 'case_comments_caseId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -7857,56 +6334,16 @@ SET @preparedStatement = (SELECT IF(
 PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
-SET @constraintname = 'case_comments_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @constraintname = 'case_comments_createdById_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
 
 ALTER TABLE `case_comments` ADD CONSTRAINT `case_comments_caseId_fkey` FOREIGN KEY (`caseId`) REFERENCES `cases`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
-ALTER TABLE `case_comments` ADD CONSTRAINT `case_comments_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
-ALTER TABLE `case_comments` ADD CONSTRAINT `case_comments_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
 
--- Case Histories
-SET @tablename = 'case_histories';
-SET @constraintname = 'case_histories_caseId_fkey';
+-- Foreign key: case_comments.userId -> users.id
+SET @tablename = 'case_comments';
+SET @constraintname = 'case_comments_userId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-SET @constraintname = 'case_histories_createdById_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -7915,17 +6352,15 @@ PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
+ALTER TABLE `case_comments` ADD CONSTRAINT `case_comments_userId_fkey` FOREIGN KEY (`userId`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
-ALTER TABLE `case_histories` ADD CONSTRAINT `case_histories_caseId_fkey` FOREIGN KEY (`caseId`) REFERENCES `cases`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
-ALTER TABLE `case_histories` ADD CONSTRAINT `case_histories_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
-
--- Lead Scoring Rules
+-- Foreign key: lead_scoring_rules.companyId -> companies.id
 SET @tablename = 'lead_scoring_rules';
 SET @constraintname = 'lead_scoring_rules_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -7933,30 +6368,33 @@ SET @preparedStatement = (SELECT IF(
 PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
-SET @constraintname = 'lead_scoring_rules_createdById_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
 
 ALTER TABLE `lead_scoring_rules` ADD CONSTRAINT `lead_scoring_rules_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
-ALTER TABLE `lead_scoring_rules` ADD CONSTRAINT `lead_scoring_rules_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
 
--- Lead Routing Rules
+-- Foreign key: lead_scoring_rules.createdById -> users.id
+SET @tablename = 'lead_scoring_rules';
+SET @constraintname = 'lead_scoring_rules_createdById_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `lead_scoring_rules` ADD CONSTRAINT `lead_scoring_rules_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: lead_routing_rules.companyId -> companies.id
 SET @tablename = 'lead_routing_rules';
 SET @constraintname = 'lead_routing_rules_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -7964,59 +6402,67 @@ SET @preparedStatement = (SELECT IF(
 PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
-SET @constraintname = 'lead_routing_rules_territoryId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @constraintname = 'lead_routing_rules_createdById_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @constraintname = 'lead_routing_rules_userId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-
 
 ALTER TABLE `lead_routing_rules` ADD CONSTRAINT `lead_routing_rules_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
-ALTER TABLE `lead_routing_rules` ADD CONSTRAINT `lead_routing_rules_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
-ALTER TABLE `lead_routing_rules` ADD CONSTRAINT `lead_routing_rules_territoryId_fkey` FOREIGN KEY (`territoryId`) REFERENCES `territories`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
-ALTER TABLE `lead_routing_rules` ADD CONSTRAINT `lead_routing_rules_userId_fkey` FOREIGN KEY (`userId`) REFERENCES `users`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
 
--- Account Relationships
+-- Foreign key: lead_routing_rules.createdById -> users.id
+SET @tablename = 'lead_routing_rules';
+SET @constraintname = 'lead_routing_rules_createdById_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `lead_routing_rules` ADD CONSTRAINT `lead_routing_rules_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: lead_routing_rules.assignToId -> users.id
+SET @tablename = 'lead_routing_rules';
+SET @constraintname = 'lead_routing_rules_assignToId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `lead_routing_rules` ADD CONSTRAINT `lead_routing_rules_assignToId_fkey` FOREIGN KEY (`assignToId`) REFERENCES `users`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- Foreign key: lead_routing_rules.territoryId -> territories.id
+SET @tablename = 'lead_routing_rules';
+SET @constraintname = 'lead_routing_rules_territoryId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `lead_routing_rules` ADD CONSTRAINT `lead_routing_rules_territoryId_fkey` FOREIGN KEY (`territoryId`) REFERENCES `territories`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- Foreign key: account_relationships.companyId -> companies.id
 SET @tablename = 'account_relationships';
 SET @constraintname = 'account_relationships_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -8024,58 +6470,67 @@ SET @preparedStatement = (SELECT IF(
 PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
-SET @constraintname = 'account_relationships_relatedAccountId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @constraintname = 'account_relationships_createdById_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @constraintname = 'account_relationships_accountId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
 
 ALTER TABLE `account_relationships` ADD CONSTRAINT `account_relationships_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
-ALTER TABLE `account_relationships` ADD CONSTRAINT `account_relationships_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- Foreign key: account_relationships.createdById -> users.id
+SET @tablename = 'account_relationships';
+SET @constraintname = 'account_relationships_createdById_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `account_relationships` ADD CONSTRAINT `account_relationships_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: account_relationships.accountId -> accounts.id
+SET @tablename = 'account_relationships';
+SET @constraintname = 'account_relationships_accountId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
 ALTER TABLE `account_relationships` ADD CONSTRAINT `account_relationships_accountId_fkey` FOREIGN KEY (`accountId`) REFERENCES `accounts`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: account_relationships.relatedAccountId -> accounts.id
+SET @tablename = 'account_relationships';
+SET @constraintname = 'account_relationships_relatedAccountId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
 ALTER TABLE `account_relationships` ADD CONSTRAINT `account_relationships_relatedAccountId_fkey` FOREIGN KEY (`relatedAccountId`) REFERENCES `accounts`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Contact Relationships
+-- Foreign key: contact_relationships.companyId -> companies.id
 SET @tablename = 'contact_relationships';
 SET @constraintname = 'contact_relationships_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -8083,58 +6538,67 @@ SET @preparedStatement = (SELECT IF(
 PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
-SET @constraintname = 'contact_relationships_relatedContactId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @constraintname = 'contact_relationships_createdById_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @constraintname = 'contact_relationships_contactId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
 
 ALTER TABLE `contact_relationships` ADD CONSTRAINT `contact_relationships_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
-ALTER TABLE `contact_relationships` ADD CONSTRAINT `contact_relationships_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- Foreign key: contact_relationships.createdById -> users.id
+SET @tablename = 'contact_relationships';
+SET @constraintname = 'contact_relationships_createdById_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `contact_relationships` ADD CONSTRAINT `contact_relationships_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: contact_relationships.contactId -> contacts.id
+SET @tablename = 'contact_relationships';
+SET @constraintname = 'contact_relationships_contactId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
 ALTER TABLE `contact_relationships` ADD CONSTRAINT `contact_relationships_contactId_fkey` FOREIGN KEY (`contactId`) REFERENCES `contacts`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: contact_relationships.relatedContactId -> contacts.id
+SET @tablename = 'contact_relationships';
+SET @constraintname = 'contact_relationships_relatedContactId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
 ALTER TABLE `contact_relationships` ADD CONSTRAINT `contact_relationships_relatedContactId_fkey` FOREIGN KEY (`relatedContactId`) REFERENCES `contacts`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Price Books
+-- Foreign key: price_books.companyId -> companies.id
 SET @tablename = 'price_books';
 SET @constraintname = 'price_books_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -8142,57 +6606,33 @@ SET @preparedStatement = (SELECT IF(
 PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
-SET @constraintname = 'price_books_createdById_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
 
 ALTER TABLE `price_books` ADD CONSTRAINT `price_books_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
-ALTER TABLE `price_books` ADD CONSTRAINT `price_books_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
 
--- Price Book Entries
+-- Foreign key: price_books.createdById -> users.id
+SET @tablename = 'price_books';
+SET @constraintname = 'price_books_createdById_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `price_books` ADD CONSTRAINT `price_books_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: price_book_entries.companyId -> companies.id
 SET @tablename = 'price_book_entries';
-SET @columnname = 'companyId';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(191) NOT NULL;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add index for companyId if it doesn't exist
-SET @indexname = 'price_book_entries_companyId_idx';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.STATISTICS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND INDEX_NAME = @indexname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD INDEX `', @indexname, '` (`', @columnname, '`);')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
 SET @constraintname = 'price_book_entries_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -8203,11 +6643,13 @@ DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `price_book_entries` ADD CONSTRAINT `price_book_entries_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
+-- Foreign key: price_book_entries.priceBookId -> price_books.id
+SET @tablename = 'price_book_entries';
 SET @constraintname = 'price_book_entries_priceBookId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -8215,31 +6657,50 @@ SET @preparedStatement = (SELECT IF(
 PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
-SET @constraintname = 'price_book_entries_productId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-
 
 ALTER TABLE `price_book_entries` ADD CONSTRAINT `price_book_entries_priceBookId_fkey` FOREIGN KEY (`priceBookId`) REFERENCES `price_books`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: price_book_entries.productId -> products.id
+SET @tablename = 'price_book_entries';
+SET @constraintname = 'price_book_entries_productId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
 ALTER TABLE `price_book_entries` ADD CONSTRAINT `price_book_entries_productId_fkey` FOREIGN KEY (`productId`) REFERENCES `products`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Price Book Assignments
+-- Foreign key: price_book_assignments.companyId -> companies.id
+SET @tablename = 'price_book_assignments';
+SET @constraintname = 'price_book_assignments_companyId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `price_book_assignments` ADD CONSTRAINT `price_book_assignments_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: price_book_assignments.priceBookId -> price_books.id
 SET @tablename = 'price_book_assignments';
 SET @constraintname = 'price_book_assignments_priceBookId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -8247,30 +6708,33 @@ SET @preparedStatement = (SELECT IF(
 PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
-SET @constraintname = 'price_book_assignments_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
 
 ALTER TABLE `price_book_assignments` ADD CONSTRAINT `price_book_assignments_priceBookId_fkey` FOREIGN KEY (`priceBookId`) REFERENCES `price_books`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
-ALTER TABLE `price_book_assignments` ADD CONSTRAINT `price_book_assignments_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Sales Processes
+-- Foreign key: price_book_assignments.accountId -> accounts.id
+SET @tablename = 'price_book_assignments';
+SET @constraintname = 'price_book_assignments_accountId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `price_book_assignments` ADD CONSTRAINT `price_book_assignments_accountId_fkey` FOREIGN KEY (`accountId`) REFERENCES `accounts`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: sales_processes.companyId -> companies.id
 SET @tablename = 'sales_processes';
 SET @constraintname = 'sales_processes_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -8278,57 +6742,33 @@ SET @preparedStatement = (SELECT IF(
 PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
-SET @constraintname = 'sales_processes_createdById_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
 
 ALTER TABLE `sales_processes` ADD CONSTRAINT `sales_processes_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
-ALTER TABLE `sales_processes` ADD CONSTRAINT `sales_processes_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
 
--- Sales Process Stages
+-- Foreign key: sales_processes.createdById -> users.id
+SET @tablename = 'sales_processes';
+SET @constraintname = 'sales_processes_createdById_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `sales_processes` ADD CONSTRAINT `sales_processes_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: sales_process_stages.companyId -> companies.id
 SET @tablename = 'sales_process_stages';
-SET @columnname = 'companyId';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(191) NOT NULL;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add index for companyId if it doesn't exist
-SET @indexname = 'sales_process_stages_companyId_idx';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.STATISTICS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND INDEX_NAME = @indexname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD INDEX `', @indexname, '` (`', @columnname, '`);')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
 SET @constraintname = 'sales_process_stages_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -8339,11 +6779,13 @@ DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `sales_process_stages` ADD CONSTRAINT `sales_process_stages_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
+-- Foreign key: sales_process_stages.processId -> sales_processes.id
+SET @tablename = 'sales_process_stages';
 SET @constraintname = 'sales_process_stages_processId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -8354,13 +6796,13 @@ DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `sales_process_stages` ADD CONSTRAINT `sales_process_stages_processId_fkey` FOREIGN KEY (`processId`) REFERENCES `sales_processes`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- CRM Reports
+-- Foreign key: crm_reports.companyId -> companies.id
 SET @tablename = 'crm_reports';
 SET @constraintname = 'crm_reports_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -8368,30 +6810,33 @@ SET @preparedStatement = (SELECT IF(
 PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
-SET @constraintname = 'crm_reports_createdById_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
 
 ALTER TABLE `crm_reports` ADD CONSTRAINT `crm_reports_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
-ALTER TABLE `crm_reports` ADD CONSTRAINT `crm_reports_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
 
--- CRM Dashboards
+-- Foreign key: crm_reports.createdById -> users.id
+SET @tablename = 'crm_reports';
+SET @constraintname = 'crm_reports_createdById_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `crm_reports` ADD CONSTRAINT `crm_reports_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: crm_dashboards.companyId -> companies.id
 SET @tablename = 'crm_dashboards';
 SET @constraintname = 'crm_dashboards_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -8399,57 +6844,16 @@ SET @preparedStatement = (SELECT IF(
 PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
-SET @constraintname = 'crm_dashboards_createdById_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
 
 ALTER TABLE `crm_dashboards` ADD CONSTRAINT `crm_dashboards_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
-ALTER TABLE `crm_dashboards` ADD CONSTRAINT `crm_dashboards_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
 
--- CRM Dashboard Widgets
-SET @tablename = 'crm_dashboard_widgets';
-SET @columnname = 'companyId';
+-- Foreign key: crm_dashboards.createdById -> users.id
+SET @tablename = 'crm_dashboards';
+SET @constraintname = 'crm_dashboards_createdById_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(191) NOT NULL AFTER `size`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add index for companyId if it doesn't exist
-SET @indexname = 'crm_dashboard_widgets_companyId_idx';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.STATISTICS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND INDEX_NAME = @indexname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD INDEX `', @indexname, '` (`', @columnname, '`);')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @constraintname = 'crm_dashboard_widgets_dashboardId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -8457,11 +6861,16 @@ SET @preparedStatement = (SELECT IF(
 PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `crm_dashboards` ADD CONSTRAINT `crm_dashboards_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: crm_dashboard_widgets.companyId -> companies.id
+SET @tablename = 'crm_dashboard_widgets';
 SET @constraintname = 'crm_dashboard_widgets_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -8470,17 +6879,32 @@ PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
-
-ALTER TABLE `crm_dashboard_widgets` ADD CONSTRAINT `crm_dashboard_widgets_dashboardId_fkey` FOREIGN KEY (`dashboardId`) REFERENCES `crm_dashboards`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 ALTER TABLE `crm_dashboard_widgets` ADD CONSTRAINT `crm_dashboard_widgets_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Social Profiles
+-- Foreign key: crm_dashboard_widgets.dashboardId -> dashboards.id
+SET @tablename = 'crm_dashboard_widgets';
+SET @constraintname = 'crm_dashboard_widgets_dashboardId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `crm_dashboard_widgets` ADD CONSTRAINT `crm_dashboard_widgets_dashboardId_fkey` FOREIGN KEY (`dashboardId`) REFERENCES `dashboards`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: social_profiles.companyId -> companies.id
 SET @tablename = 'social_profiles';
 SET @constraintname = 'social_profiles_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -8491,13 +6915,13 @@ DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `social_profiles` ADD CONSTRAINT `social_profiles_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Social Interactions
-SET @tablename = 'social_interactions';
-SET @constraintname = 'social_interactions_profileId_fkey';
+-- Foreign key: social_profiles.leadId -> leads.id
+SET @tablename = 'social_profiles';
+SET @constraintname = 'social_profiles_leadId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -8505,11 +6929,33 @@ SET @preparedStatement = (SELECT IF(
 PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `social_profiles` ADD CONSTRAINT `social_profiles_leadId_fkey` FOREIGN KEY (`leadId`) REFERENCES `leads`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: social_profiles.contactId -> contacts.id
+SET @tablename = 'social_profiles';
+SET @constraintname = 'social_profiles_contactId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `social_profiles` ADD CONSTRAINT `social_profiles_contactId_fkey` FOREIGN KEY (`contactId`) REFERENCES `contacts`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: social_interactions.companyId -> companies.id
+SET @tablename = 'social_interactions';
 SET @constraintname = 'social_interactions_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -8518,21 +6964,1052 @@ PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
-
-ALTER TABLE `social_interactions` ADD CONSTRAINT `social_interactions_profileId_fkey` FOREIGN KEY (`profileId`) REFERENCES `social_profiles`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 ALTER TABLE `social_interactions` ADD CONSTRAINT `social_interactions_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
-SAVEPOINT sp_crm_foreign_keys_complete;
+-- Foreign key: social_interactions.socialProfileId -> social_profiles.id
+SET @tablename = 'social_interactions';
+SET @constraintname = 'social_interactions_socialProfileId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
 
--- ==================== ADVANCED HRMS FOREIGN KEYS ====================
+ALTER TABLE `social_interactions` ADD CONSTRAINT `social_interactions_socialProfileId_fkey` FOREIGN KEY (`socialProfileId`) REFERENCES `social_profiles`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Job Requisitions
+-- Foreign key: employees.companyId -> companies.id
+SET @tablename = 'employees';
+SET @constraintname = 'employees_companyId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `employees` ADD CONSTRAINT `employees_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: employees.userId -> users.id
+SET @tablename = 'employees';
+SET @constraintname = 'employees_userId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `employees` ADD CONSTRAINT `employees_userId_fkey` FOREIGN KEY (`userId`) REFERENCES `users`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- Foreign key: employees.departmentId -> departments.id
+SET @tablename = 'employees';
+SET @constraintname = 'employees_departmentId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `employees` ADD CONSTRAINT `employees_departmentId_fkey` FOREIGN KEY (`departmentId`) REFERENCES `departments`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- Foreign key: employees.designationId -> designations.id
+SET @tablename = 'employees';
+SET @constraintname = 'employees_designationId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `employees` ADD CONSTRAINT `employees_designationId_fkey` FOREIGN KEY (`designationId`) REFERENCES `designations`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- Foreign key: departments.companyId -> companies.id
+SET @tablename = 'departments';
+SET @constraintname = 'departments_companyId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `departments` ADD CONSTRAINT `departments_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: designations.companyId -> companies.id
+SET @tablename = 'designations';
+SET @constraintname = 'designations_companyId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `designations` ADD CONSTRAINT `designations_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: designations.departmentId -> departments.id
+SET @tablename = 'designations';
+SET @constraintname = 'designations_departmentId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `designations` ADD CONSTRAINT `designations_departmentId_fkey` FOREIGN KEY (`departmentId`) REFERENCES `departments`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- Foreign key: attendances.employeeId -> employees.id
+SET @tablename = 'attendances';
+SET @constraintname = 'attendances_employeeId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `attendances` ADD CONSTRAINT `attendances_employeeId_fkey` FOREIGN KEY (`employeeId`) REFERENCES `employees`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: attendances.companyId -> companies.id
+SET @tablename = 'attendances';
+SET @constraintname = 'attendances_companyId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `attendances` ADD CONSTRAINT `attendances_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: leave_requests.employeeId -> employees.id
+SET @tablename = 'leave_requests';
+SET @constraintname = 'leave_requests_employeeId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `leave_requests` ADD CONSTRAINT `leave_requests_employeeId_fkey` FOREIGN KEY (`employeeId`) REFERENCES `employees`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: leave_requests.companyId -> companies.id
+SET @tablename = 'leave_requests';
+SET @constraintname = 'leave_requests_companyId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `leave_requests` ADD CONSTRAINT `leave_requests_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: leave_configurations.companyId -> companies.id
+SET @tablename = 'leave_configurations';
+SET @constraintname = 'leave_configurations_companyId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `leave_configurations` ADD CONSTRAINT `leave_configurations_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: leave_types.companyId -> companies.id
+SET @tablename = 'leave_types';
+SET @constraintname = 'leave_types_companyId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `leave_types` ADD CONSTRAINT `leave_types_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: payrolls.employeeId -> employees.id
+SET @tablename = 'payrolls';
+SET @constraintname = 'payrolls_employeeId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `payrolls` ADD CONSTRAINT `payrolls_employeeId_fkey` FOREIGN KEY (`employeeId`) REFERENCES `employees`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: payrolls.companyId -> companies.id
+SET @tablename = 'payrolls';
+SET @constraintname = 'payrolls_companyId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `payrolls` ADD CONSTRAINT `payrolls_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: payrolls.payrollTemplateId -> payroll_templates.id
+SET @tablename = 'payrolls';
+SET @constraintname = 'payrolls_payrollTemplateId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `payrolls` ADD CONSTRAINT `payrolls_payrollTemplateId_fkey` FOREIGN KEY (`payrollTemplateId`) REFERENCES `payroll_templates`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- Foreign key: payroll_transactions.payrollId -> payrolls.id
+SET @tablename = 'payroll_transactions';
+SET @constraintname = 'payroll_transactions_payrollId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `payroll_transactions` ADD CONSTRAINT `payroll_transactions_payrollId_fkey` FOREIGN KEY (`payrollId`) REFERENCES `payrolls`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: payroll_transactions.companyId -> companies.id
+SET @tablename = 'payroll_transactions';
+SET @constraintname = 'payroll_transactions_companyId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `payroll_transactions` ADD CONSTRAINT `payroll_transactions_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: currency_exchange_rates.companyId -> companies.id
+SET @tablename = 'currency_exchange_rates';
+SET @constraintname = 'currency_exchange_rates_companyId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `currency_exchange_rates` ADD CONSTRAINT `currency_exchange_rates_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: currencies.companyId -> companies.id
+SET @tablename = 'currencies';
+SET @constraintname = 'currencies_companyId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `currencies` ADD CONSTRAINT `currencies_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: payroll_configurations.companyId -> companies.id
+SET @tablename = 'payroll_configurations';
+SET @constraintname = 'payroll_configurations_companyId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `payroll_configurations` ADD CONSTRAINT `payroll_configurations_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: payroll_templates.companyId -> companies.id
+SET @tablename = 'payroll_templates';
+SET @constraintname = 'payroll_templates_companyId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `payroll_templates` ADD CONSTRAINT `payroll_templates_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: invoices.companyId -> companies.id
+SET @tablename = 'invoices';
+SET @constraintname = 'invoices_companyId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `invoices` ADD CONSTRAINT `invoices_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: invoices.createdById -> users.id
+SET @tablename = 'invoices';
+SET @constraintname = 'invoices_createdById_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `invoices` ADD CONSTRAINT `invoices_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: invoices.orderId -> sales_orders.id
+SET @tablename = 'invoices';
+SET @constraintname = 'invoices_orderId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `invoices` ADD CONSTRAINT `invoices_orderId_fkey` FOREIGN KEY (`orderId`) REFERENCES `sales_orders`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- Foreign key: payments.invoiceId -> invoices.id
+SET @tablename = 'payments';
+SET @constraintname = 'payments_invoiceId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `payments` ADD CONSTRAINT `payments_invoiceId_fkey` FOREIGN KEY (`invoiceId`) REFERENCES `invoices`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: payments.userId -> users.id
+SET @tablename = 'payments';
+SET @constraintname = 'payments_userId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `payments` ADD CONSTRAINT `payments_userId_fkey` FOREIGN KEY (`userId`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: payments.companyId -> companies.id
+SET @tablename = 'payments';
+SET @constraintname = 'payments_companyId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `payments` ADD CONSTRAINT `payments_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: kanban_boards.companyId -> companies.id
+SET @tablename = 'kanban_boards';
+SET @constraintname = 'kanban_boards_companyId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `kanban_boards` ADD CONSTRAINT `kanban_boards_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: kanban_boards.createdById -> users.id
+SET @tablename = 'kanban_boards';
+SET @constraintname = 'kanban_boards_createdById_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `kanban_boards` ADD CONSTRAINT `kanban_boards_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: kanban_columns.boardId -> kanban_boards.id
+SET @tablename = 'kanban_columns';
+SET @constraintname = 'kanban_columns_boardId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `kanban_columns` ADD CONSTRAINT `kanban_columns_boardId_fkey` FOREIGN KEY (`boardId`) REFERENCES `kanban_boards`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: kanban_cards.boardId -> kanban_boards.id
+SET @tablename = 'kanban_cards';
+SET @constraintname = 'kanban_cards_boardId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `kanban_cards` ADD CONSTRAINT `kanban_cards_boardId_fkey` FOREIGN KEY (`boardId`) REFERENCES `kanban_boards`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: kanban_cards.columnId -> kanban_columns.id
+SET @tablename = 'kanban_cards';
+SET @constraintname = 'kanban_cards_columnId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `kanban_cards` ADD CONSTRAINT `kanban_cards_columnId_fkey` FOREIGN KEY (`columnId`) REFERENCES `kanban_columns`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: kanban_cards.assignedToId -> users.id
+SET @tablename = 'kanban_cards';
+SET @constraintname = 'kanban_cards_assignedToId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `kanban_cards` ADD CONSTRAINT `kanban_cards_assignedToId_fkey` FOREIGN KEY (`assignedToId`) REFERENCES `users`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- Foreign key: kanban_cards.createdById -> users.id
+SET @tablename = 'kanban_cards';
+SET @constraintname = 'kanban_cards_createdById_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `kanban_cards` ADD CONSTRAINT `kanban_cards_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: dashboards.companyId -> companies.id
+SET @tablename = 'dashboards';
+SET @constraintname = 'dashboards_companyId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `dashboards` ADD CONSTRAINT `dashboards_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: dashboard_widgets.dashboardId -> dashboards.id
+SET @tablename = 'dashboard_widgets';
+SET @constraintname = 'dashboard_widgets_dashboardId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `dashboard_widgets` ADD CONSTRAINT `dashboard_widgets_dashboardId_fkey` FOREIGN KEY (`dashboardId`) REFERENCES `dashboards`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: dashboard_widgets.userId -> users.id
+SET @tablename = 'dashboard_widgets';
+SET @constraintname = 'dashboard_widgets_userId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `dashboard_widgets` ADD CONSTRAINT `dashboard_widgets_userId_fkey` FOREIGN KEY (`userId`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: activity_sources.companyId -> companies.id
+SET @tablename = 'activity_sources';
+SET @constraintname = 'activity_sources_companyId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `activity_sources` ADD CONSTRAINT `activity_sources_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: statuses.companyId -> companies.id
+SET @tablename = 'statuses';
+SET @constraintname = 'statuses_companyId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `statuses` ADD CONSTRAINT `statuses_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: custom_fields.companyId -> companies.id
+SET @tablename = 'custom_fields';
+SET @constraintname = 'custom_fields_companyId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `custom_fields` ADD CONSTRAINT `custom_fields_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: lead_custom_fields.leadId -> leads.id
+SET @tablename = 'lead_custom_fields';
+SET @constraintname = 'lead_custom_fields_leadId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `lead_custom_fields` ADD CONSTRAINT `lead_custom_fields_leadId_fkey` FOREIGN KEY (`leadId`) REFERENCES `leads`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: lead_custom_fields.customFieldId -> custom_fields.id
+SET @tablename = 'lead_custom_fields';
+SET @constraintname = 'lead_custom_fields_customFieldId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `lead_custom_fields` ADD CONSTRAINT `lead_custom_fields_customFieldId_fkey` FOREIGN KEY (`customFieldId`) REFERENCES `custom_fields`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: contact_custom_fields.contactId -> contacts.id
+SET @tablename = 'contact_custom_fields';
+SET @constraintname = 'contact_custom_fields_contactId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `contact_custom_fields` ADD CONSTRAINT `contact_custom_fields_contactId_fkey` FOREIGN KEY (`contactId`) REFERENCES `contacts`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: contact_custom_fields.customFieldId -> custom_fields.id
+SET @tablename = 'contact_custom_fields';
+SET @constraintname = 'contact_custom_fields_customFieldId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `contact_custom_fields` ADD CONSTRAINT `contact_custom_fields_customFieldId_fkey` FOREIGN KEY (`customFieldId`) REFERENCES `custom_fields`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: account_custom_fields.accountId -> accounts.id
+SET @tablename = 'account_custom_fields';
+SET @constraintname = 'account_custom_fields_accountId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `account_custom_fields` ADD CONSTRAINT `account_custom_fields_accountId_fkey` FOREIGN KEY (`accountId`) REFERENCES `accounts`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: account_custom_fields.customFieldId -> custom_fields.id
+SET @tablename = 'account_custom_fields';
+SET @constraintname = 'account_custom_fields_customFieldId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `account_custom_fields` ADD CONSTRAINT `account_custom_fields_customFieldId_fkey` FOREIGN KEY (`customFieldId`) REFERENCES `custom_fields`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: deal_custom_fields.dealId -> deals.id
+SET @tablename = 'deal_custom_fields';
+SET @constraintname = 'deal_custom_fields_dealId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `deal_custom_fields` ADD CONSTRAINT `deal_custom_fields_dealId_fkey` FOREIGN KEY (`dealId`) REFERENCES `deals`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: deal_custom_fields.customFieldId -> custom_fields.id
+SET @tablename = 'deal_custom_fields';
+SET @constraintname = 'deal_custom_fields_customFieldId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `deal_custom_fields` ADD CONSTRAINT `deal_custom_fields_customFieldId_fkey` FOREIGN KEY (`customFieldId`) REFERENCES `custom_fields`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: employee_custom_fields.employeeId -> employees.id
+SET @tablename = 'employee_custom_fields';
+SET @constraintname = 'employee_custom_fields_employeeId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `employee_custom_fields` ADD CONSTRAINT `employee_custom_fields_employeeId_fkey` FOREIGN KEY (`employeeId`) REFERENCES `employees`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: employee_custom_fields.customFieldId -> custom_fields.id
+SET @tablename = 'employee_custom_fields';
+SET @constraintname = 'employee_custom_fields_customFieldId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `employee_custom_fields` ADD CONSTRAINT `employee_custom_fields_customFieldId_fkey` FOREIGN KEY (`customFieldId`) REFERENCES `custom_fields`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: import_logs.userId -> users.id
+SET @tablename = 'import_logs';
+SET @constraintname = 'import_logs_userId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `import_logs` ADD CONSTRAINT `import_logs_userId_fkey` FOREIGN KEY (`userId`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: export_logs.userId -> users.id
+SET @tablename = 'export_logs';
+SET @constraintname = 'export_logs_userId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `export_logs` ADD CONSTRAINT `export_logs_userId_fkey` FOREIGN KEY (`userId`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: edit_logs.userId -> users.id
+SET @tablename = 'edit_logs';
+SET @constraintname = 'edit_logs_userId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `edit_logs` ADD CONSTRAINT `edit_logs_userId_fkey` FOREIGN KEY (`userId`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: edit_logs.companyId -> companies.id
+SET @tablename = 'edit_logs';
+SET @constraintname = 'edit_logs_companyId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `edit_logs` ADD CONSTRAINT `edit_logs_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: notifications.createdById -> users.id
+SET @tablename = 'notifications';
+SET @constraintname = 'notifications_createdById_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `notifications` ADD CONSTRAINT `notifications_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: notifications.targetCompanyId -> companies.id
+SET @tablename = 'notifications';
+SET @constraintname = 'notifications_targetCompanyId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `notifications` ADD CONSTRAINT `notifications_targetCompanyId_fkey` FOREIGN KEY (`targetCompanyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: api_keys.companyId -> companies.id
+SET @tablename = 'api_keys';
+SET @constraintname = 'api_keys_companyId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `api_keys` ADD CONSTRAINT `api_keys_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: api_keys.requestedById -> users.id
+SET @tablename = 'api_keys';
+SET @constraintname = 'api_keys_requestedById_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `api_keys` ADD CONSTRAINT `api_keys_requestedById_fkey` FOREIGN KEY (`requestedById`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: api_keys.generatedById -> users.id
+SET @tablename = 'api_keys';
+SET @constraintname = 'api_keys_generatedById_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `api_keys` ADD CONSTRAINT `api_keys_generatedById_fkey` FOREIGN KEY (`generatedById`) REFERENCES `users`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- Foreign key: job_requisitions.companyId -> companies.id
 SET @tablename = 'job_requisitions';
 SET @constraintname = 'job_requisitions_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -8542,12 +8019,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `job_requisitions` ADD CONSTRAINT `job_requisitions_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: job_requisitions.createdById -> users.id
 SET @tablename = 'job_requisitions';
 SET @constraintname = 'job_requisitions_createdById_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -8556,13 +8035,15 @@ PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
-ALTER TABLE `job_requisitions` ADD CONSTRAINT `job_requisitions_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE `job_requisitions` ADD CONSTRAINT `job_requisitions_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: job_requisitions.departmentId -> departments.id
 SET @tablename = 'job_requisitions';
 SET @constraintname = 'job_requisitions_departmentId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -8572,12 +8053,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `job_requisitions` ADD CONSTRAINT `job_requisitions_departmentId_fkey` FOREIGN KEY (`departmentId`) REFERENCES `departments`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- Foreign key: job_requisitions.designationId -> designations.id
 SET @tablename = 'job_requisitions';
 SET @constraintname = 'job_requisitions_designationId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -8587,12 +8070,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `job_requisitions` ADD CONSTRAINT `job_requisitions_designationId_fkey` FOREIGN KEY (`designationId`) REFERENCES `designations`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- Foreign key: job_requisitions.jobProfileId -> job_profiles.id
 SET @tablename = 'job_requisitions';
 SET @constraintname = 'job_requisitions_jobProfileId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -8602,12 +8087,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `job_requisitions` ADD CONSTRAINT `job_requisitions_jobProfileId_fkey` FOREIGN KEY (`jobProfileId`) REFERENCES `job_profiles`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- Foreign key: job_requisitions.positionId -> positions.id
 SET @tablename = 'job_requisitions';
 SET @constraintname = 'job_requisitions_positionId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -8618,13 +8105,13 @@ DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `job_requisitions` ADD CONSTRAINT `job_requisitions_positionId_fkey` FOREIGN KEY (`positionId`) REFERENCES `positions`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
 
--- Job Postings
+-- Foreign key: job_postings.companyId -> companies.id
 SET @tablename = 'job_postings';
 SET @constraintname = 'job_postings_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -8634,12 +8121,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `job_postings` ADD CONSTRAINT `job_postings_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: job_postings.createdById -> users.id
 SET @tablename = 'job_postings';
 SET @constraintname = 'job_postings_createdById_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -8648,13 +8137,15 @@ PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
-ALTER TABLE `job_postings` ADD CONSTRAINT `job_postings_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE `job_postings` ADD CONSTRAINT `job_postings_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: job_postings.requisitionId -> job_requisitions.id
 SET @tablename = 'job_postings';
 SET @constraintname = 'job_postings_requisitionId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -8665,13 +8156,13 @@ DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `job_postings` ADD CONSTRAINT `job_postings_requisitionId_fkey` FOREIGN KEY (`requisitionId`) REFERENCES `job_requisitions`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Candidates
+-- Foreign key: candidates.companyId -> companies.id
 SET @tablename = 'candidates';
 SET @constraintname = 'candidates_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -8681,12 +8172,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `candidates` ADD CONSTRAINT `candidates_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: candidates.createdById -> users.id
 SET @tablename = 'candidates';
 SET @constraintname = 'candidates_createdById_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -8695,15 +8188,15 @@ PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
-ALTER TABLE `candidates` ADD CONSTRAINT `candidates_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE `candidates` ADD CONSTRAINT `candidates_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Applications
+-- Foreign key: applications.companyId -> companies.id
 SET @tablename = 'applications';
 SET @constraintname = 'applications_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -8713,27 +8206,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `applications` ADD CONSTRAINT `applications_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
-SET @tablename = 'applications';
-SET @constraintname = 'applications_candidateId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
 
-ALTER TABLE `applications` ADD CONSTRAINT `applications_candidateId_fkey` FOREIGN KEY (`candidateId`) REFERENCES `candidates`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+-- Foreign key: applications.requisitionId -> job_requisitions.id
 SET @tablename = 'applications';
 SET @constraintname = 'applications_requisitionId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -8743,12 +8223,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `applications` ADD CONSTRAINT `applications_requisitionId_fkey` FOREIGN KEY (`requisitionId`) REFERENCES `job_requisitions`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: applications.postingId -> job_postings.id
 SET @tablename = 'applications';
 SET @constraintname = 'applications_postingId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -8759,13 +8241,30 @@ DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `applications` ADD CONSTRAINT `applications_postingId_fkey` FOREIGN KEY (`postingId`) REFERENCES `job_postings`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
 
--- Interviews
+-- Foreign key: applications.candidateId -> candidates.id
+SET @tablename = 'applications';
+SET @constraintname = 'applications_candidateId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `applications` ADD CONSTRAINT `applications_candidateId_fkey` FOREIGN KEY (`candidateId`) REFERENCES `candidates`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: interviews.companyId -> companies.id
 SET @tablename = 'interviews';
 SET @constraintname = 'interviews_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -8775,12 +8274,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `interviews` ADD CONSTRAINT `interviews_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: interviews.createdById -> users.id
 SET @tablename = 'interviews';
 SET @constraintname = 'interviews_createdById_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -8789,13 +8290,15 @@ PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
-ALTER TABLE `interviews` ADD CONSTRAINT `interviews_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE `interviews` ADD CONSTRAINT `interviews_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: interviews.applicationId -> applications.id
 SET @tablename = 'interviews';
 SET @constraintname = 'interviews_applicationId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -8806,40 +8309,30 @@ DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `interviews` ADD CONSTRAINT `interviews_applicationId_fkey` FOREIGN KEY (`applicationId`) REFERENCES `applications`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Interview Feedbacks
+-- Foreign key: interviews.candidateId -> candidates.id
+SET @tablename = 'interviews';
+SET @constraintname = 'interviews_candidateId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `interviews` ADD CONSTRAINT `interviews_candidateId_fkey` FOREIGN KEY (`candidateId`) REFERENCES `candidates`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: interview_feedbacks.companyId -> companies.id
 SET @tablename = 'interview_feedbacks';
-SET @columnname = 'companyId';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(191) NOT NULL;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add index for companyId if it doesn't exist
-SET @indexname = 'interview_feedbacks_companyId_idx';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.STATISTICS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND INDEX_NAME = @indexname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD INDEX `', @indexname, '` (`', @columnname, '`);')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
 SET @constraintname = 'interview_feedbacks_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -8849,12 +8342,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `interview_feedbacks` ADD CONSTRAINT `interview_feedbacks_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: interview_feedbacks.interviewId -> interviews.id
 SET @tablename = 'interview_feedbacks';
 SET @constraintname = 'interview_feedbacks_interviewId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -8864,12 +8359,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `interview_feedbacks` ADD CONSTRAINT `interview_feedbacks_interviewId_fkey` FOREIGN KEY (`interviewId`) REFERENCES `interviews`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: interview_feedbacks.interviewerId -> interviews.id
 SET @tablename = 'interview_feedbacks';
 SET @constraintname = 'interview_feedbacks_interviewerId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -8878,15 +8375,15 @@ PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
-ALTER TABLE `interview_feedbacks` ADD CONSTRAINT `interview_feedbacks_interviewerId_fkey` FOREIGN KEY (`interviewerId`) REFERENCES `users`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE `interview_feedbacks` ADD CONSTRAINT `interview_feedbacks_interviewerId_fkey` FOREIGN KEY (`interviewerId`) REFERENCES `interviews`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Offers
+-- Foreign key: offers.companyId -> companies.id
 SET @tablename = 'offers';
 SET @constraintname = 'offers_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -8896,12 +8393,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `offers` ADD CONSTRAINT `offers_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: offers.createdById -> users.id
 SET @tablename = 'offers';
 SET @constraintname = 'offers_createdById_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -8910,13 +8409,15 @@ PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
-ALTER TABLE `offers` ADD CONSTRAINT `offers_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE `offers` ADD CONSTRAINT `offers_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: offers.applicationId -> applications.id
 SET @tablename = 'offers';
 SET @constraintname = 'offers_applicationId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -8926,12 +8427,31 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `offers` ADD CONSTRAINT `offers_applicationId_fkey` FOREIGN KEY (`applicationId`) REFERENCES `applications`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: offers.candidateId -> candidates.id
+SET @tablename = 'offers';
+SET @constraintname = 'offers_candidateId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `offers` ADD CONSTRAINT `offers_candidateId_fkey` FOREIGN KEY (`candidateId`) REFERENCES `candidates`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: offers.departmentId -> departments.id
 SET @tablename = 'offers';
 SET @constraintname = 'offers_departmentId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -8941,12 +8461,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `offers` ADD CONSTRAINT `offers_departmentId_fkey` FOREIGN KEY (`departmentId`) REFERENCES `departments`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- Foreign key: offers.designationId -> designations.id
 SET @tablename = 'offers';
 SET @constraintname = 'offers_designationId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -8957,13 +8479,30 @@ DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `offers` ADD CONSTRAINT `offers_designationId_fkey` FOREIGN KEY (`designationId`) REFERENCES `designations`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
 
--- Onboarding Plans
+-- Foreign key: offers.employeeId -> employees.id
+SET @tablename = 'offers';
+SET @constraintname = 'offers_employeeId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `offers` ADD CONSTRAINT `offers_employeeId_fkey` FOREIGN KEY (`employeeId`) REFERENCES `employees`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: onboarding_plans.companyId -> companies.id
 SET @tablename = 'onboarding_plans';
 SET @constraintname = 'onboarding_plans_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -8973,12 +8512,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `onboarding_plans` ADD CONSTRAINT `onboarding_plans_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: onboarding_plans.createdById -> users.id
 SET @tablename = 'onboarding_plans';
 SET @constraintname = 'onboarding_plans_createdById_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -8987,13 +8528,15 @@ PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
-ALTER TABLE `onboarding_plans` ADD CONSTRAINT `onboarding_plans_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE `onboarding_plans` ADD CONSTRAINT `onboarding_plans_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: onboarding_plans.departmentId -> departments.id
 SET @tablename = 'onboarding_plans';
 SET @constraintname = 'onboarding_plans_departmentId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -9003,12 +8546,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `onboarding_plans` ADD CONSTRAINT `onboarding_plans_departmentId_fkey` FOREIGN KEY (`departmentId`) REFERENCES `departments`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- Foreign key: onboarding_plans.designationId -> designations.id
 SET @tablename = 'onboarding_plans';
 SET @constraintname = 'onboarding_plans_designationId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -9019,13 +8564,13 @@ DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `onboarding_plans` ADD CONSTRAINT `onboarding_plans_designationId_fkey` FOREIGN KEY (`designationId`) REFERENCES `designations`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
 
--- Onboarding Tasks
+-- Foreign key: onboarding_tasks.companyId -> companies.id
 SET @tablename = 'onboarding_tasks';
 SET @constraintname = 'onboarding_tasks_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -9035,12 +8580,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `onboarding_tasks` ADD CONSTRAINT `onboarding_tasks_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: onboarding_tasks.planId -> onboarding_plans.id
 SET @tablename = 'onboarding_tasks';
 SET @constraintname = 'onboarding_tasks_planId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -9051,13 +8598,13 @@ DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `onboarding_tasks` ADD CONSTRAINT `onboarding_tasks_planId_fkey` FOREIGN KEY (`planId`) REFERENCES `onboarding_plans`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Onboarding Instances
+-- Foreign key: onboarding_instances.companyId -> companies.id
 SET @tablename = 'onboarding_instances';
 SET @constraintname = 'onboarding_instances_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -9067,12 +8614,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `onboarding_instances` ADD CONSTRAINT `onboarding_instances_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: onboarding_instances.createdById -> users.id
 SET @tablename = 'onboarding_instances';
 SET @constraintname = 'onboarding_instances_createdById_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -9081,13 +8630,15 @@ PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
-ALTER TABLE `onboarding_instances` ADD CONSTRAINT `onboarding_instances_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE `onboarding_instances` ADD CONSTRAINT `onboarding_instances_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: onboarding_instances.employeeId -> employees.id
 SET @tablename = 'onboarding_instances';
 SET @constraintname = 'onboarding_instances_employeeId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -9097,12 +8648,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `onboarding_instances` ADD CONSTRAINT `onboarding_instances_employeeId_fkey` FOREIGN KEY (`employeeId`) REFERENCES `employees`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: onboarding_instances.planId -> onboarding_plans.id
 SET @tablename = 'onboarding_instances';
 SET @constraintname = 'onboarding_instances_planId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -9113,13 +8666,13 @@ DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `onboarding_instances` ADD CONSTRAINT `onboarding_instances_planId_fkey` FOREIGN KEY (`planId`) REFERENCES `onboarding_plans`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Onboarding Task Instances
+-- Foreign key: onboarding_task_instances.companyId -> companies.id
 SET @tablename = 'onboarding_task_instances';
 SET @constraintname = 'onboarding_task_instances_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -9129,12 +8682,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `onboarding_task_instances` ADD CONSTRAINT `onboarding_task_instances_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: onboarding_task_instances.instanceId -> onboarding_instances.id
 SET @tablename = 'onboarding_task_instances';
 SET @constraintname = 'onboarding_task_instances_instanceId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -9144,12 +8699,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `onboarding_task_instances` ADD CONSTRAINT `onboarding_task_instances_instanceId_fkey` FOREIGN KEY (`instanceId`) REFERENCES `onboarding_instances`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: onboarding_task_instances.taskId -> onboarding_tasks.id
 SET @tablename = 'onboarding_task_instances';
 SET @constraintname = 'onboarding_task_instances_taskId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -9160,13 +8717,13 @@ DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `onboarding_task_instances` ADD CONSTRAINT `onboarding_task_instances_taskId_fkey` FOREIGN KEY (`taskId`) REFERENCES `onboarding_tasks`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Onboarding Documents
+-- Foreign key: onboarding_documents.companyId -> companies.id
 SET @tablename = 'onboarding_documents';
 SET @constraintname = 'onboarding_documents_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -9176,12 +8733,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `onboarding_documents` ADD CONSTRAINT `onboarding_documents_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: onboarding_documents.instanceId -> onboarding_instances.id
 SET @tablename = 'onboarding_documents';
 SET @constraintname = 'onboarding_documents_instanceId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -9192,13 +8751,13 @@ DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `onboarding_documents` ADD CONSTRAINT `onboarding_documents_instanceId_fkey` FOREIGN KEY (`instanceId`) REFERENCES `onboarding_instances`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Offboarding Plans
+-- Foreign key: offboarding_plans.companyId -> companies.id
 SET @tablename = 'offboarding_plans';
 SET @constraintname = 'offboarding_plans_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -9208,12 +8767,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `offboarding_plans` ADD CONSTRAINT `offboarding_plans_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: offboarding_plans.createdById -> users.id
 SET @tablename = 'offboarding_plans';
 SET @constraintname = 'offboarding_plans_createdById_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -9222,15 +8783,15 @@ PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
-ALTER TABLE `offboarding_plans` ADD CONSTRAINT `offboarding_plans_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE `offboarding_plans` ADD CONSTRAINT `offboarding_plans_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Offboarding Tasks
+-- Foreign key: offboarding_tasks.companyId -> companies.id
 SET @tablename = 'offboarding_tasks';
 SET @constraintname = 'offboarding_tasks_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -9240,12 +8801,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `offboarding_tasks` ADD CONSTRAINT `offboarding_tasks_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: offboarding_tasks.planId -> offboarding_plans.id
 SET @tablename = 'offboarding_tasks';
 SET @constraintname = 'offboarding_tasks_planId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -9256,13 +8819,13 @@ DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `offboarding_tasks` ADD CONSTRAINT `offboarding_tasks_planId_fkey` FOREIGN KEY (`planId`) REFERENCES `offboarding_plans`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Offboarding Instances
+-- Foreign key: offboarding_instances.companyId -> companies.id
 SET @tablename = 'offboarding_instances';
 SET @constraintname = 'offboarding_instances_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -9272,12 +8835,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `offboarding_instances` ADD CONSTRAINT `offboarding_instances_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: offboarding_instances.createdById -> users.id
 SET @tablename = 'offboarding_instances';
 SET @constraintname = 'offboarding_instances_createdById_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -9286,13 +8851,15 @@ PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
-ALTER TABLE `offboarding_instances` ADD CONSTRAINT `offboarding_instances_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE `offboarding_instances` ADD CONSTRAINT `offboarding_instances_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: offboarding_instances.employeeId -> employees.id
 SET @tablename = 'offboarding_instances';
 SET @constraintname = 'offboarding_instances_employeeId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -9302,12 +8869,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `offboarding_instances` ADD CONSTRAINT `offboarding_instances_employeeId_fkey` FOREIGN KEY (`employeeId`) REFERENCES `employees`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: offboarding_instances.planId -> offboarding_plans.id
 SET @tablename = 'offboarding_instances';
 SET @constraintname = 'offboarding_instances_planId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -9318,13 +8887,13 @@ DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `offboarding_instances` ADD CONSTRAINT `offboarding_instances_planId_fkey` FOREIGN KEY (`planId`) REFERENCES `offboarding_plans`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Offboarding Task Instances
+-- Foreign key: offboarding_task_instances.companyId -> companies.id
 SET @tablename = 'offboarding_task_instances';
 SET @constraintname = 'offboarding_task_instances_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -9334,12 +8903,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `offboarding_task_instances` ADD CONSTRAINT `offboarding_task_instances_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: offboarding_task_instances.instanceId -> offboarding_instances.id
 SET @tablename = 'offboarding_task_instances';
 SET @constraintname = 'offboarding_task_instances_instanceId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -9349,12 +8920,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `offboarding_task_instances` ADD CONSTRAINT `offboarding_task_instances_instanceId_fkey` FOREIGN KEY (`instanceId`) REFERENCES `offboarding_instances`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: offboarding_task_instances.taskId -> offboarding_tasks.id
 SET @tablename = 'offboarding_task_instances';
 SET @constraintname = 'offboarding_task_instances_taskId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -9365,13 +8938,13 @@ DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `offboarding_task_instances` ADD CONSTRAINT `offboarding_task_instances_taskId_fkey` FOREIGN KEY (`taskId`) REFERENCES `offboarding_tasks`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Performance Cycles
+-- Foreign key: performance_cycles.companyId -> companies.id
 SET @tablename = 'performance_cycles';
 SET @constraintname = 'performance_cycles_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -9381,12 +8954,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `performance_cycles` ADD CONSTRAINT `performance_cycles_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: performance_cycles.createdById -> users.id
 SET @tablename = 'performance_cycles';
 SET @constraintname = 'performance_cycles_createdById_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -9395,15 +8970,15 @@ PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
-ALTER TABLE `performance_cycles` ADD CONSTRAINT `performance_cycles_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE `performance_cycles` ADD CONSTRAINT `performance_cycles_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Performance Reviews
+-- Foreign key: performance_reviews.companyId -> companies.id
 SET @tablename = 'performance_reviews';
 SET @constraintname = 'performance_reviews_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -9413,12 +8988,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `performance_reviews` ADD CONSTRAINT `performance_reviews_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: performance_reviews.cycleId -> performance_cycles.id
 SET @tablename = 'performance_reviews';
 SET @constraintname = 'performance_reviews_cycleId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -9428,12 +9005,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `performance_reviews` ADD CONSTRAINT `performance_reviews_cycleId_fkey` FOREIGN KEY (`cycleId`) REFERENCES `performance_cycles`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: performance_reviews.employeeId -> employees.id
 SET @tablename = 'performance_reviews';
 SET @constraintname = 'performance_reviews_employeeId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -9443,12 +9022,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `performance_reviews` ADD CONSTRAINT `performance_reviews_employeeId_fkey` FOREIGN KEY (`employeeId`) REFERENCES `employees`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: performance_reviews.reviewerId -> users.id
 SET @tablename = 'performance_reviews';
 SET @constraintname = 'performance_reviews_reviewerId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -9457,15 +9038,15 @@ PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
-ALTER TABLE `performance_reviews` ADD CONSTRAINT `performance_reviews_reviewerId_fkey` FOREIGN KEY (`reviewerId`) REFERENCES `users`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE `performance_reviews` ADD CONSTRAINT `performance_reviews_reviewerId_fkey` FOREIGN KEY (`reviewerId`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Competencies
+-- Foreign key: competencies.companyId -> companies.id
 SET @tablename = 'competencies';
 SET @constraintname = 'competencies_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -9476,13 +9057,13 @@ DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `competencies` ADD CONSTRAINT `competencies_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Performance Review Competencies
+-- Foreign key: performance_review_competencies.companyId -> companies.id
 SET @tablename = 'performance_review_competencies';
 SET @constraintname = 'performance_review_competencies_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -9492,12 +9073,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `performance_review_competencies` ADD CONSTRAINT `performance_review_competencies_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: performance_review_competencies.reviewId -> performance_reviews.id
 SET @tablename = 'performance_review_competencies';
 SET @constraintname = 'performance_review_competencies_reviewId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -9507,12 +9090,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `performance_review_competencies` ADD CONSTRAINT `performance_review_competencies_reviewId_fkey` FOREIGN KEY (`reviewId`) REFERENCES `performance_reviews`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: performance_review_competencies.competencyId -> competencies.id
 SET @tablename = 'performance_review_competencies';
 SET @constraintname = 'performance_review_competencies_competencyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -9523,13 +9108,13 @@ DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `performance_review_competencies` ADD CONSTRAINT `performance_review_competencies_competencyId_fkey` FOREIGN KEY (`competencyId`) REFERENCES `competencies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Goals
+-- Foreign key: goals.companyId -> companies.id
 SET @tablename = 'goals';
 SET @constraintname = 'goals_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -9539,12 +9124,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `goals` ADD CONSTRAINT `goals_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: goals.createdById -> users.id
 SET @tablename = 'goals';
 SET @constraintname = 'goals_createdById_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -9553,13 +9140,15 @@ PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
-ALTER TABLE `goals` ADD CONSTRAINT `goals_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE `goals` ADD CONSTRAINT `goals_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: goals.employeeId -> employees.id
 SET @tablename = 'goals';
 SET @constraintname = 'goals_employeeId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -9569,12 +9158,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `goals` ADD CONSTRAINT `goals_employeeId_fkey` FOREIGN KEY (`employeeId`) REFERENCES `employees`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- Foreign key: goals.cycleId -> performance_cycles.id
 SET @tablename = 'goals';
 SET @constraintname = 'goals_cycleId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -9584,12 +9175,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `goals` ADD CONSTRAINT `goals_cycleId_fkey` FOREIGN KEY (`cycleId`) REFERENCES `performance_cycles`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- Foreign key: goals.reviewId -> performance_reviews.id
 SET @tablename = 'goals';
 SET @constraintname = 'goals_reviewId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -9599,12 +9192,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `goals` ADD CONSTRAINT `goals_reviewId_fkey` FOREIGN KEY (`reviewId`) REFERENCES `performance_reviews`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- Foreign key: goals.parentGoalId -> goals.id
 SET @tablename = 'goals';
 SET @constraintname = 'goals_parentGoalId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -9615,13 +9210,13 @@ DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `goals` ADD CONSTRAINT `goals_parentGoalId_fkey` FOREIGN KEY (`parentGoalId`) REFERENCES `goals`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
 
--- Goal Updates
+-- Foreign key: goal_updates.companyId -> companies.id
 SET @tablename = 'goal_updates';
 SET @constraintname = 'goal_updates_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -9631,12 +9226,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `goal_updates` ADD CONSTRAINT `goal_updates_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: goal_updates.createdById -> users.id
 SET @tablename = 'goal_updates';
 SET @constraintname = 'goal_updates_createdById_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -9645,13 +9242,15 @@ PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
-ALTER TABLE `goal_updates` ADD CONSTRAINT `goal_updates_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE `goal_updates` ADD CONSTRAINT `goal_updates_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: goal_updates.goalId -> goals.id
 SET @tablename = 'goal_updates';
 SET @constraintname = 'goal_updates_goalId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -9662,13 +9261,13 @@ DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `goal_updates` ADD CONSTRAINT `goal_updates_goalId_fkey` FOREIGN KEY (`goalId`) REFERENCES `goals`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Goal Check Ins
+-- Foreign key: goal_check_ins.companyId -> companies.id
 SET @tablename = 'goal_check_ins';
 SET @constraintname = 'goal_check_ins_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -9678,12 +9277,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `goal_check_ins` ADD CONSTRAINT `goal_check_ins_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: goal_check_ins.createdById -> users.id
 SET @tablename = 'goal_check_ins';
 SET @constraintname = 'goal_check_ins_createdById_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -9692,13 +9293,15 @@ PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
-ALTER TABLE `goal_check_ins` ADD CONSTRAINT `goal_check_ins_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE `goal_check_ins` ADD CONSTRAINT `goal_check_ins_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: goal_check_ins.goalId -> goals.id
 SET @tablename = 'goal_check_ins';
 SET @constraintname = 'goal_check_ins_goalId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -9709,13 +9312,13 @@ DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `goal_check_ins` ADD CONSTRAINT `goal_check_ins_goalId_fkey` FOREIGN KEY (`goalId`) REFERENCES `goals`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Courses
+-- Foreign key: courses.companyId -> companies.id
 SET @tablename = 'courses';
 SET @constraintname = 'courses_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -9725,12 +9328,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `courses` ADD CONSTRAINT `courses_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: courses.createdById -> users.id
 SET @tablename = 'courses';
 SET @constraintname = 'courses_createdById_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -9739,15 +9344,15 @@ PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
-ALTER TABLE `courses` ADD CONSTRAINT `courses_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE `courses` ADD CONSTRAINT `courses_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Course Modules
+-- Foreign key: course_modules.companyId -> companies.id
 SET @tablename = 'course_modules';
 SET @constraintname = 'course_modules_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -9757,12 +9362,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `course_modules` ADD CONSTRAINT `course_modules_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: course_modules.courseId -> courses.id
 SET @tablename = 'course_modules';
 SET @constraintname = 'course_modules_courseId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -9773,13 +9380,13 @@ DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `course_modules` ADD CONSTRAINT `course_modules_courseId_fkey` FOREIGN KEY (`courseId`) REFERENCES `courses`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Enrollments
+-- Foreign key: enrollments.companyId -> companies.id
 SET @tablename = 'enrollments';
 SET @constraintname = 'enrollments_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -9789,12 +9396,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `enrollments` ADD CONSTRAINT `enrollments_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: enrollments.courseId -> courses.id
 SET @tablename = 'enrollments';
 SET @constraintname = 'enrollments_courseId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -9804,12 +9413,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `enrollments` ADD CONSTRAINT `enrollments_courseId_fkey` FOREIGN KEY (`courseId`) REFERENCES `courses`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: enrollments.employeeId -> employees.id
 SET @tablename = 'enrollments';
 SET @constraintname = 'enrollments_employeeId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -9820,13 +9431,13 @@ DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `enrollments` ADD CONSTRAINT `enrollments_employeeId_fkey` FOREIGN KEY (`employeeId`) REFERENCES `employees`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Module Progresses
+-- Foreign key: module_progresses.companyId -> companies.id
 SET @tablename = 'module_progresses';
 SET @constraintname = 'module_progresses_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -9836,12 +9447,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `module_progresses` ADD CONSTRAINT `module_progresses_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: module_progresses.enrollmentId -> enrollments.id
 SET @tablename = 'module_progresses';
 SET @constraintname = 'module_progresses_enrollmentId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -9851,12 +9464,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `module_progresses` ADD CONSTRAINT `module_progresses_enrollmentId_fkey` FOREIGN KEY (`enrollmentId`) REFERENCES `enrollments`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: module_progresses.moduleId -> course_modules.id
 SET @tablename = 'module_progresses';
 SET @constraintname = 'module_progresses_moduleId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -9867,13 +9482,13 @@ DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `module_progresses` ADD CONSTRAINT `module_progresses_moduleId_fkey` FOREIGN KEY (`moduleId`) REFERENCES `course_modules`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Quizzes
+-- Foreign key: quizzes.companyId -> companies.id
 SET @tablename = 'quizzes';
 SET @constraintname = 'quizzes_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -9883,27 +9498,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `quizzes` ADD CONSTRAINT `quizzes_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
-SET @tablename = 'quizzes';
-SET @constraintname = 'quizzes_createdById_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
 
-ALTER TABLE `quizzes` ADD CONSTRAINT `quizzes_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
+-- Foreign key: quizzes.moduleId -> course_modules.id
 SET @tablename = 'quizzes';
 SET @constraintname = 'quizzes_moduleId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -9912,45 +9514,15 @@ PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
-ALTER TABLE `quizzes` ADD CONSTRAINT `quizzes_moduleId_fkey` FOREIGN KEY (`moduleId`) REFERENCES `course_modules`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
-SET @tablename = 'quizzes';
-SET @constraintname = 'quizzes_courseId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
+ALTER TABLE `quizzes` ADD CONSTRAINT `quizzes_moduleId_fkey` FOREIGN KEY (`moduleId`) REFERENCES `course_modules`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
-ALTER TABLE `quizzes` ADD CONSTRAINT `quizzes_courseId_fkey` FOREIGN KEY (`courseId`) REFERENCES `courses`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
-
--- Quiz Questions
-SET @tablename = 'quiz_questions';
-SET @constraintname = 'quiz_questions_quizId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-ALTER TABLE `quiz_questions` ADD CONSTRAINT `quiz_questions_quizId_fkey` FOREIGN KEY (`quizId`) REFERENCES `quizzes`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+-- Foreign key: quiz_questions.companyId -> companies.id
 SET @tablename = 'quiz_questions';
 SET @constraintname = 'quiz_questions_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -9961,13 +9533,13 @@ DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `quiz_questions` ADD CONSTRAINT `quiz_questions_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Quiz Attempts
-SET @tablename = 'quiz_attempts';
-SET @constraintname = 'quiz_attempts_enrollmentId_fkey';
+-- Foreign key: quiz_questions.quizId -> quizzes.id
+SET @tablename = 'quiz_questions';
+SET @constraintname = 'quiz_questions_quizId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -9976,28 +9548,15 @@ PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
-ALTER TABLE `quiz_attempts` ADD CONSTRAINT `quiz_attempts_enrollmentId_fkey` FOREIGN KEY (`enrollmentId`) REFERENCES `enrollments`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
-SET @tablename = 'quiz_attempts';
-SET @constraintname = 'quiz_attempts_quizId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
+ALTER TABLE `quiz_questions` ADD CONSTRAINT `quiz_questions_quizId_fkey` FOREIGN KEY (`quizId`) REFERENCES `quizzes`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
-ALTER TABLE `quiz_attempts` ADD CONSTRAINT `quiz_attempts_quizId_fkey` FOREIGN KEY (`quizId`) REFERENCES `quizzes`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+-- Foreign key: quiz_attempts.companyId -> companies.id
 SET @tablename = 'quiz_attempts';
 SET @constraintname = 'quiz_attempts_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -10008,40 +9567,47 @@ DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `quiz_attempts` ADD CONSTRAINT `quiz_attempts_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Quiz Answers
+-- Foreign key: quiz_attempts.quizId -> quizzes.id
+SET @tablename = 'quiz_attempts';
+SET @constraintname = 'quiz_attempts_quizId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `quiz_attempts` ADD CONSTRAINT `quiz_attempts_quizId_fkey` FOREIGN KEY (`quizId`) REFERENCES `quizzes`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: quiz_attempts.enrollmentId -> enrollments.id
+SET @tablename = 'quiz_attempts';
+SET @constraintname = 'quiz_attempts_enrollmentId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `quiz_attempts` ADD CONSTRAINT `quiz_attempts_enrollmentId_fkey` FOREIGN KEY (`enrollmentId`) REFERENCES `enrollments`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: quiz_answers.companyId -> companies.id
 SET @tablename = 'quiz_answers';
-SET @columnname = 'companyId';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(191) NOT NULL;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add index for companyId if it doesn't exist
-SET @indexname = 'quiz_answers_companyId_idx';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.STATISTICS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND INDEX_NAME = @indexname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD INDEX `', @indexname, '` (`', @columnname, '`);')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
 SET @constraintname = 'quiz_answers_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -10051,12 +9617,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `quiz_answers` ADD CONSTRAINT `quiz_answers_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: quiz_answers.attemptId -> quiz_attempts.id
 SET @tablename = 'quiz_answers';
 SET @constraintname = 'quiz_answers_attemptId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -10066,12 +9634,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `quiz_answers` ADD CONSTRAINT `quiz_answers_attemptId_fkey` FOREIGN KEY (`attemptId`) REFERENCES `quiz_attempts`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: quiz_answers.questionId -> quiz_questions.id
 SET @tablename = 'quiz_answers';
 SET @constraintname = 'quiz_answers_questionId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -10082,13 +9652,13 @@ DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `quiz_answers` ADD CONSTRAINT `quiz_answers_questionId_fkey` FOREIGN KEY (`questionId`) REFERENCES `quiz_questions`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Certificates
+-- Foreign key: certificates.companyId -> companies.id
 SET @tablename = 'certificates';
 SET @constraintname = 'certificates_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -10098,12 +9668,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `certificates` ADD CONSTRAINT `certificates_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: certificates.enrollmentId -> enrollments.id
 SET @tablename = 'certificates';
 SET @constraintname = 'certificates_enrollmentId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -10113,12 +9685,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `certificates` ADD CONSTRAINT `certificates_enrollmentId_fkey` FOREIGN KEY (`enrollmentId`) REFERENCES `enrollments`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: certificates.courseId -> courses.id
 SET @tablename = 'certificates';
 SET @constraintname = 'certificates_courseId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -10128,12 +9702,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `certificates` ADD CONSTRAINT `certificates_courseId_fkey` FOREIGN KEY (`courseId`) REFERENCES `courses`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: certificates.employeeId -> employees.id
 SET @tablename = 'certificates';
 SET @constraintname = 'certificates_employeeId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -10144,13 +9720,13 @@ DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `certificates` ADD CONSTRAINT `certificates_employeeId_fkey` FOREIGN KEY (`employeeId`) REFERENCES `employees`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Succession Plans
+-- Foreign key: succession_plans.companyId -> companies.id
 SET @tablename = 'succession_plans';
 SET @constraintname = 'succession_plans_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -10160,12 +9736,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `succession_plans` ADD CONSTRAINT `succession_plans_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: succession_plans.createdById -> users.id
 SET @tablename = 'succession_plans';
 SET @constraintname = 'succession_plans_createdById_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -10174,13 +9752,15 @@ PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
-ALTER TABLE `succession_plans` ADD CONSTRAINT `succession_plans_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE `succession_plans` ADD CONSTRAINT `succession_plans_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: succession_plans.positionId -> positions.id
 SET @tablename = 'succession_plans';
 SET @constraintname = 'succession_plans_positionId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -10190,12 +9770,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `succession_plans` ADD CONSTRAINT `succession_plans_positionId_fkey` FOREIGN KEY (`positionId`) REFERENCES `positions`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- Foreign key: succession_plans.employeeId -> employees.id
 SET @tablename = 'succession_plans';
 SET @constraintname = 'succession_plans_employeeId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -10206,13 +9788,13 @@ DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `succession_plans` ADD CONSTRAINT `succession_plans_employeeId_fkey` FOREIGN KEY (`employeeId`) REFERENCES `employees`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
 
--- Succession Candidates
+-- Foreign key: succession_candidates.companyId -> companies.id
 SET @tablename = 'succession_candidates';
 SET @constraintname = 'succession_candidates_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -10222,12 +9804,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `succession_candidates` ADD CONSTRAINT `succession_candidates_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: succession_candidates.planId -> succession_plans.id
 SET @tablename = 'succession_candidates';
 SET @constraintname = 'succession_candidates_planId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -10237,12 +9821,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `succession_candidates` ADD CONSTRAINT `succession_candidates_planId_fkey` FOREIGN KEY (`planId`) REFERENCES `succession_plans`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: succession_candidates.employeeId -> employees.id
 SET @tablename = 'succession_candidates';
 SET @constraintname = 'succession_candidates_employeeId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -10253,13 +9839,13 @@ DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `succession_candidates` ADD CONSTRAINT `succession_candidates_employeeId_fkey` FOREIGN KEY (`employeeId`) REFERENCES `employees`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Development Plans
+-- Foreign key: development_plans.companyId -> companies.id
 SET @tablename = 'development_plans';
 SET @constraintname = 'development_plans_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -10269,12 +9855,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `development_plans` ADD CONSTRAINT `development_plans_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: development_plans.createdById -> users.id
 SET @tablename = 'development_plans';
 SET @constraintname = 'development_plans_createdById_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -10283,13 +9871,15 @@ PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
-ALTER TABLE `development_plans` ADD CONSTRAINT `development_plans_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE `development_plans` ADD CONSTRAINT `development_plans_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: development_plans.employeeId -> employees.id
 SET @tablename = 'development_plans';
 SET @constraintname = 'development_plans_employeeId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -10299,12 +9889,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `development_plans` ADD CONSTRAINT `development_plans_employeeId_fkey` FOREIGN KEY (`employeeId`) REFERENCES `employees`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: development_plans.successionPlanId -> succession_plans.id
 SET @tablename = 'development_plans';
 SET @constraintname = 'development_plans_successionPlanId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -10315,13 +9907,13 @@ DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `development_plans` ADD CONSTRAINT `development_plans_successionPlanId_fkey` FOREIGN KEY (`successionPlanId`) REFERENCES `succession_plans`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
 
--- Development Activities
+-- Foreign key: development_activities.companyId -> companies.id
 SET @tablename = 'development_activities';
 SET @constraintname = 'development_activities_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -10331,12 +9923,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `development_activities` ADD CONSTRAINT `development_activities_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: development_activities.planId -> development_plans.id
 SET @tablename = 'development_activities';
 SET @constraintname = 'development_activities_planId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -10347,13 +9941,13 @@ DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `development_activities` ADD CONSTRAINT `development_activities_planId_fkey` FOREIGN KEY (`planId`) REFERENCES `development_plans`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Development Milestones
+-- Foreign key: development_milestones.companyId -> companies.id
 SET @tablename = 'development_milestones';
 SET @constraintname = 'development_milestones_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -10363,12 +9957,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `development_milestones` ADD CONSTRAINT `development_milestones_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: development_milestones.planId -> development_plans.id
 SET @tablename = 'development_milestones';
 SET @constraintname = 'development_milestones_planId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -10379,13 +9975,13 @@ DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `development_milestones` ADD CONSTRAINT `development_milestones_planId_fkey` FOREIGN KEY (`planId`) REFERENCES `development_plans`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Mentorships
+-- Foreign key: mentorships.companyId -> companies.id
 SET @tablename = 'mentorships';
 SET @constraintname = 'mentorships_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -10395,12 +9991,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `mentorships` ADD CONSTRAINT `mentorships_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: mentorships.createdById -> users.id
 SET @tablename = 'mentorships';
 SET @constraintname = 'mentorships_createdById_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -10409,13 +10007,15 @@ PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
-ALTER TABLE `mentorships` ADD CONSTRAINT `mentorships_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE `mentorships` ADD CONSTRAINT `mentorships_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: mentorships.mentorId -> employees.id
 SET @tablename = 'mentorships';
 SET @constraintname = 'mentorships_mentorId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -10425,12 +10025,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `mentorships` ADD CONSTRAINT `mentorships_mentorId_fkey` FOREIGN KEY (`mentorId`) REFERENCES `employees`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: mentorships.menteeId -> employees.id
 SET @tablename = 'mentorships';
 SET @constraintname = 'mentorships_menteeId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -10441,13 +10043,13 @@ DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `mentorships` ADD CONSTRAINT `mentorships_menteeId_fkey` FOREIGN KEY (`menteeId`) REFERENCES `employees`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Mentorship Sessions
+-- Foreign key: mentorship_sessions.companyId -> companies.id
 SET @tablename = 'mentorship_sessions';
 SET @constraintname = 'mentorship_sessions_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -10457,12 +10059,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `mentorship_sessions` ADD CONSTRAINT `mentorship_sessions_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: mentorship_sessions.mentorshipId -> mentorships.id
 SET @tablename = 'mentorship_sessions';
 SET @constraintname = 'mentorship_sessions_mentorshipId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -10473,13 +10077,13 @@ DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `mentorship_sessions` ADD CONSTRAINT `mentorship_sessions_mentorshipId_fkey` FOREIGN KEY (`mentorshipId`) REFERENCES `mentorships`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Compensation Plans
+-- Foreign key: compensation_plans.companyId -> companies.id
 SET @tablename = 'compensation_plans';
 SET @constraintname = 'compensation_plans_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -10489,12 +10093,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `compensation_plans` ADD CONSTRAINT `compensation_plans_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: compensation_plans.createdById -> users.id
 SET @tablename = 'compensation_plans';
 SET @constraintname = 'compensation_plans_createdById_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -10503,15 +10109,15 @@ PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
-ALTER TABLE `compensation_plans` ADD CONSTRAINT `compensation_plans_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE `compensation_plans` ADD CONSTRAINT `compensation_plans_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Compensation Components
+-- Foreign key: compensation_components.companyId -> companies.id
 SET @tablename = 'compensation_components';
 SET @constraintname = 'compensation_components_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -10521,12 +10127,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `compensation_components` ADD CONSTRAINT `compensation_components_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: compensation_components.planId -> compensation_plans.id
 SET @tablename = 'compensation_components';
 SET @constraintname = 'compensation_components_planId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -10537,13 +10145,13 @@ DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `compensation_components` ADD CONSTRAINT `compensation_components_planId_fkey` FOREIGN KEY (`planId`) REFERENCES `compensation_plans`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Compensation Allocations
+-- Foreign key: compensation_allocations.companyId -> companies.id
 SET @tablename = 'compensation_allocations';
 SET @constraintname = 'compensation_allocations_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -10553,12 +10161,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `compensation_allocations` ADD CONSTRAINT `compensation_allocations_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: compensation_allocations.createdById -> users.id
 SET @tablename = 'compensation_allocations';
 SET @constraintname = 'compensation_allocations_createdById_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -10567,13 +10177,15 @@ PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
-ALTER TABLE `compensation_allocations` ADD CONSTRAINT `compensation_allocations_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE `compensation_allocations` ADD CONSTRAINT `compensation_allocations_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: compensation_allocations.planId -> compensation_plans.id
 SET @tablename = 'compensation_allocations';
 SET @constraintname = 'compensation_allocations_planId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -10583,12 +10195,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `compensation_allocations` ADD CONSTRAINT `compensation_allocations_planId_fkey` FOREIGN KEY (`planId`) REFERENCES `compensation_plans`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: compensation_allocations.componentId -> compensation_components.id
 SET @tablename = 'compensation_allocations';
 SET @constraintname = 'compensation_allocations_componentId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -10598,12 +10212,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `compensation_allocations` ADD CONSTRAINT `compensation_allocations_componentId_fkey` FOREIGN KEY (`componentId`) REFERENCES `compensation_components`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- Foreign key: compensation_allocations.employeeId -> employees.id
 SET @tablename = 'compensation_allocations';
 SET @constraintname = 'compensation_allocations_employeeId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -10614,13 +10230,13 @@ DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `compensation_allocations` ADD CONSTRAINT `compensation_allocations_employeeId_fkey` FOREIGN KEY (`employeeId`) REFERENCES `employees`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Stock Options
+-- Foreign key: stock_options.companyId -> companies.id
 SET @tablename = 'stock_options';
 SET @constraintname = 'stock_options_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -10630,12 +10246,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `stock_options` ADD CONSTRAINT `stock_options_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: stock_options.createdById -> users.id
 SET @tablename = 'stock_options';
 SET @constraintname = 'stock_options_createdById_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -10644,13 +10262,15 @@ PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
-ALTER TABLE `stock_options` ADD CONSTRAINT `stock_options_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE `stock_options` ADD CONSTRAINT `stock_options_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: stock_options.employeeId -> employees.id
 SET @tablename = 'stock_options';
 SET @constraintname = 'stock_options_employeeId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -10661,13 +10281,13 @@ DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `stock_options` ADD CONSTRAINT `stock_options_employeeId_fkey` FOREIGN KEY (`employeeId`) REFERENCES `employees`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Total Rewards Statements
+-- Foreign key: total_rewards_statements.companyId -> companies.id
 SET @tablename = 'total_rewards_statements';
 SET @constraintname = 'total_rewards_statements_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -10677,12 +10297,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `total_rewards_statements` ADD CONSTRAINT `total_rewards_statements_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: total_rewards_statements.employeeId -> employees.id
 SET @tablename = 'total_rewards_statements';
 SET @constraintname = 'total_rewards_statements_employeeId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -10693,13 +10315,13 @@ DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `total_rewards_statements` ADD CONSTRAINT `total_rewards_statements_employeeId_fkey` FOREIGN KEY (`employeeId`) REFERENCES `employees`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Shifts
+-- Foreign key: shifts.companyId -> companies.id
 SET @tablename = 'shifts';
 SET @constraintname = 'shifts_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -10710,13 +10332,13 @@ DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `shifts` ADD CONSTRAINT `shifts_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Rosters
+-- Foreign key: rosters.companyId -> companies.id
 SET @tablename = 'rosters';
 SET @constraintname = 'rosters_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -10726,12 +10348,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `rosters` ADD CONSTRAINT `rosters_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: rosters.createdById -> users.id
 SET @tablename = 'rosters';
 SET @constraintname = 'rosters_createdById_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -10740,13 +10364,15 @@ PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
-ALTER TABLE `rosters` ADD CONSTRAINT `rosters_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE `rosters` ADD CONSTRAINT `rosters_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: rosters.departmentId -> departments.id
 SET @tablename = 'rosters';
 SET @constraintname = 'rosters_departmentId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -10757,13 +10383,13 @@ DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `rosters` ADD CONSTRAINT `rosters_departmentId_fkey` FOREIGN KEY (`departmentId`) REFERENCES `departments`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
 
--- Roster Shifts
+-- Foreign key: roster_shifts.companyId -> companies.id
 SET @tablename = 'roster_shifts';
 SET @constraintname = 'roster_shifts_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -10773,12 +10399,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `roster_shifts` ADD CONSTRAINT `roster_shifts_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: roster_shifts.rosterId -> rosters.id
 SET @tablename = 'roster_shifts';
 SET @constraintname = 'roster_shifts_rosterId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -10788,12 +10416,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `roster_shifts` ADD CONSTRAINT `roster_shifts_rosterId_fkey` FOREIGN KEY (`rosterId`) REFERENCES `rosters`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: roster_shifts.shiftId -> shifts.id
 SET @tablename = 'roster_shifts';
 SET @constraintname = 'roster_shifts_shiftId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -10803,12 +10433,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `roster_shifts` ADD CONSTRAINT `roster_shifts_shiftId_fkey` FOREIGN KEY (`shiftId`) REFERENCES `shifts`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: roster_shifts.employeeId -> employees.id
 SET @tablename = 'roster_shifts';
 SET @constraintname = 'roster_shifts_employeeId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -10819,13 +10451,13 @@ DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `roster_shifts` ADD CONSTRAINT `roster_shifts_employeeId_fkey` FOREIGN KEY (`employeeId`) REFERENCES `employees`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Time Tracking
+-- Foreign key: time_tracking.companyId -> companies.id
 SET @tablename = 'time_tracking';
 SET @constraintname = 'time_tracking_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -10835,12 +10467,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `time_tracking` ADD CONSTRAINT `time_tracking_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: time_tracking.employeeId -> employees.id
 SET @tablename = 'time_tracking';
 SET @constraintname = 'time_tracking_employeeId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -10851,13 +10485,13 @@ DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `time_tracking` ADD CONSTRAINT `time_tracking_employeeId_fkey` FOREIGN KEY (`employeeId`) REFERENCES `employees`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Positions
+-- Foreign key: positions.companyId -> companies.id
 SET @tablename = 'positions';
 SET @constraintname = 'positions_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -10867,12 +10501,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `positions` ADD CONSTRAINT `positions_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: positions.jobProfileId -> job_profiles.id
 SET @tablename = 'positions';
 SET @constraintname = 'positions_jobProfileId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -10882,12 +10518,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `positions` ADD CONSTRAINT `positions_jobProfileId_fkey` FOREIGN KEY (`jobProfileId`) REFERENCES `job_profiles`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- Foreign key: positions.departmentId -> departments.id
 SET @tablename = 'positions';
 SET @constraintname = 'positions_departmentId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -10897,12 +10535,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `positions` ADD CONSTRAINT `positions_departmentId_fkey` FOREIGN KEY (`departmentId`) REFERENCES `departments`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- Foreign key: positions.costCenterId -> cost_centers.id
 SET @tablename = 'positions';
 SET @constraintname = 'positions_costCenterId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -10912,12 +10552,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `positions` ADD CONSTRAINT `positions_costCenterId_fkey` FOREIGN KEY (`costCenterId`) REFERENCES `cost_centers`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- Foreign key: positions.employeeId -> employees.id
 SET @tablename = 'positions';
 SET @constraintname = 'positions_employeeId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -10927,12 +10569,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `positions` ADD CONSTRAINT `positions_employeeId_fkey` FOREIGN KEY (`employeeId`) REFERENCES `employees`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- Foreign key: positions.reportsToId -> positions.id
 SET @tablename = 'positions';
 SET @constraintname = 'positions_reportsToId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -10943,13 +10587,13 @@ DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `positions` ADD CONSTRAINT `positions_reportsToId_fkey` FOREIGN KEY (`reportsToId`) REFERENCES `positions`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
 
--- Job Profiles
+-- Foreign key: job_profiles.companyId -> companies.id
 SET @tablename = 'job_profiles';
 SET @constraintname = 'job_profiles_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -10960,13 +10604,13 @@ DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `job_profiles` ADD CONSTRAINT `job_profiles_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Cost Centers
+-- Foreign key: cost_centers.companyId -> companies.id
 SET @tablename = 'cost_centers';
 SET @constraintname = 'cost_centers_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -10976,12 +10620,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `cost_centers` ADD CONSTRAINT `cost_centers_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: cost_centers.parentId -> cost_centers.id
 SET @tablename = 'cost_centers';
 SET @constraintname = 'cost_centers_parentId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -10992,13 +10638,13 @@ DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `cost_centers` ADD CONSTRAINT `cost_centers_parentId_fkey` FOREIGN KEY (`parentId`) REFERENCES `cost_centers`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
 
--- Organizational Units
+-- Foreign key: organizational_units.companyId -> companies.id
 SET @tablename = 'organizational_units';
 SET @constraintname = 'organizational_units_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -11008,12 +10654,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `organizational_units` ADD CONSTRAINT `organizational_units_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: organizational_units.parentId -> organizational_units.id
 SET @tablename = 'organizational_units';
 SET @constraintname = 'organizational_units_parentId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -11024,13 +10672,13 @@ DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `organizational_units` ADD CONSTRAINT `organizational_units_parentId_fkey` FOREIGN KEY (`parentId`) REFERENCES `organizational_units`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
 
--- Workforce Plans
+-- Foreign key: workforce_plans.companyId -> companies.id
 SET @tablename = 'workforce_plans';
 SET @constraintname = 'workforce_plans_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -11040,12 +10688,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `workforce_plans` ADD CONSTRAINT `workforce_plans_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: workforce_plans.createdById -> users.id
 SET @tablename = 'workforce_plans';
 SET @constraintname = 'workforce_plans_createdById_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -11054,15 +10704,15 @@ PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
-ALTER TABLE `workforce_plans` ADD CONSTRAINT `workforce_plans_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE `workforce_plans` ADD CONSTRAINT `workforce_plans_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Workforce Plan Positions
+-- Foreign key: workforce_plan_positions.companyId -> companies.id
 SET @tablename = 'workforce_plan_positions';
 SET @constraintname = 'workforce_plan_positions_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -11072,12 +10722,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `workforce_plan_positions` ADD CONSTRAINT `workforce_plan_positions_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: workforce_plan_positions.planId -> workforce_plans.id
 SET @tablename = 'workforce_plan_positions';
 SET @constraintname = 'workforce_plan_positions_planId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -11087,12 +10739,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `workforce_plan_positions` ADD CONSTRAINT `workforce_plan_positions_planId_fkey` FOREIGN KEY (`planId`) REFERENCES `workforce_plans`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: workforce_plan_positions.positionId -> positions.id
 SET @tablename = 'workforce_plan_positions';
 SET @constraintname = 'workforce_plan_positions_positionId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -11102,12 +10756,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `workforce_plan_positions` ADD CONSTRAINT `workforce_plan_positions_positionId_fkey` FOREIGN KEY (`positionId`) REFERENCES `positions`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- Foreign key: workforce_plan_positions.jobProfileId -> job_profiles.id
 SET @tablename = 'workforce_plan_positions';
 SET @constraintname = 'workforce_plan_positions_jobProfileId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -11117,12 +10773,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `workforce_plan_positions` ADD CONSTRAINT `workforce_plan_positions_jobProfileId_fkey` FOREIGN KEY (`jobProfileId`) REFERENCES `job_profiles`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- Foreign key: workforce_plan_positions.departmentId -> departments.id
 SET @tablename = 'workforce_plan_positions';
 SET @constraintname = 'workforce_plan_positions_departmentId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -11133,13 +10791,13 @@ DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `workforce_plan_positions` ADD CONSTRAINT `workforce_plan_positions_departmentId_fkey` FOREIGN KEY (`departmentId`) REFERENCES `departments`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
 
--- Workforce Budgets
+-- Foreign key: workforce_budgets.companyId -> companies.id
 SET @tablename = 'workforce_budgets';
 SET @constraintname = 'workforce_budgets_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -11149,12 +10807,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `workforce_budgets` ADD CONSTRAINT `workforce_budgets_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: workforce_budgets.planId -> workforce_plans.id
 SET @tablename = 'workforce_budgets';
 SET @constraintname = 'workforce_budgets_planId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -11165,13 +10825,13 @@ DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `workforce_budgets` ADD CONSTRAINT `workforce_budgets_planId_fkey` FOREIGN KEY (`planId`) REFERENCES `workforce_plans`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- People Analytics Reports
+-- Foreign key: people_analytics_reports.companyId -> companies.id
 SET @tablename = 'people_analytics_reports';
 SET @constraintname = 'people_analytics_reports_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -11181,12 +10841,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `people_analytics_reports` ADD CONSTRAINT `people_analytics_reports_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: people_analytics_reports.createdById -> users.id
 SET @tablename = 'people_analytics_reports';
 SET @constraintname = 'people_analytics_reports_createdById_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -11195,15 +10857,15 @@ PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
-ALTER TABLE `people_analytics_reports` ADD CONSTRAINT `people_analytics_reports_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE `people_analytics_reports` ADD CONSTRAINT `people_analytics_reports_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- People Analytics Dashboards
+-- Foreign key: people_analytics_dashboards.companyId -> companies.id
 SET @tablename = 'people_analytics_dashboards';
 SET @constraintname = 'people_analytics_dashboards_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -11213,12 +10875,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `people_analytics_dashboards` ADD CONSTRAINT `people_analytics_dashboards_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: people_analytics_dashboards.createdById -> users.id
 SET @tablename = 'people_analytics_dashboards';
 SET @constraintname = 'people_analytics_dashboards_createdById_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -11227,15 +10891,15 @@ PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
-ALTER TABLE `people_analytics_dashboards` ADD CONSTRAINT `people_analytics_dashboards_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE `people_analytics_dashboards` ADD CONSTRAINT `people_analytics_dashboards_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- People Analytics Widgets
+-- Foreign key: people_analytics_widgets.companyId -> companies.id
 SET @tablename = 'people_analytics_widgets';
 SET @constraintname = 'people_analytics_widgets_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -11245,12 +10909,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `people_analytics_widgets` ADD CONSTRAINT `people_analytics_widgets_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: people_analytics_widgets.dashboardId -> dashboards.id
 SET @tablename = 'people_analytics_widgets';
 SET @constraintname = 'people_analytics_widgets_dashboardId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -11259,15 +10925,15 @@ PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
-ALTER TABLE `people_analytics_widgets` ADD CONSTRAINT `people_analytics_widgets_dashboardId_fkey` FOREIGN KEY (`dashboardId`) REFERENCES `people_analytics_dashboards`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE `people_analytics_widgets` ADD CONSTRAINT `people_analytics_widgets_dashboardId_fkey` FOREIGN KEY (`dashboardId`) REFERENCES `dashboards`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Employee Journeys
+-- Foreign key: employee_journeys.companyId -> companies.id
 SET @tablename = 'employee_journeys';
 SET @constraintname = 'employee_journeys_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -11277,12 +10943,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `employee_journeys` ADD CONSTRAINT `employee_journeys_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: employee_journeys.createdById -> users.id
 SET @tablename = 'employee_journeys';
 SET @constraintname = 'employee_journeys_createdById_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -11291,15 +10959,15 @@ PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
-ALTER TABLE `employee_journeys` ADD CONSTRAINT `employee_journeys_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE `employee_journeys` ADD CONSTRAINT `employee_journeys_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Employee Journey Steps
+-- Foreign key: employee_journey_steps.companyId -> companies.id
 SET @tablename = 'employee_journey_steps';
 SET @constraintname = 'employee_journey_steps_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -11309,12 +10977,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `employee_journey_steps` ADD CONSTRAINT `employee_journey_steps_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: employee_journey_steps.journeyId -> employee_journeys.id
 SET @tablename = 'employee_journey_steps';
 SET @constraintname = 'employee_journey_steps_journeyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -11325,13 +10995,13 @@ DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `employee_journey_steps` ADD CONSTRAINT `employee_journey_steps_journeyId_fkey` FOREIGN KEY (`journeyId`) REFERENCES `employee_journeys`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Employee Journey Instances
+-- Foreign key: employee_journey_instances.companyId -> companies.id
 SET @tablename = 'employee_journey_instances';
 SET @constraintname = 'employee_journey_instances_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -11341,12 +11011,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `employee_journey_instances` ADD CONSTRAINT `employee_journey_instances_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: employee_journey_instances.journeyId -> employee_journeys.id
 SET @tablename = 'employee_journey_instances';
 SET @constraintname = 'employee_journey_instances_journeyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -11356,12 +11028,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `employee_journey_instances` ADD CONSTRAINT `employee_journey_instances_journeyId_fkey` FOREIGN KEY (`journeyId`) REFERENCES `employee_journeys`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: employee_journey_instances.employeeId -> employees.id
 SET @tablename = 'employee_journey_instances';
 SET @constraintname = 'employee_journey_instances_employeeId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -11372,13 +11046,13 @@ DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `employee_journey_instances` ADD CONSTRAINT `employee_journey_instances_employeeId_fkey` FOREIGN KEY (`employeeId`) REFERENCES `employees`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Employee Journey Step Instances
+-- Foreign key: employee_journey_step_instances.companyId -> companies.id
 SET @tablename = 'employee_journey_step_instances';
 SET @constraintname = 'employee_journey_step_instances_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -11388,12 +11062,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `employee_journey_step_instances` ADD CONSTRAINT `employee_journey_step_instances_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: employee_journey_step_instances.instanceId -> employee_journey_instances.id
 SET @tablename = 'employee_journey_step_instances';
 SET @constraintname = 'employee_journey_step_instances_instanceId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -11403,12 +11079,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `employee_journey_step_instances` ADD CONSTRAINT `employee_journey_step_instances_instanceId_fkey` FOREIGN KEY (`instanceId`) REFERENCES `employee_journey_instances`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: employee_journey_step_instances.stepId -> employee_journey_steps.id
 SET @tablename = 'employee_journey_step_instances';
 SET @constraintname = 'employee_journey_step_instances_stepId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -11419,13 +11097,13 @@ DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `employee_journey_step_instances` ADD CONSTRAINT `employee_journey_step_instances_stepId_fkey` FOREIGN KEY (`stepId`) REFERENCES `employee_journey_steps`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Service Requests
+-- Foreign key: service_requests.companyId -> companies.id
 SET @tablename = 'service_requests';
 SET @constraintname = 'service_requests_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -11435,12 +11113,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `service_requests` ADD CONSTRAINT `service_requests_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: service_requests.employeeId -> employees.id
 SET @tablename = 'service_requests';
 SET @constraintname = 'service_requests_employeeId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -11450,12 +11130,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `service_requests` ADD CONSTRAINT `service_requests_employeeId_fkey` FOREIGN KEY (`employeeId`) REFERENCES `employees`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- Foreign key: service_requests.userId -> users.id
 SET @tablename = 'service_requests';
 SET @constraintname = 'service_requests_userId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -11465,12 +11147,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `service_requests` ADD CONSTRAINT `service_requests_userId_fkey` FOREIGN KEY (`userId`) REFERENCES `users`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- Foreign key: service_requests.assignedToId -> users.id
 SET @tablename = 'service_requests';
 SET @constraintname = 'service_requests_assignedToId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -11481,13 +11165,13 @@ DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `service_requests` ADD CONSTRAINT `service_requests_assignedToId_fkey` FOREIGN KEY (`assignedToId`) REFERENCES `users`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
 
--- Service Request Comments
+-- Foreign key: service_request_comments.companyId -> companies.id
 SET @tablename = 'service_request_comments';
 SET @constraintname = 'service_request_comments_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -11497,12 +11181,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `service_request_comments` ADD CONSTRAINT `service_request_comments_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: service_request_comments.requestId -> service_requests.id
 SET @tablename = 'service_request_comments';
 SET @constraintname = 'service_request_comments_requestId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -11512,12 +11198,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `service_request_comments` ADD CONSTRAINT `service_request_comments_requestId_fkey` FOREIGN KEY (`requestId`) REFERENCES `service_requests`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: service_request_comments.userId -> users.id
 SET @tablename = 'service_request_comments';
 SET @constraintname = 'service_request_comments_userId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -11526,15 +11214,15 @@ PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
-ALTER TABLE `service_request_comments` ADD CONSTRAINT `service_request_comments_userId_fkey` FOREIGN KEY (`userId`) REFERENCES `users`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE `service_request_comments` ADD CONSTRAINT `service_request_comments_userId_fkey` FOREIGN KEY (`userId`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Service Request History
+-- Foreign key: service_request_history.companyId -> companies.id
 SET @tablename = 'service_request_history';
 SET @constraintname = 'service_request_history_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -11544,12 +11232,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `service_request_history` ADD CONSTRAINT `service_request_history_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: service_request_history.requestId -> service_requests.id
 SET @tablename = 'service_request_history';
 SET @constraintname = 'service_request_history_requestId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -11559,12 +11249,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `service_request_history` ADD CONSTRAINT `service_request_history_requestId_fkey` FOREIGN KEY (`requestId`) REFERENCES `service_requests`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: service_request_history.userId -> users.id
 SET @tablename = 'service_request_history';
 SET @constraintname = 'service_request_history_userId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -11575,13 +11267,13 @@ DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `service_request_history` ADD CONSTRAINT `service_request_history_userId_fkey` FOREIGN KEY (`userId`) REFERENCES `users`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
 
--- Knowledge Base
+-- Foreign key: knowledge_base.companyId -> companies.id
 SET @tablename = 'knowledge_base';
 SET @constraintname = 'knowledge_base_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -11591,12 +11283,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `knowledge_base` ADD CONSTRAINT `knowledge_base_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: knowledge_base.createdById -> users.id
 SET @tablename = 'knowledge_base';
 SET @constraintname = 'knowledge_base_createdById_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -11605,15 +11299,15 @@ PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
-ALTER TABLE `knowledge_base` ADD CONSTRAINT `knowledge_base_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE `knowledge_base` ADD CONSTRAINT `knowledge_base_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Travel Requests
+-- Foreign key: travel_requests.companyId -> companies.id
 SET @tablename = 'travel_requests';
 SET @constraintname = 'travel_requests_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -11623,12 +11317,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `travel_requests` ADD CONSTRAINT `travel_requests_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: travel_requests.createdById -> users.id
 SET @tablename = 'travel_requests';
 SET @constraintname = 'travel_requests_createdById_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -11637,13 +11333,15 @@ PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
-ALTER TABLE `travel_requests` ADD CONSTRAINT `travel_requests_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE `travel_requests` ADD CONSTRAINT `travel_requests_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: travel_requests.employeeId -> employees.id
 SET @tablename = 'travel_requests';
 SET @constraintname = 'travel_requests_employeeId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -11654,13 +11352,13 @@ DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `travel_requests` ADD CONSTRAINT `travel_requests_employeeId_fkey` FOREIGN KEY (`employeeId`) REFERENCES `employees`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Travel Expenses
+-- Foreign key: travel_expenses.companyId -> companies.id
 SET @tablename = 'travel_expenses';
 SET @constraintname = 'travel_expenses_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -11670,12 +11368,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `travel_expenses` ADD CONSTRAINT `travel_expenses_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: travel_expenses.requestId -> travel_requests.id
 SET @tablename = 'travel_expenses';
 SET @constraintname = 'travel_expenses_requestId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -11686,13 +11386,13 @@ DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `travel_expenses` ADD CONSTRAINT `travel_expenses_requestId_fkey` FOREIGN KEY (`requestId`) REFERENCES `travel_requests`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Travel Advances
+-- Foreign key: travel_advances.companyId -> companies.id
 SET @tablename = 'travel_advances';
 SET @constraintname = 'travel_advances_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -11702,12 +11402,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `travel_advances` ADD CONSTRAINT `travel_advances_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: travel_advances.requestId -> travel_requests.id
 SET @tablename = 'travel_advances';
 SET @constraintname = 'travel_advances_requestId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -11718,13 +11420,13 @@ DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `travel_advances` ADD CONSTRAINT `travel_advances_requestId_fkey` FOREIGN KEY (`requestId`) REFERENCES `travel_requests`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Contingent Workers
+-- Foreign key: contingent_workers.companyId -> companies.id
 SET @tablename = 'contingent_workers';
 SET @constraintname = 'contingent_workers_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -11734,12 +11436,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `contingent_workers` ADD CONSTRAINT `contingent_workers_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: contingent_workers.createdById -> users.id
 SET @tablename = 'contingent_workers';
 SET @constraintname = 'contingent_workers_createdById_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -11748,13 +11452,15 @@ PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
-ALTER TABLE `contingent_workers` ADD CONSTRAINT `contingent_workers_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE `contingent_workers` ADD CONSTRAINT `contingent_workers_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: contingent_workers.departmentId -> departments.id
 SET @tablename = 'contingent_workers';
 SET @constraintname = 'contingent_workers_departmentId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -11764,12 +11470,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `contingent_workers` ADD CONSTRAINT `contingent_workers_departmentId_fkey` FOREIGN KEY (`departmentId`) REFERENCES `departments`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- Foreign key: contingent_workers.designationId -> designations.id
 SET @tablename = 'contingent_workers';
 SET @constraintname = 'contingent_workers_designationId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -11780,13 +11488,13 @@ DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `contingent_workers` ADD CONSTRAINT `contingent_workers_designationId_fkey` FOREIGN KEY (`designationId`) REFERENCES `designations`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
 
--- Contingent Timesheets
+-- Foreign key: contingent_timesheets.companyId -> companies.id
 SET @tablename = 'contingent_timesheets';
 SET @constraintname = 'contingent_timesheets_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -11796,12 +11504,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `contingent_timesheets` ADD CONSTRAINT `contingent_timesheets_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: contingent_timesheets.workerId -> contingent_workers.id
 SET @tablename = 'contingent_timesheets';
 SET @constraintname = 'contingent_timesheets_workerId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -11812,28 +11522,13 @@ DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `contingent_timesheets` ADD CONSTRAINT `contingent_timesheets_workerId_fkey` FOREIGN KEY (`workerId`) REFERENCES `contingent_workers`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Contingent Timesheet Entries
-SET @tablename = 'contingent_timesheet_entries';
-SET @constraintname = 'contingent_timesheet_entries_timesheetId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-ALTER TABLE `contingent_timesheet_entries` ADD CONSTRAINT `contingent_timesheet_entries_timesheetId_fkey` FOREIGN KEY (`timesheetId`) REFERENCES `contingent_timesheets`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+-- Foreign key: contingent_timesheet_entries.companyId -> companies.id
 SET @tablename = 'contingent_timesheet_entries';
 SET @constraintname = 'contingent_timesheet_entries_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -11844,13 +11539,30 @@ DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `contingent_timesheet_entries` ADD CONSTRAINT `contingent_timesheet_entries_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Contingent Payments
+-- Foreign key: contingent_timesheet_entries.timesheetId -> contingent_timesheets.id
+SET @tablename = 'contingent_timesheet_entries';
+SET @constraintname = 'contingent_timesheet_entries_timesheetId_fkey';
+SET @preparedStatement = (SELECT IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
+   AND CONSTRAINT_NAME = @constraintname) > 0,
+  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  'SELECT 1;'
+));
+PREPARE stmt FROM @preparedStatement;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `contingent_timesheet_entries` ADD CONSTRAINT `contingent_timesheet_entries_timesheetId_fkey` FOREIGN KEY (`timesheetId`) REFERENCES `contingent_timesheets`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: contingent_payments.companyId -> companies.id
 SET @tablename = 'contingent_payments';
 SET @constraintname = 'contingent_payments_companyId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -11860,12 +11572,14 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `contingent_payments` ADD CONSTRAINT `contingent_payments_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: contingent_payments.createdById -> users.id
 SET @tablename = 'contingent_payments';
 SET @constraintname = 'contingent_payments_createdById_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -11874,13 +11588,15 @@ PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
-ALTER TABLE `contingent_payments` ADD CONSTRAINT `contingent_payments_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE `contingent_payments` ADD CONSTRAINT `contingent_payments_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Foreign key: contingent_payments.workerId -> contingent_workers.id
 SET @tablename = 'contingent_payments';
 SET @constraintname = 'contingent_payments_workerId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -11891,3910 +11607,13 @@ DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `contingent_payments` ADD CONSTRAINT `contingent_payments_workerId_fkey` FOREIGN KEY (`workerId`) REFERENCES `contingent_workers`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
+-- Foreign key: contingent_payments.timesheetId -> contingent_timesheets.id
 SET @tablename = 'contingent_payments';
 SET @constraintname = 'contingent_payments_timesheetId_fkey';
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'contingent_payments';
-SET @constraintname = 'contingent_payments_workerId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'contingent_payments';
-SET @constraintname = 'contingent_payments_createdById_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'contingent_payments';
-SET @constraintname = 'contingent_payments_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'contingent_timesheet_entries';
-SET @constraintname = 'contingent_timesheet_entries_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'contingent_timesheet_entries';
-SET @constraintname = 'contingent_timesheet_entries_timesheetId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'contingent_timesheets';
-SET @constraintname = 'contingent_timesheets_workerId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-
-SET @tablename = 'contingent_timesheets';
-SET @constraintname = 'contingent_timesheets_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'contingent_workers';
-SET @constraintname = 'contingent_workers_designationId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'contingent_workers';
-SET @constraintname = 'contingent_workers_departmentId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'contingent_workers';
-SET @constraintname = 'contingent_workers_createdById_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'contingent_workers';
-SET @constraintname = 'contingent_workers_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @cons
-SET @tablename = 'travel_advances';
-SET @constraintname = 'travel_advances_requestId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'travel_advances';
-SET @constraintname = 'travel_advances_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constra
-SET @tablename = 'travel_expenses';
-SET @constraintname = 'travel_expenses_requestId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'travel_expenses';
-SET @constraintname = 'travel_expenses_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintn
-SET @tablename = 'travel_requests';
-SET @constraintname = 'travel_requests_employeeId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'travel_requests';
-SET @constraintname = 'travel_requests_createdById_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'travel_requests';
-SET @constraintname = 'travel_requests_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname
-SET @tablename = 'knowledge_base';
-SET @constraintname = 'knowledge_base_createdById_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'knowledge_base';
-SET @constraintname = 'knowledge_base_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constra
-SET @tablename = 'service_request_history';
-SET @constraintname = 'service_request_history_userId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraint
-SET @tablename = 'service_request_history';
-SET @constraintname = 'service_request_history_requestId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'service_request_history';
-SET @constraintname = 'service_request_history_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME
-SET @tablename = 'service_request_comments';
-SET @constraintname = 'service_request_comments_userId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constrai
-SET @tablename = 'service_request_comments';
-SET @constraintname = 'service_request_comments_requestId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname)
-SET @tablename = 'service_request_comments';
-SET @constraintname = 'service_request_comments_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = 
-SET @tablename = 'service_requests';
-SET @constraintname = 'service_requests_assignedToId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'service_requests';
-SET @constraintname = 'service_requests_userId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'service_requests';
-SET @constraintname = 'service_requests_employeeId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'service_requests';
-SET @constraintname = 'service_requests_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-SET @tablename = 'employee_journey_step_instances';
-SET @constraintname = 'employee_journey_step_instances_stepId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND C
-SET @tablename = 'employee_journey_step_instances';
-SET @constraintname = 'employee_journey_step_instances_instanceId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @c
-SET @tablename = 'employee_journey_step_instances';
-SET @constraintname = 'employee_journey_step_instances_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-SET @tablename = 'employee_journey_instances';
-SET @constraintname = 'employee_journey_instances_employeeId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @con
-SET @tablename = 'employee_journey_instances';
-SET @constraintname = 'employee_journey_instances_journeyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintn
-SET @tablename = 'employee_journey_instances';
-SET @constraintname = 'employee_journey_instances_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'employee_journey_steps';
-SET @constraintname = 'employee_journey_steps_journeyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'employee_journey_steps';
-SET @constraintname = 'employee_journey_steps_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @c
-SET @tablename = 'employee_journeys';
-SET @constraintname = 'employee_journeys_createdById_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'employee_journeys';
-SET @constraintname = 'employee_journeys_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablenam
-SET @tablename = 'people_analytics_widgets';
-SET @constraintname = 'people_analytics_widgets_dashboardId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname)
-SET @tablename = 'people_analytics_widgets';
-SET @constraintname = 'people_analytics_widgets_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AN
-SET @tablename = 'people_analytics_dashboards';
-SET @constraintname = 'people_analytics_dashboards_createdById_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constrain
-SET @tablename = 'people_analytics_dashboards';
-SET @constraintname = 'people_analytics_dashboards_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND C
-SET @tablename = 'people_analytics_reports';
-SET @constraintname = 'people_analytics_reports_createdById_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname)
-SET @tablename = 'people_analytics_reports';
-SET @constraintname = 'people_analytics_reports_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @
-SET @tablename = 'workforce_budgets';
-SET @constraintname = 'workforce_budgets_planId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'workforce_budgets';
-SET @constraintname = 'workforce_budgets_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CON
-SET @tablename = 'workforce_plan_positions';
-SET @constraintname = 'workforce_plan_positions_departmentId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @const
-SET @tablename = 'workforce_plan_positions';
-SET @constraintname = 'workforce_plan_positions_jobProfileId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintna
-SET @tablename = 'workforce_plan_positions';
-SET @constraintname = 'workforce_plan_positions_positionId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname)
-SET @tablename = 'workforce_plan_positions';
-SET @constraintname = 'workforce_plan_positions_planId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname)
-SET @tablename = 'workforce_plan_positions';
-SET @constraintname = 'workforce_plan_positions_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @con
-SET @tablename = 'workforce_plans';
-SET @constraintname = 'workforce_plans_createdById_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'workforce_plans';
-SET @constraintname = 'workforce_plans_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'organizational_units';
-SET @constraintname = 'organizational_units_parentId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  
-SET @tablename = 'organizational_units';
-SET @constraintname = 'organizational_units_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintna
-SET @tablename = 'cost_centers';
-SET @constraintname = 'cost_centers_parentId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'cost_centers';
-SET @constraintname = 'cost_centers_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
- 
-SET @tablename = 'job_profiles';
-SET @constraintname = 'job_profiles_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  
-SET @tablename = 'positions';
-SET @constraintname = 'positions_reportsToId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'positions';
-SET @constraintname = 'positions_employeeId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'positions';
-SET @constraintname = 'positions_costCenterId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'positions';
-SET @constraintname = 'positions_departmentId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'positions';
-SET @constraintname = 'positions_jobProfileId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'positions';
-SET @constraintname = 'positions_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-
-SET @tablename = 'time_tracking';
-SET @constraintname = 'time_tracking_employeeId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'time_tracking';
-SET @constraintname = 'time_tracking_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'roster_shifts';
-SET @constraintname = 'roster_shifts_employeeId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'roster_shifts';
-SET @constraintname = 'roster_shifts_shiftId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'roster_shifts';
-SET @constraintname = 'roster_shifts_rosterId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'roster_shifts';
-SET @constraintname = 'roster_shifts_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
- 
-SET @tablename = 'rosters';
-SET @constraintname = 'rosters_departmentId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'rosters';
-SET @constraintname = 'rosters_createdById_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'rosters';
-SET @constraintname = 'rosters_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'shifts';
-SET @constraintname = 'shifts_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @co
-SET @tablename = 'total_rewards_statements';
-SET @constraintname = 'total_rewards_statements_employeeId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname)
-SET @tablename = 'total_rewards_statements';
-SET @constraintname = 'total_rewards_statements_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constr
-SET @tablename = 'stock_options';
-SET @constraintname = 'stock_options_employeeId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'stock_options';
-SET @constraintname = 'stock_options_createdById_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'stock_options';
-SET @constraintname = 'stock_options_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'compensation_allocations';
-SET @constraintname = 'compensation_allocations_employeeId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME
-SET @tablename = 'compensation_allocations';
-SET @constraintname = 'compensation_allocations_componentId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintna
-SET @tablename = 'compensation_allocations';
-SET @constraintname = 'compensation_allocations_planId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname
-SET @tablename = 'compensation_allocations';
-SET @constraintname = 'compensation_allocations_createdById_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname)
-SET @tablename = 'compensation_allocations';
-SET @constraintname = 'compensation_allocations_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONS
-SET @tablename = 'compensation_components';
-SET @constraintname = 'compensation_components_planId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'compensation_components';
-SET @constraintname = 'compensation_components_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME =
-SET @tablename = 'compensation_plans';
-SET @constraintname = 'compensation_plans_createdById_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'compensation_plans';
-SET @constraintname = 'compensation_plans_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'mentorship_sessions';
-SET @constraintname = 'mentorship_sessions_mentorshipId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'mentorship_sessions';
-SET @constraintname = 'mentorship_sessions_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'mentorships';
-SET @constraintname = 'mentorships_menteeId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'mentorships';
-SET @constraintname = 'mentorships_mentorId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'mentorships';
-SET @constraintname = 'mentorships_createdById_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'mentorships';
-SET @constraintname = 'mentorships_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @c
-SET @tablename = 'development_milestones';
-SET @constraintname = 'development_milestones_planId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'development_milestones';
-SET @constraintname = 'development_milestones_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'development_activities';
-SET @constraintname = 'development_activities_planId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'development_activities';
-SET @constraintname = 'development_activities_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'development_plans';
-SET @constraintname = 'development_plans_successionPlanId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'development_plans';
-SET @constraintname = 'development_plans_employeeId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'development_plans';
-SET @constraintname = 'development_plans_createdById_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'development_plans';
-SET @constraintname = 'development_plans_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME 
-SET @tablename = 'succession_candidates';
-SET @constraintname = 'succession_candidates_employeeId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'succession_candidates';
-SET @constraintname = 'succession_candidates_planId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-
-SET @tablename = 'succession_candidates';
-SET @constraintname = 'succession_candidates_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @co
-SET @tablename = 'succession_plans';
-SET @constraintname = 'succession_plans_employeeId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'succession_plans';
-SET @constraintname = 'succession_plans_positionId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'succession_plans';
-SET @constraintname = 'succession_plans_createdById_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'succession_plans';
-SET @constraintname = 'succession_plans_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) 
-SET @tablename = 'certificates';
-SET @constraintname = 'certificates_employeeId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'quiz_attempts';
-SET @constraintname = 'quiz_attempts_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'quiz_attempts';
-SET @constraintname = 'quiz_attempts_quizId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'quiz_attempts';
-SET @constraintname = 'quiz_attempts_enrollmentId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'quiz_questions';
-SET @constraintname = 'quiz_questions_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'quiz_questions';
-SET @constraintname = 'quiz_questions_quizId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'quizzes';
-SET @constraintname = 'quizzes_courseId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'quizzes';
-SET @constraintname = 'quizzes_moduleId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'quizzes';
-SET @constraintname = 'quizzes_createdById_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'quizzes';
-SET @constraintname = 'quizzes_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname
-SET @tablename = 'module_progresses';
-SET @constraintname = 'module_progresses_moduleId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-
-SET @tablename = 'module_progresses';
-SET @constraintname = 'module_progresses_enrollmentId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'module_progresses';
-SET @constraintname = 'module_progresses_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'enrollments';
-SET @constraintname = 'enrollments_employeeId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'enrollments';
-SET @constraintname = 'enrollments_courseId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'enrollments';
-SET @constraintname = 'enrollments_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  
-SET @tablename = 'course_modules';
-SET @constraintname = 'course_modules_courseId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'course_modules';
-SET @constraintname = 'course_modules_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'courses';
-SET @constraintname = 'courses_createdById_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'courses';
-SET @constraintname = 'courses_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'goal_check_ins';
-SET @constraintname = 'goal_check_ins_goalId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'goal_check_ins';
-SET @constraintname = 'goal_check_ins_createdById_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'goal_check_ins';
-SET @constraintname = 'goal_check_ins_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'goal_updates';
-SET @constraintname = 'goal_updates_goalId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'goal_updates';
-SET @constraintname = 'goal_updates_createdById_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'goal_updates';
-SET @constraintname = 'goal_updates_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'goals';
-SET @constraintname = 'goals_parentGoalId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'goals';
-SET @constraintname = 'goals_reviewId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'goals';
-SET @constraintname = 'goals_cycleId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'goals';
-SET @constraintname = 'goals_employeeId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'goals';
-SET @constraintname = 'goals_createdById_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'goals';
-SET @constraintname = 'goals_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND C
-SET @tablename = 'performance_review_competencies';
-SET @constraintname = 'performance_review_competencies_competencyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'performance_review_competencies';
-SET @constraintname = 'performance_review_competencies_reviewId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @c
-SET @tablename = 'performance_review_competencies';
-SET @constraintname = 'performance_review_competencies_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @con
-SET @tablename = 'competencies';
-SET @constraintname = 'competencies_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constrain
-SET @tablename = 'performance_reviews';
-SET @constraintname = 'performance_reviews_reviewerId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  
-SET @tablename = 'performance_reviews';
-SET @constraintname = 'performance_reviews_employeeId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'performance_reviews';
-SET @constraintname = 'performance_reviews_cycleId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'performance_reviews';
-SET @constraintname = 'performance_reviews_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @co
-SET @tablename = 'performance_cycles';
-SET @constraintname = 'performance_cycles_createdById_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'performance_cycles';
-SET @constraintname = 'performance_cycles_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONST
-SET @tablename = 'offboarding_task_instances';
-SET @constraintname = 'offboarding_task_instances_taskId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME 
-SET @tablename = 'offboarding_task_instances';
-SET @constraintname = 'offboarding_task_instances_instanceId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintn
-SET @tablename = 'offboarding_task_instances';
-SET @constraintname = 'offboarding_task_instances_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRA
-SET @tablename = 'offboarding_instances';
-SET @constraintname = 'offboarding_instances_planId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'offboarding_instances';
-SET @constraintname = 'offboarding_instances_employeeId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'offboarding_instances';
-SET @constraintname = 'offboarding_instances_createdById_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-
-SET @tablename = 'offboarding_instances';
-SET @constraintname = 'offboarding_instances_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @c
-SET @tablename = 'offboarding_tasks';
-SET @constraintname = 'offboarding_tasks_planId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'offboarding_tasks';
-SET @constraintname = 'offboarding_tasks_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constr
-SET @tablename = 'offboarding_plans';
-SET @constraintname = 'offboarding_plans_createdById_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'offboarding_plans';
-SET @constraintname = 'offboarding_plans_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRA
-SET @tablename = 'onboarding_documents';
-SET @constraintname = 'onboarding_documents_instanceId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  
-SET @tablename = 'onboarding_documents';
-SET @constraintname = 'onboarding_documents_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTR
-SET @tablename = 'onboarding_task_instances';
-SET @constraintname = 'onboarding_task_instances_taskId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @
-SET @tablename = 'onboarding_task_instances';
-SET @constraintname = 'onboarding_task_instances_instanceId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintnam
-SET @tablename = 'onboarding_task_instances';
-SET @constraintname = 'onboarding_task_instances_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'onboarding_instances';
-SET @constraintname = 'onboarding_instances_planId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-
-SET @tablename = 'onboarding_instances';
-SET @constraintname = 'onboarding_instances_employeeId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
- 
-SET @tablename = 'onboarding_instances';
-SET @constraintname = 'onboarding_instances_createdById_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  
-SET @tablename = 'onboarding_instances';
-SET @constraintname = 'onboarding_instances_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @const
-SET @tablename = 'onboarding_tasks';
-SET @constraintname = 'onboarding_tasks_planId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'onboarding_tasks';
-SET @constraintname = 'onboarding_tasks_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME =
-SET @tablename = 'onboarding_plans';
-SET @constraintname = 'onboarding_plans_designationId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
- 
-SET @tablename = 'onboarding_plans';
-SET @constraintname = 'onboarding_plans_departmentId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'onboarding_plans';
-SET @constraintname = 'onboarding_plans_createdById_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'onboarding_plans';
-SET @constraintname = 'onboarding_plans_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'offers';
-SET @constraintname = 'offers_designationId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'offers';
-SET @constraintname = 'offers_departmentId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'interviews';
-SET @constraintname = 'interviews_applicationId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'interviews';
-SET @constraintname = 'interviews_createdById_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'interviews';
-SET @constraintname = 'interviews_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'applications';
-SET @constraintname = 'applications_postingId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'applications';
-SET @constraintname = 'applications_requisitionId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'applications';
-SET @constraintname = 'applications_candidateId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'applications';
-SET @constraintname = 'applications_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'candidates';
-SET @constraintname = 'candidates_createdById_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'candidates';
-SET @constraintname = 'candidates_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constrain
-SET @tablename = 'job_postings';
-SET @constraintname = 'job_postings_requisitionId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'job_postings';
-SET @constraintname = 'job_postings_createdById_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'job_postings';
-SET @constraintname = 'job_postings_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintn
-SET @tablename = 'job_requisitions';
-SET @constraintname = 'job_requisitions_positionId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-
-SET @tablename = 'job_requisitions';
-SET @constraintname = 'job_requisitions_jobProfileId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'job_requisitions';
-SET @constraintname = 'job_requisitions_designationId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
- 
-SET @tablename = 'job_requisitions';
-SET @constraintname = 'job_requisitions_departmentId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'job_requisitions';
-SET @constraintname = 'job_requisitions_createdById_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-'ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
- CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-ame) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-BLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-ABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-tname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-`', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-NCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-BLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-ER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-ONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-`', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
- `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-_NAME = @constraintname) > 0,
-  CONCAT('ALTER TAB
-SET @tablename = 'offers';
-SET @constraintname = 'offers_applicationId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'offers';
-SET @constraintname = 'offers_createdById_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'offers';
-SET @constraintname = 'offers_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constrain
-SET @tablename = 'interview_feedbacks';
-SET @constraintname = 'interview_feedbacks_interviewerId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'interview_feedbacks';
-SET @constraintname = 'interview_feedbacks_interviewId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-tname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-lename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-blename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-LE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
- `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-'ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
- CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
- @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-raintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
- CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-e) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-AINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-INT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-aintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-onstraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-INT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-ame) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-= @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-RAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-AT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-nstraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-NCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-tname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-straintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-onstraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-AME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-ONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-name, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-ename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-blename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-@tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-TER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-BLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-ABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-'ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-R TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-ER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-TER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-ablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-R TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-E `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-, @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
- 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-ablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-, @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-TER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-`', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
- 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-, @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-'ALTER TABLE 
-SET @tablename = 'certificates';
-SET @constraintname = 'certificates_courseId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'certificates';
-SET @constraintname = 'certificates_enrollmentId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'certificates';
-SET @constraintname = 'certificates_companyId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname)
-SET @tablename = 'quiz_answers';
-SET @constraintname = 'quiz_answers_questionId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'quiz_answers';
-SET @constraintname = 'quiz_answers_attemptId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-R TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
- > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-BLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-`', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-> 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-'ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-T('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-nstraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-= @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-T('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-AT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
- CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-T_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-onstraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-E `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-LE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-`', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-NCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-ME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-AT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
- @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
- 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-TRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
- > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-me) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
- = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-E = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
- TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-aintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
- > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-nstraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-BLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-ablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
- CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-E `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
- 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-, @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-R TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
- TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-R TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
- `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
- CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-BLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-me) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-AME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-TER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-straintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
- > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
- > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-me) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-raintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-STRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
- > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-ONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-tname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-D CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
- > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-e 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-onstraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
- CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-ame) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-straintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-onstraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-ONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-T('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-LE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-@constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
- > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-ntname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
- = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
- 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-name) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-intname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-R TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-TER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-LTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-ame) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-TER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-intname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-TER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-traintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-AT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-CAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-NT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-NSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-NCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-ONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @tablename = 'contingent_payments';
-SET @constraintname = 'contingent_payments_timesheetId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = @tablename
    AND CONSTRAINT_NAME = @constraintname) > 0,
   CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
   'SELECT 1;'
@@ -15805,269 +11624,30 @@ DEALLOCATE PREPARE stmt;
 
 ALTER TABLE `contingent_payments` ADD CONSTRAINT `contingent_payments_timesheetId_fkey` FOREIGN KEY (`timesheetId`) REFERENCES `contingent_timesheets`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
 
-SAVEPOINT sp_hrms_foreign_keys_complete;
+SAVEPOINT sp_foreign_keys_created;
 
--- ==================== HRMS MIGRATIONS ====================
+-- =============================================================================
+-- MIGRATIONS
+-- =============================================================================
 
--- Add annualLeaveBalance and lastAccrualDate to employees table if they don't exist
-SET @tablename = 'employees';
-SET @columnname = 'annualLeaveBalance';
+-- Add sKey field to api_keys table if it doesn't exist
 SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` DECIMAL(5,2) NOT NULL DEFAULT 0 AFTER `salary`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @columnname = 'lastAccrualDate';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` DATETIME(3) NULL AFTER `annualLeaveBalance`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add type index to leave_requests if it doesn't exist
-SET @tablename = 'leave_requests';
-SET @indexname = 'leave_requests_type_idx';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.STATISTICS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND INDEX_NAME = @indexname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD INDEX `', @indexname, '` (`type`);')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SAVEPOINT sp_hrms_migrations_complete;
-
--- ==================== 2FA AND SESSION MANAGEMENT MIGRATIONS ====================
-
--- Add 2FA columns to users table if they don't exist
-SET @tablename = 'users';
-SET @columnname = 'twoFactorEnabled';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` BOOLEAN NOT NULL DEFAULT FALSE AFTER `googleId`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @columnname = 'twoFactorSecret';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(191) NULL AFTER `twoFactorEnabled`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @columnname = 'twoFactorBackupCodes';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` TEXT NULL AFTER `twoFactorSecret`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add session management columns to sessions table if they don't exist
-SET @tablename = 'sessions';
-SET @columnname = 'deviceType';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(50) NULL AFTER `deviceInfo`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @columnname = 'browser';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(100) NULL AFTER `deviceType`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @columnname = 'os';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(100) NULL AFTER `browser`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @columnname = 'location';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(200) NULL AFTER `os`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @columnname = 'isActive';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` BOOLEAN NOT NULL DEFAULT TRUE AFTER `ipAddress`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @columnname = 'lastActivityAt';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) AFTER `isActive`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add indexes for sessions if they don't exist
-SET @indexname = 'sessions_isActive_idx';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.STATISTICS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND INDEX_NAME = @indexname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD INDEX `', @indexname, '` (`isActive`);')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @indexname = 'sessions_lastActivityAt_idx';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.STATISTICS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND INDEX_NAME = @indexname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD INDEX `', @indexname, '` (`lastActivityAt`);')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SAVEPOINT sp_2fa_session_migrations_complete;
-
--- ==================== DASHBOARD FOREIGN KEYS ====================
-
--- Note: Dashboards table has optional companyId (NULL for templates)
--- Foreign key constraint cannot be added directly since templates have NULL companyId
--- Application logic should handle referential integrity for company dashboards
-
--- Dashboard Widgets
-SET @tablename = 'dashboard_widgets';
-SET @constraintname = 'dashboard_widgets_dashboardId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
+   WHERE TABLE_SCHEMA = @dbname
+   AND TABLE_NAME = 'api_keys'
+   AND COLUMN_NAME = 'sKey') = 0,
+  'ALTER TABLE `api_keys` ADD COLUMN `sKey` VARCHAR(500) NULL;',
   'SELECT 1;'
 ));
 PREPARE stmt FROM @preparedStatement;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
-SET @constraintname = 'dashboard_widgets_userId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
+SAVEPOINT sp_migrations_complete;
 
-SET @tablename = 'dashboard_widgets';
-SET @constraintname = 'dashboard_widgets_dashboardId_fkey';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND CONSTRAINT_NAME = @constraintname) > 0,
-  CONCAT('ALTER TABLE `', @tablename, '` DROP FOREIGN KEY `', @constraintname, '`;'),
-  'SELECT 1;'
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-ALTER TABLE `dashboard_widgets` ADD CONSTRAINT `dashboard_widgets_dashboardId_fkey` FOREIGN KEY (`dashboardId`) REFERENCES `dashboards`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
-ALTER TABLE `dashboard_widgets` ADD CONSTRAINT `dashboard_widgets_userId_fkey` FOREIGN KEY (`userId`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
-
-SAVEPOINT sp_dashboard_foreign_keys_complete;
-
--- ==================== FINAL COMMIT ====================
--- If all operations succeed, commit the transaction
--- If any error occurs, you can rollback to a specific savepoint:
--- ROLLBACK TO SAVEPOINT sp_<savepoint_name>;
--- Or rollback entire transaction:
--- ROLLBACK;
-
+-- =============================================================================
+-- COMMIT TRANSACTION
+-- =============================================================================
 COMMIT;
 
 -- Schema creation completed successfully!
--- All savepoints have been reached and transaction committed.
-
