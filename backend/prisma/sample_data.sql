@@ -230,64 +230,392 @@ INSERT INTO `users` (`id`, `email`, `password`, `firstName`, `lastName`, `phone`
 -- ==================== SAMPLE PERMISSIONS ====================
 -- Permissions created by Super Admin
 -- These are the base permissions that Super Admin can assign to Company Admins
+-- Comprehensive permissions for all modules to prevent "Access Denied" errors
 
 INSERT INTO `permissions` (`id`, `name`, `slug`, `module`, `description`, `createdBySuperAdmin`, `createdAt`) VALUES
--- CRM Module Permissions
+-- ==================== CRM CORE MODULE ====================
 ('perm_crm_view', 'View CRM', 'crm:view', 'crm', 'View CRM module and basic data', TRUE, NOW()),
 ('perm_crm_read', 'Read CRM Data', 'crm:read', 'crm', 'Read all CRM data', TRUE, NOW()),
+-- Leads
 ('perm_crm_leads_view', 'View Leads', 'crm:leads:view', 'crm', 'View leads list', TRUE, NOW()),
 ('perm_crm_leads_read', 'Read Leads', 'crm:leads:read', 'crm', 'Read lead details', TRUE, NOW()),
 ('perm_crm_leads_create', 'Create Leads', 'crm:leads:create', 'crm', 'Create new leads', TRUE, NOW()),
 ('perm_crm_leads_update', 'Update Leads', 'crm:leads:update', 'crm', 'Update existing leads', TRUE, NOW()),
 ('perm_crm_leads_delete', 'Delete Leads', 'crm:leads:delete', 'crm', 'Delete leads', TRUE, NOW()),
+-- Contacts
 ('perm_crm_contacts_view', 'View Contacts', 'crm:contacts:view', 'crm', 'View contacts list', TRUE, NOW()),
 ('perm_crm_contacts_read', 'Read Contacts', 'crm:contacts:read', 'crm', 'Read contact details', TRUE, NOW()),
 ('perm_crm_contacts_create', 'Create Contacts', 'crm:contacts:create', 'crm', 'Create new contacts', TRUE, NOW()),
+('perm_crm_contacts_update', 'Update Contacts', 'crm:contacts:update', 'crm', 'Update existing contacts', TRUE, NOW()),
+('perm_crm_contacts_delete', 'Delete Contacts', 'crm:contacts:delete', 'crm', 'Delete contacts', TRUE, NOW()),
+-- Deals
 ('perm_crm_deals_view', 'View Deals', 'crm:deals:view', 'crm', 'View deals list', TRUE, NOW()),
 ('perm_crm_deals_read', 'Read Deals', 'crm:deals:read', 'crm', 'Read deal details', TRUE, NOW()),
 ('perm_crm_deals_create', 'Create Deals', 'crm:deals:create', 'crm', 'Create new deals', TRUE, NOW()),
+('perm_crm_deals_update', 'Update Deals', 'crm:deals:update', 'crm', 'Update existing deals', TRUE, NOW()),
+('perm_crm_deals_delete', 'Delete Deals', 'crm:deals:delete', 'crm', 'Delete deals', TRUE, NOW()),
+-- Accounts
 ('perm_crm_accounts_view', 'View Accounts', 'crm:accounts:view', 'crm', 'View accounts list', TRUE, NOW()),
 ('perm_crm_accounts_read', 'Read Accounts', 'crm:accounts:read', 'crm', 'Read account details', TRUE, NOW()),
+('perm_crm_accounts_create', 'Create Accounts', 'crm:accounts:create', 'crm', 'Create new accounts', TRUE, NOW()),
+('perm_crm_accounts_update', 'Update Accounts', 'crm:accounts:update', 'crm', 'Update existing accounts', TRUE, NOW()),
+('perm_crm_accounts_delete', 'Delete Accounts', 'crm:accounts:delete', 'crm', 'Delete accounts', TRUE, NOW()),
+-- Activities
 ('perm_crm_activities_view', 'View Activities', 'crm:activities:view', 'crm', 'View activities list', TRUE, NOW()),
 ('perm_crm_activities_read', 'Read Activities', 'crm:activities:read', 'crm', 'Read activity details', TRUE, NOW()),
+('perm_crm_activities_create', 'Create Activities', 'crm:activities:create', 'crm', 'Create new activities', TRUE, NOW()),
+('perm_crm_activities_update', 'Update Activities', 'crm:activities:update', 'crm', 'Update existing activities', TRUE, NOW()),
+('perm_crm_activities_delete', 'Delete Activities', 'crm:activities:delete', 'crm', 'Delete activities', TRUE, NOW()),
 
--- HRMS Module Permissions
+-- ==================== CRM ADVANCED MODULE ====================
+-- Campaigns
+('perm_crm_campaigns_view', 'View Campaigns', 'crm:campaigns:view', 'crm', 'View campaigns list', TRUE, NOW()),
+('perm_crm_campaigns_read', 'Read Campaigns', 'crm:campaigns:read', 'crm', 'Read campaign details', TRUE, NOW()),
+('perm_crm_campaigns_create', 'Create Campaigns', 'crm:campaigns:create', 'crm', 'Create new campaigns', TRUE, NOW()),
+('perm_crm_campaigns_update', 'Update Campaigns', 'crm:campaigns:update', 'crm', 'Update existing campaigns', TRUE, NOW()),
+('perm_crm_campaigns_delete', 'Delete Campaigns', 'crm:campaigns:delete', 'crm', 'Delete campaigns', TRUE, NOW()),
+-- Opportunities
+('perm_crm_opportunities_view', 'View Opportunities', 'crm:opportunities:view', 'crm', 'View opportunities list', TRUE, NOW()),
+('perm_crm_opportunities_read', 'Read Opportunities', 'crm:opportunities:read', 'crm', 'Read opportunity details', TRUE, NOW()),
+('perm_crm_opportunities_create', 'Create Opportunities', 'crm:opportunities:create', 'crm', 'Create new opportunities', TRUE, NOW()),
+('perm_crm_opportunities_update', 'Update Opportunities', 'crm:opportunities:update', 'crm', 'Update existing opportunities', TRUE, NOW()),
+('perm_crm_opportunities_delete', 'Delete Opportunities', 'crm:opportunities:delete', 'crm', 'Delete opportunities', TRUE, NOW()),
+-- Sales Orders
+('perm_crm_sales_orders_view', 'View Sales Orders', 'crm:sales_orders:view', 'crm', 'View sales orders list', TRUE, NOW()),
+('perm_crm_sales_orders_read', 'Read Sales Orders', 'crm:sales_orders:read', 'crm', 'Read sales order details', TRUE, NOW()),
+('perm_crm_sales_orders_create', 'Create Sales Orders', 'crm:sales_orders:create', 'crm', 'Create new sales orders', TRUE, NOW()),
+('perm_crm_sales_orders_update', 'Update Sales Orders', 'crm:sales_orders:update', 'crm', 'Update existing sales orders', TRUE, NOW()),
+('perm_crm_sales_orders_delete', 'Delete Sales Orders', 'crm:sales_orders:delete', 'crm', 'Delete sales orders', TRUE, NOW()),
+-- Quotes
+('perm_crm_quotes_view', 'View Quotes', 'crm:quotes:view', 'crm', 'View quotes list', TRUE, NOW()),
+('perm_crm_quotes_read', 'Read Quotes', 'crm:quotes:read', 'crm', 'Read quote details', TRUE, NOW()),
+('perm_crm_quotes_create', 'Create Quotes', 'crm:quotes:create', 'crm', 'Create new quotes', TRUE, NOW()),
+('perm_crm_quotes_update', 'Update Quotes', 'crm:quotes:update', 'crm', 'Update existing quotes', TRUE, NOW()),
+('perm_crm_quotes_delete', 'Delete Quotes', 'crm:quotes:delete', 'crm', 'Delete quotes', TRUE, NOW()),
+-- Contracts
+('perm_crm_contracts_view', 'View Contracts', 'crm:contracts:view', 'crm', 'View contracts list', TRUE, NOW()),
+('perm_crm_contracts_read', 'Read Contracts', 'crm:contracts:read', 'crm', 'Read contract details', TRUE, NOW()),
+('perm_crm_contracts_create', 'Create Contracts', 'crm:contracts:create', 'crm', 'Create new contracts', TRUE, NOW()),
+('perm_crm_contracts_update', 'Update Contracts', 'crm:contracts:update', 'crm', 'Update existing contracts', TRUE, NOW()),
+('perm_crm_contracts_delete', 'Delete Contracts', 'crm:contracts:delete', 'crm', 'Delete contracts', TRUE, NOW()),
+-- Cases
+('perm_crm_cases_view', 'View Cases', 'crm:cases:view', 'crm', 'View cases list', TRUE, NOW()),
+('perm_crm_cases_read', 'Read Cases', 'crm:cases:read', 'crm', 'Read case details', TRUE, NOW()),
+('perm_crm_cases_create', 'Create Cases', 'crm:cases:create', 'crm', 'Create new cases', TRUE, NOW()),
+('perm_crm_cases_update', 'Update Cases', 'crm:cases:update', 'crm', 'Update existing cases', TRUE, NOW()),
+('perm_crm_cases_delete', 'Delete Cases', 'crm:cases:delete', 'crm', 'Delete cases', TRUE, NOW()),
+-- Products
+('perm_crm_products_view', 'View Products', 'crm:products:view', 'crm', 'View products list', TRUE, NOW()),
+('perm_crm_products_read', 'Read Products', 'crm:products:read', 'crm', 'Read product details', TRUE, NOW()),
+('perm_crm_products_create', 'Create Products', 'crm:products:create', 'crm', 'Create new products', TRUE, NOW()),
+('perm_crm_products_update', 'Update Products', 'crm:products:update', 'crm', 'Update existing products', TRUE, NOW()),
+('perm_crm_products_delete', 'Delete Products', 'crm:products:delete', 'crm', 'Delete products', TRUE, NOW()),
+-- Sales Forecasts
+('perm_crm_sales_forecasts_view', 'View Sales Forecasts', 'crm:sales_forecasts:view', 'crm', 'View sales forecasts list', TRUE, NOW()),
+('perm_crm_sales_forecasts_read', 'Read Sales Forecasts', 'crm:sales_forecasts:read', 'crm', 'Read sales forecast details', TRUE, NOW()),
+('perm_crm_sales_forecasts_create', 'Create Sales Forecasts', 'crm:sales_forecasts:create', 'crm', 'Create new sales forecasts', TRUE, NOW()),
+('perm_crm_sales_forecasts_update', 'Update Sales Forecasts', 'crm:sales_forecasts:update', 'crm', 'Update existing sales forecasts', TRUE, NOW()),
+('perm_crm_sales_forecasts_delete', 'Delete Sales Forecasts', 'crm:sales_forecasts:delete', 'crm', 'Delete sales forecasts', TRUE, NOW()),
+-- Shipments
+('perm_crm_shipments_view', 'View Shipments', 'crm:shipments:view', 'crm', 'View shipments list', TRUE, NOW()),
+('perm_crm_shipments_read', 'Read Shipments', 'crm:shipments:read', 'crm', 'Read shipment details', TRUE, NOW()),
+('perm_crm_shipments_create', 'Create Shipments', 'crm:shipments:create', 'crm', 'Create new shipments', TRUE, NOW()),
+('perm_crm_shipments_update', 'Update Shipments', 'crm:shipments:update', 'crm', 'Update existing shipments', TRUE, NOW()),
+('perm_crm_shipments_delete', 'Delete Shipments', 'crm:shipments:delete', 'crm', 'Delete shipments', TRUE, NOW()),
+-- Price Books
+('perm_crm_price_books_view', 'View Price Books', 'crm:price_books:view', 'crm', 'View price books list', TRUE, NOW()),
+('perm_crm_price_books_read', 'Read Price Books', 'crm:price_books:read', 'crm', 'Read price book details', TRUE, NOW()),
+('perm_crm_price_books_create', 'Create Price Books', 'crm:price_books:create', 'crm', 'Create new price books', TRUE, NOW()),
+('perm_crm_price_books_update', 'Update Price Books', 'crm:price_books:update', 'crm', 'Update existing price books', TRUE, NOW()),
+('perm_crm_price_books_delete', 'Delete Price Books', 'crm:price_books:delete', 'crm', 'Delete price books', TRUE, NOW()),
+-- Territories & Partners
+('perm_crm_territories_view', 'View Territories', 'crm:territories:view', 'crm', 'View territories list', TRUE, NOW()),
+('perm_crm_territories_read', 'Read Territories', 'crm:territories:read', 'crm', 'Read territory details', TRUE, NOW()),
+('perm_crm_territories_create', 'Create Territories', 'crm:territories:create', 'crm', 'Create new territories', TRUE, NOW()),
+('perm_crm_territories_update', 'Update Territories', 'crm:territories:update', 'crm', 'Update existing territories', TRUE, NOW()),
+('perm_crm_territories_delete', 'Delete Territories', 'crm:territories:delete', 'crm', 'Delete territories', TRUE, NOW()),
+('perm_crm_partners_view', 'View Partners', 'crm:partners:view', 'crm', 'View partners list', TRUE, NOW()),
+('perm_crm_partners_read', 'Read Partners', 'crm:partners:read', 'crm', 'Read partner details', TRUE, NOW()),
+('perm_crm_partners_create', 'Create Partners', 'crm:partners:create', 'crm', 'Create new partners', TRUE, NOW()),
+('perm_crm_partners_update', 'Update Partners', 'crm:partners:update', 'crm', 'Update existing partners', TRUE, NOW()),
+('perm_crm_partners_delete', 'Delete Partners', 'crm:partners:delete', 'crm', 'Delete partners', TRUE, NOW()),
+-- Lead Scoring & Routing
+('perm_crm_lead_scoring_view', 'View Lead Scoring', 'crm:lead_scoring:view', 'crm', 'View lead scoring rules', TRUE, NOW()),
+('perm_crm_lead_scoring_read', 'Read Lead Scoring', 'crm:lead_scoring:read', 'crm', 'Read lead scoring details', TRUE, NOW()),
+('perm_crm_lead_scoring_create', 'Create Lead Scoring', 'crm:lead_scoring:create', 'crm', 'Create new lead scoring rules', TRUE, NOW()),
+('perm_crm_lead_scoring_update', 'Update Lead Scoring', 'crm:lead_scoring:update', 'crm', 'Update existing lead scoring rules', TRUE, NOW()),
+('perm_crm_lead_scoring_delete', 'Delete Lead Scoring', 'crm:lead_scoring:delete', 'crm', 'Delete lead scoring rules', TRUE, NOW()),
+('perm_crm_lead_routing_view', 'View Lead Routing', 'crm:lead_routing:view', 'crm', 'View lead routing rules', TRUE, NOW()),
+('perm_crm_lead_routing_read', 'Read Lead Routing', 'crm:lead_routing:read', 'crm', 'Read lead routing details', TRUE, NOW()),
+('perm_crm_lead_routing_create', 'Create Lead Routing', 'crm:lead_routing:create', 'crm', 'Create new lead routing rules', TRUE, NOW()),
+('perm_crm_lead_routing_update', 'Update Lead Routing', 'crm:lead_routing:update', 'crm', 'Update existing lead routing rules', TRUE, NOW()),
+('perm_crm_lead_routing_delete', 'Delete Lead Routing', 'crm:lead_routing:delete', 'crm', 'Delete lead routing rules', TRUE, NOW()),
+-- Account & Contact Relationships
+('perm_crm_account_relationships_view', 'View Account Relationships', 'crm:account_relationships:view', 'crm', 'View account relationships', TRUE, NOW()),
+('perm_crm_account_relationships_read', 'Read Account Relationships', 'crm:account_relationships:read', 'crm', 'Read account relationship details', TRUE, NOW()),
+('perm_crm_account_relationships_create', 'Create Account Relationships', 'crm:account_relationships:create', 'crm', 'Create new account relationships', TRUE, NOW()),
+('perm_crm_account_relationships_update', 'Update Account Relationships', 'crm:account_relationships:update', 'crm', 'Update existing account relationships', TRUE, NOW()),
+('perm_crm_account_relationships_delete', 'Delete Account Relationships', 'crm:account_relationships:delete', 'crm', 'Delete account relationships', TRUE, NOW()),
+('perm_crm_contact_relationships_view', 'View Contact Relationships', 'crm:contact_relationships:view', 'crm', 'View contact relationships', TRUE, NOW()),
+('perm_crm_contact_relationships_read', 'Read Contact Relationships', 'crm:contact_relationships:read', 'crm', 'Read contact relationship details', TRUE, NOW()),
+('perm_crm_contact_relationships_create', 'Create Contact Relationships', 'crm:contact_relationships:create', 'crm', 'Create new contact relationships', TRUE, NOW()),
+('perm_crm_contact_relationships_update', 'Update Contact Relationships', 'crm:contact_relationships:update', 'crm', 'Update existing contact relationships', TRUE, NOW()),
+('perm_crm_contact_relationships_delete', 'Delete Contact Relationships', 'crm:contact_relationships:delete', 'crm', 'Delete contact relationships', TRUE, NOW()),
+-- Sales Processes
+('perm_crm_sales_processes_view', 'View Sales Processes', 'crm:sales_processes:view', 'crm', 'View sales processes list', TRUE, NOW()),
+('perm_crm_sales_processes_read', 'Read Sales Processes', 'crm:sales_processes:read', 'crm', 'Read sales process details', TRUE, NOW()),
+('perm_crm_sales_processes_create', 'Create Sales Processes', 'crm:sales_processes:create', 'crm', 'Create new sales processes', TRUE, NOW()),
+('perm_crm_sales_processes_update', 'Update Sales Processes', 'crm:sales_processes:update', 'crm', 'Update existing sales processes', TRUE, NOW()),
+('perm_crm_sales_processes_delete', 'Delete Sales Processes', 'crm:sales_processes:delete', 'crm', 'Delete sales processes', TRUE, NOW()),
+-- CRM Analytics
+('perm_crm_analytics_view', 'View CRM Analytics', 'crm:analytics:view', 'crm', 'View CRM analytics and reports', TRUE, NOW()),
+('perm_crm_analytics_read', 'Read CRM Analytics', 'crm:analytics:read', 'crm', 'Read CRM analytics details', TRUE, NOW()),
+('perm_crm_analytics_create', 'Create CRM Analytics', 'crm:analytics:create', 'crm', 'Create new CRM analytics reports', TRUE, NOW()),
+('perm_crm_analytics_update', 'Update CRM Analytics', 'crm:analytics:update', 'crm', 'Update existing CRM analytics', TRUE, NOW()),
+('perm_crm_analytics_delete', 'Delete CRM Analytics', 'crm:analytics:delete', 'crm', 'Delete CRM analytics', TRUE, NOW()),
+-- Social CRM
+('perm_crm_social_view', 'View Social CRM', 'crm:social:view', 'crm', 'View social CRM profiles', TRUE, NOW()),
+('perm_crm_social_read', 'Read Social CRM', 'crm:social:read', 'crm', 'Read social CRM details', TRUE, NOW()),
+('perm_crm_social_create', 'Create Social CRM', 'crm:social:create', 'crm', 'Create new social CRM profiles', TRUE, NOW()),
+('perm_crm_social_update', 'Update Social CRM', 'crm:social:update', 'crm', 'Update existing social CRM', TRUE, NOW()),
+('perm_crm_social_delete', 'Delete Social CRM', 'crm:social:delete', 'crm', 'Delete social CRM profiles', TRUE, NOW()),
+
+-- ==================== HRMS CORE MODULE ====================
 ('perm_hrms_view', 'View HRMS', 'hrms:view', 'hrms', 'View HRMS module and basic data', TRUE, NOW()),
 ('perm_hrms_read', 'Read HRMS Data', 'hrms:read', 'hrms', 'Read all HRMS data', TRUE, NOW()),
+-- Employees
 ('perm_hrms_employees_view', 'View Employees', 'hrms:employees:view', 'hrms', 'View employees list', TRUE, NOW()),
 ('perm_hrms_employees_read', 'Read Employees', 'hrms:employees:read', 'hrms', 'Read employee details', TRUE, NOW()),
 ('perm_hrms_employees_create', 'Create Employees', 'hrms:employees:create', 'hrms', 'Create new employees', TRUE, NOW()),
 ('perm_hrms_employees_update', 'Update Employees', 'hrms:employees:update', 'hrms', 'Update existing employees', TRUE, NOW()),
+('perm_hrms_employees_delete', 'Delete Employees', 'hrms:employees:delete', 'hrms', 'Delete employees', TRUE, NOW()),
+-- Departments
 ('perm_hrms_departments_view', 'View Departments', 'hrms:departments:view', 'hrms', 'View departments list', TRUE, NOW()),
 ('perm_hrms_departments_read', 'Read Departments', 'hrms:departments:read', 'hrms', 'Read department details', TRUE, NOW()),
+('perm_hrms_departments_create', 'Create Departments', 'hrms:departments:create', 'hrms', 'Create new departments', TRUE, NOW()),
+('perm_hrms_departments_update', 'Update Departments', 'hrms:departments:update', 'hrms', 'Update existing departments', TRUE, NOW()),
+('perm_hrms_departments_delete', 'Delete Departments', 'hrms:departments:delete', 'hrms', 'Delete departments', TRUE, NOW()),
+-- Designations
+('perm_hrms_designations_view', 'View Designations', 'hrms:designations:view', 'hrms', 'View designations list', TRUE, NOW()),
+('perm_hrms_designations_read', 'Read Designations', 'hrms:designations:read', 'hrms', 'Read designation details', TRUE, NOW()),
+('perm_hrms_designations_create', 'Create Designations', 'hrms:designations:create', 'hrms', 'Create new designations', TRUE, NOW()),
+('perm_hrms_designations_update', 'Update Designations', 'hrms:designations:update', 'hrms', 'Update existing designations', TRUE, NOW()),
+('perm_hrms_designations_delete', 'Delete Designations', 'hrms:designations:delete', 'hrms', 'Delete designations', TRUE, NOW()),
+-- Attendance
 ('perm_hrms_attendance_view', 'View Attendance', 'hrms:attendance:view', 'hrms', 'View attendance records', TRUE, NOW()),
 ('perm_hrms_attendance_read', 'Read Attendance', 'hrms:attendance:read', 'hrms', 'Read attendance details', TRUE, NOW()),
+('perm_hrms_attendance_create', 'Create Attendance', 'hrms:attendance:create', 'hrms', 'Create new attendance records', TRUE, NOW()),
+('perm_hrms_attendance_update', 'Update Attendance', 'hrms:attendance:update', 'hrms', 'Update existing attendance records', TRUE, NOW()),
+('perm_hrms_attendance_delete', 'Delete Attendance', 'hrms:attendance:delete', 'hrms', 'Delete attendance records', TRUE, NOW()),
+-- Leave
 ('perm_hrms_leave_view', 'View Leave Requests', 'hrms:leave:view', 'hrms', 'View leave requests', TRUE, NOW()),
 ('perm_hrms_leave_read', 'Read Leave Requests', 'hrms:leave:read', 'hrms', 'Read leave request details', TRUE, NOW()),
+('perm_hrms_leave_create', 'Create Leave Requests', 'hrms:leave:create', 'hrms', 'Create new leave requests', TRUE, NOW()),
+('perm_hrms_leave_update', 'Update Leave Requests', 'hrms:leave:update', 'hrms', 'Update existing leave requests', TRUE, NOW()),
+('perm_hrms_leave_delete', 'Delete Leave Requests', 'hrms:leave:delete', 'hrms', 'Delete leave requests', TRUE, NOW()),
 ('perm_hrms_leave_config', 'Manage Leave Configuration', 'hrms:leave:config', 'hrms', 'Configure leave settings and types', TRUE, NOW()),
+-- Payroll
 ('perm_hrms_payroll_view', 'View Payroll', 'hrms:payroll:view', 'hrms', 'View payroll records', TRUE, NOW()),
 ('perm_hrms_payroll_read', 'Read Payroll', 'hrms:payroll:read', 'hrms', 'Read payroll details', TRUE, NOW()),
+('perm_hrms_payroll_create', 'Create Payroll', 'hrms:payroll:create', 'hrms', 'Create new payroll records', TRUE, NOW()),
+('perm_hrms_payroll_update', 'Update Payroll', 'hrms:payroll:update', 'hrms', 'Update existing payroll records', TRUE, NOW()),
+('perm_hrms_payroll_delete', 'Delete Payroll', 'hrms:payroll:delete', 'hrms', 'Delete payroll records', TRUE, NOW()),
+('perm_hrms_payroll_config', 'Manage Payroll Configuration', 'hrms:payroll:config', 'hrms', 'Configure payroll settings', TRUE, NOW()),
 
--- Admin Module Permissions
+-- ==================== HRMS ADVANCED MODULE ====================
+-- Job Requisitions
+('perm_hrms_job_requisitions_view', 'View Job Requisitions', 'hrms:job_requisitions:view', 'hrms', 'View job requisitions list', TRUE, NOW()),
+('perm_hrms_job_requisitions_read', 'Read Job Requisitions', 'hrms:job_requisitions:read', 'hrms', 'Read job requisition details', TRUE, NOW()),
+('perm_hrms_job_requisitions_create', 'Create Job Requisitions', 'hrms:job_requisitions:create', 'hrms', 'Create new job requisitions', TRUE, NOW()),
+('perm_hrms_job_requisitions_update', 'Update Job Requisitions', 'hrms:job_requisitions:update', 'hrms', 'Update existing job requisitions', TRUE, NOW()),
+('perm_hrms_job_requisitions_delete', 'Delete Job Requisitions', 'hrms:job_requisitions:delete', 'hrms', 'Delete job requisitions', TRUE, NOW()),
+-- Recruitment (Job Postings, Candidates, Applications, Interviews)
+('perm_hrms_recruitment_view', 'View Recruitment', 'hrms:recruitment:view', 'hrms', 'View recruitment data', TRUE, NOW()),
+('perm_hrms_recruitment_read', 'Read Recruitment', 'hrms:recruitment:read', 'hrms', 'Read recruitment details', TRUE, NOW()),
+('perm_hrms_recruitment_create', 'Create Recruitment', 'hrms:recruitment:create', 'hrms', 'Create new recruitment records', TRUE, NOW()),
+('perm_hrms_recruitment_update', 'Update Recruitment', 'hrms:recruitment:update', 'hrms', 'Update existing recruitment records', TRUE, NOW()),
+('perm_hrms_recruitment_delete', 'Delete Recruitment', 'hrms:recruitment:delete', 'hrms', 'Delete recruitment records', TRUE, NOW()),
+-- Onboarding & Offboarding
+('perm_hrms_onboarding_view', 'View Onboarding', 'hrms:onboarding:view', 'hrms', 'View onboarding data', TRUE, NOW()),
+('perm_hrms_onboarding_read', 'Read Onboarding', 'hrms:onboarding:read', 'hrms', 'Read onboarding details', TRUE, NOW()),
+('perm_hrms_onboarding_create', 'Create Onboarding', 'hrms:onboarding:create', 'hrms', 'Create new onboarding records', TRUE, NOW()),
+('perm_hrms_onboarding_update', 'Update Onboarding', 'hrms:onboarding:update', 'hrms', 'Update existing onboarding records', TRUE, NOW()),
+('perm_hrms_onboarding_delete', 'Delete Onboarding', 'hrms:onboarding:delete', 'hrms', 'Delete onboarding records', TRUE, NOW()),
+('perm_hrms_offboarding_view', 'View Offboarding', 'hrms:offboarding:view', 'hrms', 'View offboarding data', TRUE, NOW()),
+('perm_hrms_offboarding_read', 'Read Offboarding', 'hrms:offboarding:read', 'hrms', 'Read offboarding details', TRUE, NOW()),
+('perm_hrms_offboarding_create', 'Create Offboarding', 'hrms:offboarding:create', 'hrms', 'Create new offboarding records', TRUE, NOW()),
+('perm_hrms_offboarding_update', 'Update Offboarding', 'hrms:offboarding:update', 'hrms', 'Update existing offboarding records', TRUE, NOW()),
+('perm_hrms_offboarding_delete', 'Delete Offboarding', 'hrms:offboarding:delete', 'hrms', 'Delete offboarding records', TRUE, NOW()),
+-- Performance & Goals
+('perm_hrms_performance_view', 'View Performance', 'hrms:performance:view', 'hrms', 'View performance reviews', TRUE, NOW()),
+('perm_hrms_performance_read', 'Read Performance', 'hrms:performance:read', 'hrms', 'Read performance details', TRUE, NOW()),
+('perm_hrms_performance_create', 'Create Performance', 'hrms:performance:create', 'hrms', 'Create new performance reviews', TRUE, NOW()),
+('perm_hrms_performance_update', 'Update Performance', 'hrms:performance:update', 'hrms', 'Update existing performance reviews', TRUE, NOW()),
+('perm_hrms_performance_delete', 'Delete Performance', 'hrms:performance:delete', 'hrms', 'Delete performance reviews', TRUE, NOW()),
+('perm_hrms_goals_view', 'View Goals', 'hrms:goals:view', 'hrms', 'View goals', TRUE, NOW()),
+('perm_hrms_goals_read', 'Read Goals', 'hrms:goals:read', 'hrms', 'Read goal details', TRUE, NOW()),
+('perm_hrms_goals_create', 'Create Goals', 'hrms:goals:create', 'hrms', 'Create new goals', TRUE, NOW()),
+('perm_hrms_goals_update', 'Update Goals', 'hrms:goals:update', 'hrms', 'Update existing goals', TRUE, NOW()),
+('perm_hrms_goals_delete', 'Delete Goals', 'hrms:goals:delete', 'hrms', 'Delete goals', TRUE, NOW()),
+-- Learning Management
+('perm_hrms_learning_view', 'View Learning', 'hrms:learning:view', 'hrms', 'View learning courses and enrollments', TRUE, NOW()),
+('perm_hrms_learning_read', 'Read Learning', 'hrms:learning:read', 'hrms', 'Read learning details', TRUE, NOW()),
+('perm_hrms_learning_create', 'Create Learning', 'hrms:learning:create', 'hrms', 'Create new learning courses', TRUE, NOW()),
+('perm_hrms_learning_update', 'Update Learning', 'hrms:learning:update', 'hrms', 'Update existing learning courses', TRUE, NOW()),
+('perm_hrms_learning_delete', 'Delete Learning', 'hrms:learning:delete', 'hrms', 'Delete learning courses', TRUE, NOW()),
+-- Succession & Development
+('perm_hrms_succession_view', 'View Succession', 'hrms:succession:view', 'hrms', 'View succession plans', TRUE, NOW()),
+('perm_hrms_succession_read', 'Read Succession', 'hrms:succession:read', 'hrms', 'Read succession plan details', TRUE, NOW()),
+('perm_hrms_succession_create', 'Create Succession', 'hrms:succession:create', 'hrms', 'Create new succession plans', TRUE, NOW()),
+('perm_hrms_succession_update', 'Update Succession', 'hrms:succession:update', 'hrms', 'Update existing succession plans', TRUE, NOW()),
+('perm_hrms_succession_delete', 'Delete Succession', 'hrms:succession:delete', 'hrms', 'Delete succession plans', TRUE, NOW()),
+('perm_hrms_development_view', 'View Development', 'hrms:development:view', 'hrms', 'View development plans', TRUE, NOW()),
+('perm_hrms_development_read', 'Read Development', 'hrms:development:read', 'hrms', 'Read development plan details', TRUE, NOW()),
+('perm_hrms_development_create', 'Create Development', 'hrms:development:create', 'hrms', 'Create new development plans', TRUE, NOW()),
+('perm_hrms_development_update', 'Update Development', 'hrms:development:update', 'hrms', 'Update existing development plans', TRUE, NOW()),
+('perm_hrms_development_delete', 'Delete Development', 'hrms:development:delete', 'hrms', 'Delete development plans', TRUE, NOW()),
+-- Compensation
+('perm_hrms_compensation_view', 'View Compensation', 'hrms:compensation:view', 'hrms', 'View compensation plans', TRUE, NOW()),
+('perm_hrms_compensation_read', 'Read Compensation', 'hrms:compensation:read', 'hrms', 'Read compensation details', TRUE, NOW()),
+('perm_hrms_compensation_create', 'Create Compensation', 'hrms:compensation:create', 'hrms', 'Create new compensation plans', TRUE, NOW()),
+('perm_hrms_compensation_update', 'Update Compensation', 'hrms:compensation:update', 'hrms', 'Update existing compensation plans', TRUE, NOW()),
+('perm_hrms_compensation_delete', 'Delete Compensation', 'hrms:compensation:delete', 'hrms', 'Delete compensation plans', TRUE, NOW()),
+-- Time Tracking
+('perm_hrms_time_tracking_view', 'View Time Tracking', 'hrms:time_tracking:view', 'hrms', 'View time tracking records', TRUE, NOW()),
+('perm_hrms_time_tracking_read', 'Read Time Tracking', 'hrms:time_tracking:read', 'hrms', 'Read time tracking details', TRUE, NOW()),
+('perm_hrms_time_tracking_create', 'Create Time Tracking', 'hrms:time_tracking:create', 'hrms', 'Create new time tracking records', TRUE, NOW()),
+('perm_hrms_time_tracking_update', 'Update Time Tracking', 'hrms:time_tracking:update', 'hrms', 'Update existing time tracking records', TRUE, NOW()),
+('perm_hrms_time_tracking_delete', 'Delete Time Tracking', 'hrms:time_tracking:delete', 'hrms', 'Delete time tracking records', TRUE, NOW()),
+-- Organizational Management
+('perm_hrms_organizational_view', 'View Organizational', 'hrms:organizational:view', 'hrms', 'View organizational structure', TRUE, NOW()),
+('perm_hrms_organizational_read', 'Read Organizational', 'hrms:organizational:read', 'hrms', 'Read organizational details', TRUE, NOW()),
+('perm_hrms_organizational_create', 'Create Organizational', 'hrms:organizational:create', 'hrms', 'Create new organizational units', TRUE, NOW()),
+('perm_hrms_organizational_update', 'Update Organizational', 'hrms:organizational:update', 'hrms', 'Update existing organizational units', TRUE, NOW()),
+('perm_hrms_organizational_delete', 'Delete Organizational', 'hrms:organizational:delete', 'hrms', 'Delete organizational units', TRUE, NOW()),
+
+-- ==================== HRMS EXTENDED MODULE ====================
+-- Workforce Planning
+('perm_hrms_workforce_planning_view', 'View Workforce Planning', 'hrms:workforce_planning:view', 'hrms', 'View workforce plans', TRUE, NOW()),
+('perm_hrms_workforce_planning_read', 'Read Workforce Planning', 'hrms:workforce_planning:read', 'hrms', 'Read workforce plan details', TRUE, NOW()),
+('perm_hrms_workforce_planning_create', 'Create Workforce Planning', 'hrms:workforce_planning:create', 'hrms', 'Create new workforce plans', TRUE, NOW()),
+('perm_hrms_workforce_planning_update', 'Update Workforce Planning', 'hrms:workforce_planning:update', 'hrms', 'Update existing workforce plans', TRUE, NOW()),
+('perm_hrms_workforce_planning_delete', 'Delete Workforce Planning', 'hrms:workforce_planning:delete', 'hrms', 'Delete workforce plans', TRUE, NOW()),
+-- People Analytics
+('perm_hrms_people_analytics_view', 'View People Analytics', 'hrms:people_analytics:view', 'hrms', 'View people analytics reports', TRUE, NOW()),
+('perm_hrms_people_analytics_read', 'Read People Analytics', 'hrms:people_analytics:read', 'hrms', 'Read people analytics details', TRUE, NOW()),
+('perm_hrms_people_analytics_create', 'Create People Analytics', 'hrms:people_analytics:create', 'hrms', 'Create new people analytics reports', TRUE, NOW()),
+('perm_hrms_people_analytics_update', 'Update People Analytics', 'hrms:people_analytics:update', 'hrms', 'Update existing people analytics', TRUE, NOW()),
+('perm_hrms_people_analytics_delete', 'Delete People Analytics', 'hrms:people_analytics:delete', 'hrms', 'Delete people analytics reports', TRUE, NOW()),
+-- Employee Journeys
+('perm_hrms_employee_journeys_view', 'View Employee Journeys', 'hrms:employee_journeys:view', 'hrms', 'View employee journeys', TRUE, NOW()),
+('perm_hrms_employee_journeys_read', 'Read Employee Journeys', 'hrms:employee_journeys:read', 'hrms', 'Read employee journey details', TRUE, NOW()),
+('perm_hrms_employee_journeys_create', 'Create Employee Journeys', 'hrms:employee_journeys:create', 'hrms', 'Create new employee journeys', TRUE, NOW()),
+('perm_hrms_employee_journeys_update', 'Update Employee Journeys', 'hrms:employee_journeys:update', 'hrms', 'Update existing employee journeys', TRUE, NOW()),
+('perm_hrms_employee_journeys_delete', 'Delete Employee Journeys', 'hrms:employee_journeys:delete', 'hrms', 'Delete employee journeys', TRUE, NOW()),
+-- Knowledge Base
+('perm_hrms_knowledge_base_view', 'View Knowledge Base', 'hrms:knowledge_base:view', 'hrms', 'View knowledge base articles', TRUE, NOW()),
+('perm_hrms_knowledge_base_read', 'Read Knowledge Base', 'hrms:knowledge_base:read', 'hrms', 'Read knowledge base details', TRUE, NOW()),
+('perm_hrms_knowledge_base_create', 'Create Knowledge Base', 'hrms:knowledge_base:create', 'hrms', 'Create new knowledge base articles', TRUE, NOW()),
+('perm_hrms_knowledge_base_update', 'Update Knowledge Base', 'hrms:knowledge_base:update', 'hrms', 'Update existing knowledge base articles', TRUE, NOW()),
+('perm_hrms_knowledge_base_delete', 'Delete Knowledge Base', 'hrms:knowledge_base:delete', 'hrms', 'Delete knowledge base articles', TRUE, NOW()),
+-- Contingent Workforce
+('perm_hrms_contingent_view', 'View Contingent Workforce', 'hrms:contingent:view', 'hrms', 'View contingent workers', TRUE, NOW()),
+('perm_hrms_contingent_read', 'Read Contingent Workforce', 'hrms:contingent:read', 'hrms', 'Read contingent worker details', TRUE, NOW()),
+('perm_hrms_contingent_create', 'Create Contingent Workforce', 'hrms:contingent:create', 'hrms', 'Create new contingent workers', TRUE, NOW()),
+('perm_hrms_contingent_update', 'Update Contingent Workforce', 'hrms:contingent:update', 'hrms', 'Update existing contingent workers', TRUE, NOW()),
+('perm_hrms_contingent_delete', 'Delete Contingent Workforce', 'hrms:contingent:delete', 'hrms', 'Delete contingent workers', TRUE, NOW()),
+
+-- ==================== ADMIN MODULE ====================
+-- Users
 ('perm_admin_users_view', 'View Users', 'admin:users:view', 'admin', 'View users list', TRUE, NOW()),
 ('perm_admin_users_read', 'Read Users', 'admin:users:read', 'admin', 'Read user details', TRUE, NOW()),
 ('perm_admin_users_create', 'Create Users', 'admin:users:create', 'admin', 'Create new users', TRUE, NOW()),
 ('perm_admin_users_update', 'Update Users', 'admin:users:update', 'admin', 'Update existing users', TRUE, NOW()),
+('perm_admin_users_delete', 'Delete Users', 'admin:users:delete', 'admin', 'Delete users', TRUE, NOW()),
+-- Roles
 ('perm_admin_roles_view', 'View Roles', 'admin:roles:view', 'admin', 'View roles list', TRUE, NOW()),
 ('perm_admin_roles_read', 'Read Roles', 'admin:roles:read', 'admin', 'Read role details', TRUE, NOW()),
+('perm_admin_roles_create', 'Create Roles', 'admin:roles:create', 'admin', 'Create new roles', TRUE, NOW()),
+('perm_admin_roles_update', 'Update Roles', 'admin:roles:update', 'admin', 'Update existing roles', TRUE, NOW()),
+('perm_admin_roles_delete', 'Delete Roles', 'admin:roles:delete', 'admin', 'Delete roles', TRUE, NOW()),
+-- Permissions
 ('perm_admin_permissions_view', 'View Permissions', 'admin:permissions:view', 'admin', 'View permissions list', TRUE, NOW()),
 ('perm_admin_permissions_read', 'Read Permissions', 'admin:permissions:read', 'admin', 'Read permission details', TRUE, NOW()),
+('perm_admin_permissions_create', 'Create Permissions', 'admin:permissions:create', 'admin', 'Create new permissions', TRUE, NOW()),
+('perm_admin_permissions_update', 'Update Permissions', 'admin:permissions:update', 'admin', 'Update existing permissions', TRUE, NOW()),
+('perm_admin_permissions_delete', 'Delete Permissions', 'admin:permissions:delete', 'admin', 'Delete permissions', TRUE, NOW()),
+-- Companies
 ('perm_admin_companies_view', 'View Companies', 'admin:companies:view', 'admin', 'View companies list', TRUE, NOW()),
 ('perm_admin_companies_read', 'Read Companies', 'admin:companies:read', 'admin', 'Read company details', TRUE, NOW()),
+('perm_admin_companies_create', 'Create Companies', 'admin:companies:create', 'admin', 'Create new companies', TRUE, NOW()),
+('perm_admin_companies_update', 'Update Companies', 'admin:companies:update', 'admin', 'Update existing companies', TRUE, NOW()),
+('perm_admin_companies_delete', 'Delete Companies', 'admin:companies:delete', 'admin', 'Delete companies', TRUE, NOW()),
+-- Notifications
 ('perm_admin_notifications_view', 'View Notifications', 'admin:notifications:view', 'admin', 'View notifications', TRUE, NOW()),
+('perm_admin_notifications_read', 'Read Notifications', 'admin:notifications:read', 'admin', 'Read notification details', TRUE, NOW()),
+('perm_admin_notifications_create', 'Create Notifications', 'admin:notifications:create', 'admin', 'Create new notifications', TRUE, NOW()),
+('perm_admin_notifications_update', 'Update Notifications', 'admin:notifications:update', 'admin', 'Update existing notifications', TRUE, NOW()),
+('perm_admin_notifications_delete', 'Delete Notifications', 'admin:notifications:delete', 'admin', 'Delete notifications', TRUE, NOW()),
+-- Import/Export
 ('perm_admin_import_view', 'View Import', 'admin:import:view', 'admin', 'Access import functionality', TRUE, NOW()),
+('perm_admin_import_create', 'Create Import', 'admin:import:create', 'admin', 'Perform data imports', TRUE, NOW()),
 ('perm_admin_export_view', 'View Export', 'admin:export:view', 'admin', 'Access export functionality', TRUE, NOW()),
+('perm_admin_export_create', 'Create Export', 'admin:export:create', 'admin', 'Perform data exports', TRUE, NOW()),
+-- Settings
 ('perm_admin_settings_view', 'View Settings', 'admin:settings:view', 'admin', 'View settings page', TRUE, NOW()),
 ('perm_admin_settings_read', 'Read Settings', 'admin:settings:read', 'admin', 'Read settings', TRUE, NOW()),
+('perm_admin_settings_update', 'Update Settings', 'admin:settings:update', 'admin', 'Update settings', TRUE, NOW()),
+-- API Keys
+('perm_admin_api_keys_view', 'View API Keys', 'admin:api_keys:view', 'admin', 'View API keys', TRUE, NOW()),
+('perm_admin_api_keys_read', 'Read API Keys', 'admin:api_keys:read', 'admin', 'Read API key details', TRUE, NOW()),
+('perm_admin_api_keys_create', 'Create API Keys', 'admin:api_keys:create', 'admin', 'Create new API keys', TRUE, NOW()),
+('perm_admin_api_keys_update', 'Update API Keys', 'admin:api_keys:update', 'admin', 'Update existing API keys', TRUE, NOW()),
+('perm_admin_api_keys_delete', 'Delete API Keys', 'admin:api_keys:delete', 'admin', 'Delete API keys', TRUE, NOW()),
 
--- Kanban Module Permissions
+-- ==================== OTHER MODULES ====================
+-- Currency
+('perm_currency_view', 'View Currency', 'currency:view', 'currency', 'View currency settings', TRUE, NOW()),
+('perm_currency_read', 'Read Currency', 'currency:read', 'currency', 'Read currency details', TRUE, NOW()),
+('perm_currency_create', 'Create Currency', 'currency:create', 'currency', 'Create new currencies', TRUE, NOW()),
+('perm_currency_update', 'Update Currency', 'currency:update', 'currency', 'Update existing currencies', TRUE, NOW()),
+('perm_currency_delete', 'Delete Currency', 'currency:delete', 'currency', 'Delete currencies', TRUE, NOW()),
+-- Dashboards
+('perm_dashboards_view', 'View Dashboards', 'dashboards:view', 'dashboards', 'View dashboards', TRUE, NOW()),
+('perm_dashboards_read', 'Read Dashboards', 'dashboards:read', 'dashboards', 'Read dashboard details', TRUE, NOW()),
+('perm_dashboards_create', 'Create Dashboards', 'dashboards:create', 'dashboards', 'Create new dashboards', TRUE, NOW()),
+('perm_dashboards_update', 'Update Dashboards', 'dashboards:update', 'dashboards', 'Update existing dashboards', TRUE, NOW()),
+('perm_dashboards_delete', 'Delete Dashboards', 'dashboards:delete', 'dashboards', 'Delete dashboards', TRUE, NOW()),
+-- Kanban
 ('perm_kanban_view', 'View Kanban', 'kanban:view', 'kanban', 'View kanban boards', TRUE, NOW()),
-('perm_kanban_read', 'Read Kanban', 'kanban:read', 'kanban', 'Read kanban board details', TRUE, NOW())
+('perm_kanban_read', 'Read Kanban', 'kanban:read', 'kanban', 'Read kanban board details', TRUE, NOW()),
+('perm_kanban_create', 'Create Kanban', 'kanban:create', 'kanban', 'Create new kanban boards', TRUE, NOW()),
+('perm_kanban_update', 'Update Kanban', 'kanban:update', 'kanban', 'Update existing kanban boards', TRUE, NOW()),
+('perm_kanban_delete', 'Delete Kanban', 'kanban:delete', 'kanban', 'Delete kanban boards', TRUE, NOW()),
+-- Payments
+('perm_payments_view', 'View Payments', 'payments:view', 'payments', 'View payment records', TRUE, NOW()),
+('perm_payments_read', 'Read Payments', 'payments:read', 'payments', 'Read payment details', TRUE, NOW()),
+('perm_payments_create', 'Create Payments', 'payments:create', 'payments', 'Create new payment records', TRUE, NOW()),
+('perm_payments_update', 'Update Payments', 'payments:update', 'payments', 'Update existing payment records', TRUE, NOW()),
+('perm_payments_delete', 'Delete Payments', 'payments:delete', 'payments', 'Delete payment records', TRUE, NOW()),
+-- Master Data
+('perm_master_data_view', 'View Master Data', 'master_data:view', 'master_data', 'View master data', TRUE, NOW()),
+('perm_master_data_read', 'Read Master Data', 'master_data:read', 'master_data', 'Read master data details', TRUE, NOW()),
+('perm_master_data_create', 'Create Master Data', 'master_data:create', 'master_data', 'Create new master data', TRUE, NOW()),
+('perm_master_data_update', 'Update Master Data', 'master_data:update', 'master_data', 'Update existing master data', TRUE, NOW()),
+('perm_master_data_delete', 'Delete Master Data', 'master_data:delete', 'master_data', 'Delete master data', TRUE, NOW()),
+-- Edit Logs
+('perm_edit_logs_view', 'View Edit Logs', 'edit_logs:view', 'edit_logs', 'View edit logs', TRUE, NOW()),
+('perm_edit_logs_read', 'Read Edit Logs', 'edit_logs:read', 'edit_logs', 'Read edit log details', TRUE, NOW()),
+-- Two-Factor Authentication
+('perm_two_factor_view', 'View Two-Factor', 'two_factor:view', 'two_factor', 'View two-factor settings', TRUE, NOW()),
+('perm_two_factor_read', 'Read Two-Factor', 'two_factor:read', 'two_factor', 'Read two-factor details', TRUE, NOW()),
+('perm_two_factor_create', 'Create Two-Factor', 'two_factor:create', 'two_factor', 'Enable two-factor authentication', TRUE, NOW()),
+('perm_two_factor_update', 'Update Two-Factor', 'two_factor:update', 'two_factor', 'Update two-factor settings', TRUE, NOW()),
+('perm_two_factor_delete', 'Delete Two-Factor', 'two_factor:delete', 'two_factor', 'Disable two-factor authentication', TRUE, NOW()),
+-- Sessions
+('perm_sessions_view', 'View Sessions', 'sessions:view', 'sessions', 'View active sessions', TRUE, NOW()),
+('perm_sessions_read', 'Read Sessions', 'sessions:read', 'sessions', 'Read session details', TRUE, NOW()),
+('perm_sessions_delete', 'Delete Sessions', 'sessions:delete', 'sessions', 'Revoke sessions', TRUE, NOW())
 ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `description` = VALUES(`description`);
 
 -- ==================== SAMPLE COMPANY ADMIN PERMISSIONS ====================
