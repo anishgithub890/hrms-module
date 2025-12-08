@@ -339,6 +339,12 @@ INSERT INTO `permissions` (`id`, `name`, `slug`, `module`, `description`, `creat
 ('perm_crm_partners_create', 'Create Partners', 'crm:partners:create', 'crm', 'Create new partners', TRUE, NOW()),
 ('perm_crm_partners_update', 'Update Partners', 'crm:partners:update', 'crm', 'Update existing partners', TRUE, NOW()),
 ('perm_crm_partners_delete', 'Delete Partners', 'crm:partners:delete', 'crm', 'Delete partners', TRUE, NOW()),
+-- Partner Referrals
+('perm_crm_partner_referrals_view', 'View Partner Referrals', 'crm:partner_referrals:view', 'crm', 'View partner referrals list', TRUE, NOW()),
+('perm_crm_partner_referrals_read', 'Read Partner Referrals', 'crm:partner_referrals:read', 'crm', 'Read partner referral details', TRUE, NOW()),
+('perm_crm_partner_referrals_create', 'Create Partner Referrals', 'crm:partner_referrals:create', 'crm', 'Create new partner referrals', TRUE, NOW()),
+('perm_crm_partner_referrals_update', 'Update Partner Referrals', 'crm:partner_referrals:update', 'crm', 'Update existing partner referrals', TRUE, NOW()),
+('perm_crm_partner_referrals_delete', 'Delete Partner Referrals', 'crm:partner_referrals:delete', 'crm', 'Delete partner referrals', TRUE, NOW()),
 -- Lead Scoring & Routing
 ('perm_crm_lead_scoring_view', 'View Lead Scoring', 'crm:lead_scoring:view', 'crm', 'View lead scoring rules', TRUE, NOW()),
 ('perm_crm_lead_scoring_read', 'Read Lead Scoring', 'crm:lead_scoring:read', 'crm', 'Read lead scoring details', TRUE, NOW()),
