@@ -304,7 +304,7 @@ export function DataTable<T extends { id: string }>({
                   }
 
                   return (
-                    <PaginationItem key={page}>
+                    <PaginationItem key={`page-${index}-${page}`}>
                       <PaginationLink
                         href="#"
                         onClick={(e) => {
