@@ -1314,6 +1314,51 @@ export class AdvancedHRMSService {
     return { courses, total };
   }
 
+  async getCourseById(id: string, companyId: string) {
+    const course = await prisma.course.findFirst({
+      where: { id, companyId },
+      include: {
+        createdBy: { select: { id: true, firstName: true, lastName: true, email: true } },
+        _count: { select: { modules: true, enrollments: true, certificates: true } },
+      },
+    });
+    if (!course) throw new AppError('Course not found', 404);
+    return course;
+  }
+
+  async updateCourse(id: string, companyId: string, data: any) {
+    await this.getCourseById(id, companyId); // Verify course exists
+    const updated = await prisma.course.update({
+      where: { id },
+      data: {
+        title: data.title,
+        description: data.description,
+        category: data.category,
+        level: data.level,
+        duration: data.duration,
+        language: data.language,
+        thumbnailUrl: data.thumbnailUrl,
+        isPublished: data.isPublished,
+        isMandatory: data.isMandatory,
+        passingScore: data.passingScore,
+        maxAttempts: data.maxAttempts,
+      },
+      include: {
+        createdBy: { select: { id: true, firstName: true, lastName: true, email: true } },
+        _count: { select: { modules: true, enrollments: true, certificates: true } },
+      },
+    });
+    WebhookService.emit('course.updated', 'course', id, companyId, updated);
+    return updated;
+  }
+
+  async deleteCourse(id: string, companyId: string) {
+    await this.getCourseById(id, companyId); // Verify course exists
+    await prisma.course.delete({ where: { id } });
+    WebhookService.emit('course.deleted', 'course', id, companyId, { id });
+    return { message: 'Course deleted successfully' };
+  }
+
   async enrollEmployee(data: {
     courseId: string;
     employeeId: string;
@@ -1378,6 +1423,44 @@ export class AdvancedHRMSService {
     ]);
 
     return { enrollments, total };
+  }
+
+  async getEnrollmentById(id: string, companyId: string) {
+    const enrollment = await prisma.enrollment.findFirst({
+      where: { id, companyId },
+      include: {
+        course: { select: { id: true, title: true } },
+        employee: { select: { id: true, firstName: true, lastName: true, email: true } },
+      },
+    });
+    if (!enrollment) throw new AppError('Enrollment not found', 404);
+    return enrollment;
+  }
+
+  async updateEnrollment(id: string, companyId: string, data: any) {
+    await this.getEnrollmentById(id, companyId); // Verify enrollment exists
+    const updated = await prisma.enrollment.update({
+      where: { id },
+      data: {
+        status: data.status,
+        progress: data.progress,
+        attempts: data.attempts,
+        completedAt: data.status === 'completed' && !data.completedAt ? new Date() : data.completedAt,
+      },
+      include: {
+        course: { select: { id: true, title: true } },
+        employee: { select: { id: true, firstName: true, lastName: true, email: true } },
+      },
+    });
+    WebhookService.emit('enrollment.updated', 'enrollment', id, companyId, updated);
+    return updated;
+  }
+
+  async deleteEnrollment(id: string, companyId: string) {
+    await this.getEnrollmentById(id, companyId); // Verify enrollment exists
+    await prisma.enrollment.delete({ where: { id } });
+    WebhookService.emit('enrollment.deleted', 'enrollment', id, companyId, { id });
+    return { message: 'Enrollment deleted successfully' };
   }
 }
 

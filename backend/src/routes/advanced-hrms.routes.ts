@@ -74,9 +74,15 @@ router.delete('/goals/:id', controller.deleteGoal.bind(controller) as any);
 // ==================== LEARNING MANAGEMENT ROUTES ====================
 router.post('/courses', controller.createCourse.bind(controller) as any);
 router.get('/courses', controller.getCourses.bind(controller) as any);
+router.get('/courses/:id', controller.getCourseById.bind(controller) as any);
+router.put('/courses/:id', controller.updateCourse.bind(controller) as any);
+router.delete('/courses/:id', controller.deleteCourse.bind(controller) as any);
 
 router.post('/enrollments', controller.enrollEmployee.bind(controller) as any);
 router.get('/enrollments', controller.getEnrollments.bind(controller) as any);
+router.get('/enrollments/:id', controller.getEnrollmentById.bind(controller) as any);
+router.put('/enrollments/:id', controller.updateEnrollment.bind(controller) as any);
+router.delete('/enrollments/:id', controller.deleteEnrollment.bind(controller) as any);
 
 export default router;
 

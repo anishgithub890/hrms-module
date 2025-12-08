@@ -645,6 +645,36 @@ export class AdvancedHRMSController {
     }
   }
 
+  async getCourseById(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const course = await advancedHRMSService.getCourseById(req.params.id, req.user.companyId);
+      sendSuccess(res, course);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async updateCourse(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const course = await advancedHRMSService.updateCourse(req.params.id, req.user.companyId, req.body);
+      sendSuccess(res, course, 'Course updated successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async deleteCourse(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      await advancedHRMSService.deleteCourse(req.params.id, req.user.companyId);
+      sendSuccess(res, null, 'Course deleted successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
   async enrollEmployee(req: AuthRequest, res: Response, next: NextFunction) {
     try {
       if (!req.user) return sendError(res, 'Unauthorized', 401);
@@ -669,6 +699,36 @@ export class AdvancedHRMSController {
       };
       const result = await advancedHRMSService.getEnrollments(req.user.companyId, pagination, filters);
       sendPaginated(res, result.enrollments, { ...pagination, total: result.total });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getEnrollmentById(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const enrollment = await advancedHRMSService.getEnrollmentById(req.params.id, req.user.companyId);
+      sendSuccess(res, enrollment);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async updateEnrollment(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const enrollment = await advancedHRMSService.updateEnrollment(req.params.id, req.user.companyId, req.body);
+      sendSuccess(res, enrollment, 'Enrollment updated successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async deleteEnrollment(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      await advancedHRMSService.deleteEnrollment(req.params.id, req.user.companyId);
+      sendSuccess(res, null, 'Enrollment deleted successfully');
     } catch (error) {
       next(error);
     }

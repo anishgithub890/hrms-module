@@ -1801,6 +1801,62 @@ export interface Goal {
   };
 }
 
+// Learning Management Types
+export interface Course {
+  id: string;
+  title: string;
+  description?: string;
+  category?: string;
+  level?: string; // beginner, intermediate, advanced
+  duration?: number; // in minutes
+  language?: string;
+  thumbnailUrl?: string;
+  isPublished?: boolean;
+  isMandatory?: boolean;
+  passingScore?: number;
+  maxAttempts?: number;
+  companyId: string;
+  createdById: string;
+  createdAt: string;
+  updatedAt: string;
+  createdBy?: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+  };
+  _count?: {
+    modules?: number;
+    enrollments?: number;
+    certificates?: number;
+  };
+}
+
+export interface Enrollment {
+  id: string;
+  courseId: string;
+  employeeId: string;
+  status: string; // enrolled, in_progress, completed, failed, dropped
+  progress: number; // 0-100
+  attempts: number;
+  enrolledAt: string;
+  startedAt?: string;
+  completedAt?: string;
+  companyId: string;
+  createdAt: string;
+  updatedAt: string;
+  course?: {
+    id: string;
+    title: string;
+  };
+  employee?: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+  };
+}
+
 // Pagination
 export interface PaginationParams {
   page?: number;
