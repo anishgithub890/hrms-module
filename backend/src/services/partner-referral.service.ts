@@ -35,7 +35,7 @@ export class PartnerReferralService {
       include: {
         partner: { select: { id: true, name: true } },
         lead: { select: { id: true, firstName: true, lastName: true, email: true } },
-        deal: { select: { id: true, name: true, amount: true } },
+        deal: { select: { id: true, title: true, value: true } },
       },
     });
 
@@ -47,7 +47,7 @@ export class PartnerReferralService {
     const { page, limit, sortBy, sortOrder } = pagination;
     const skip = ((page || 1) - 1) * (limit || 10);
 
-    const where: any = { companyId, ...filters };
+    const where: any = { companyId };
     if (filters.partnerId) where.partnerId = filters.partnerId;
     if (filters.status) where.status = filters.status;
     if (filters.referralType) where.referralType = filters.referralType;
@@ -63,7 +63,7 @@ export class PartnerReferralService {
         include: {
           partner: { select: { id: true, name: true } },
           lead: { select: { id: true, firstName: true, lastName: true, email: true } },
-          deal: { select: { id: true, name: true, amount: true } },
+          deal: { select: { id: true, title: true, value: true } },
         },
       }),
       prisma.partnerReferral.count({ where }),
@@ -87,7 +87,7 @@ export class PartnerReferralService {
       include: {
         partner: { select: { id: true, name: true } },
         lead: { select: { id: true, firstName: true, lastName: true, email: true } },
-        deal: { select: { id: true, name: true, amount: true } },
+        deal: { select: { id: true, title: true, value: true } },
       },
     });
     WebhookService.emit('partner_referral.updated' as any, 'partner_referral', id, companyId, updated);

@@ -924,6 +924,347 @@ export interface QuoteVersion {
   };
 }
 
+// Shipment Types
+export interface Shipment {
+  id: string;
+  orderId: string;
+  shipmentNumber: string;
+  carrier?: string;
+  trackingNumber?: string;
+  status: string; // pending, shipped, in_transit, delivered, cancelled
+  shippedDate?: string;
+  deliveredDate?: string;
+  shippingAddress?: string;
+  notes?: string;
+  companyId: string;
+  createdById: string;
+  createdAt: string;
+  updatedAt: string;
+  createdBy?: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+  };
+  order?: {
+    id: string;
+    orderNumber: string;
+  };
+  items?: ShipmentItem[];
+  _count?: {
+    items?: number;
+  };
+}
+
+export interface ShipmentItem {
+  id: string;
+  shipmentId: string;
+  lineItemId: string;
+  quantity: number;
+  companyId: string;
+  createdAt: string;
+  updatedAt: string;
+  lineItem?: {
+    id: string;
+    productId: string;
+    name: string;
+    quantity: number;
+    unitPrice: number;
+    totalPrice: number;
+  };
+}
+
+// Price Book Types
+export interface PriceBook {
+  id: string;
+  name: string;
+  description?: string;
+  currency: string;
+  isActive: boolean;
+  isStandard: boolean;
+  validFrom?: string;
+  validTo?: string;
+  companyId: string;
+  createdById: string;
+  createdAt: string;
+  updatedAt: string;
+  createdBy?: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+  };
+  entries?: PriceBookEntry[];
+  _count?: {
+    entries?: number;
+    assignments?: number;
+  };
+}
+
+export interface PriceBookEntry {
+  id: string;
+  priceBookId: string;
+  productId: string;
+  price: number;
+  currency: string;
+  isActive: boolean;
+  companyId: string;
+  createdAt: string;
+  updatedAt: string;
+  product?: {
+    id: string;
+    name: string;
+    price: number;
+  };
+}
+
+export interface PriceBookAssignment {
+  id: string;
+  priceBookId: string;
+  entityType: string; // account, contact, territory, etc.
+  entityId: string;
+  companyId: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+// Territory Types
+export interface Territory {
+  id: string;
+  name: string;
+  code?: string;
+  description?: string;
+  type: string; // geographic, industry, product, etc.
+  parentId?: string;
+  managerId?: string;
+  isActive: boolean;
+  companyId: string;
+  createdAt: string;
+  updatedAt: string;
+  parent?: {
+    id: string;
+    name: string;
+  };
+  children?: {
+    id: string;
+    name: string;
+    code?: string;
+  }[];
+  _count?: {
+    assignments?: number;
+    forecastItems?: number;
+    children?: number;
+  };
+}
+
+export interface TerritoryAssignment {
+  id: string;
+  territoryId: string;
+  entityType: string; // account, contact, lead, etc.
+  entityId: string;
+  assignedBy?: string;
+  assignedAt: string;
+  companyId: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+// Partner Types
+export interface Partner {
+  id: string;
+  name: string;
+  type?: string; // reseller, distributor, integrator, etc.
+  tier?: string; // bronze, silver, gold, platinum
+  status: string; // active, inactive, suspended
+  accountId?: string;
+  partnerProgramId?: string;
+  commissionRate?: number;
+  startDate: string;
+  endDate?: string;
+  notes?: string;
+  companyId: string;
+  createdById: string;
+  createdAt: string;
+  updatedAt: string;
+  createdBy?: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+  };
+  account?: {
+    id: string;
+    name: string;
+  };
+  program?: {
+    id: string;
+    name: string;
+  };
+  _count?: {
+    deals?: number;
+    referrals?: number;
+  };
+}
+
+export interface PartnerProgram {
+  id: string;
+  name: string;
+  description?: string;
+  type: string;
+  commissionStructure?: any;
+  requirements?: any;
+  isActive: boolean;
+  companyId: string;
+  createdById: string;
+  createdAt: string;
+  updatedAt: string;
+  createdBy?: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+  };
+  _count?: {
+    partners?: number;
+  };
+}
+
+export interface PartnerReferral {
+  id: string;
+  partnerId: string;
+  dealId?: string;
+  leadId?: string;
+  contactId?: string;
+  accountId?: string;
+  referralType: string; // lead, deal, contact
+  status: string; // pending, qualified, converted, rejected
+  commissionAmount?: number;
+  commission?: number; // Backend uses 'commission' field
+  currency?: string;
+  commissionPaid?: boolean;
+  notes?: string;
+  companyId: string;
+  createdById: string;
+  createdAt: string;
+  updatedAt: string;
+  partner?: Partner;
+  deal?: Deal;
+  lead?: Lead;
+  contact?: Contact;
+  account?: Account;
+}
+
+// Lead Scoring & Routing Types
+export interface LeadScoringRule {
+  id: string;
+  name: string;
+  description?: string;
+  criteria: any; // JSON criteria
+  isActive: boolean;
+  priority: number;
+  companyId: string;
+  createdById: string;
+  createdAt: string;
+  updatedAt: string;
+  createdBy?: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+  };
+}
+
+export interface LeadRoutingRule {
+  id: string;
+  name: string;
+  description?: string;
+  criteria: any; // JSON criteria
+  routingType: string; // round_robin, assign_to_user, assign_to_territory
+  assignToId?: string;
+  territoryId?: string;
+  isActive: boolean;
+  priority: number;
+  companyId: string;
+  createdById: string;
+  createdAt: string;
+  updatedAt: string;
+  createdBy?: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+  };
+  assignTo?: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+  };
+  territory?: {
+    id: string;
+    name: string;
+  };
+}
+
+// Account & Contact Relationships Types
+export interface AccountRelationship {
+  id: string;
+  accountId: string;
+  relatedAccountId: string;
+  relationshipType: string; // parent, subsidiary, partner, competitor, etc.
+  description?: string;
+  isActive: boolean;
+  companyId: string;
+  createdById: string;
+  createdAt: string;
+  updatedAt: string;
+  createdBy?: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+  };
+  account?: {
+    id: string;
+    name: string;
+  };
+  relatedAccount?: {
+    id: string;
+    name: string;
+  };
+}
+
+export interface ContactRelationship {
+  id: string;
+  contactId: string;
+  relatedContactId: string;
+  relationshipType: string; // colleague, manager, direct_report, peer, etc.
+  description?: string;
+  isActive: boolean;
+  companyId: string;
+  createdById: string;
+  createdAt: string;
+  updatedAt: string;
+  createdBy?: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+  };
+  contact?: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+  };
+  relatedContact?: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+  };
+}
+
 // Pagination
 export interface PaginationParams {
   page?: number;
