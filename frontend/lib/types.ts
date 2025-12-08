@@ -1929,6 +1929,69 @@ export interface DevelopmentPlan {
   };
 }
 
+// Compensation Types
+export interface CompensationPlan {
+  id: string;
+  name: string;
+  description?: string;
+  type?: string; // variable_pay, bonus, commission, stock_options
+  status: string; // draft, active, completed, cancelled
+  startDate: string;
+  endDate: string;
+  eligibilityCriteria?: any;
+  calculationMethod?: string;
+  companyId: string;
+  createdById: string;
+  createdAt: string;
+  updatedAt: string;
+  createdBy?: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+  };
+  _count?: {
+    components?: number;
+    allocations?: number;
+  };
+}
+
+export interface CompensationAllocation {
+  id: string;
+  planId: string;
+  componentId?: string;
+  employeeId: string;
+  amount: number;
+  currency?: string;
+  percentage?: number;
+  status: string; // pending, approved, paid, cancelled
+  notes?: string;
+  companyId: string;
+  createdById: string;
+  createdAt: string;
+  updatedAt: string;
+  createdBy?: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+  };
+  plan?: {
+    id: string;
+    name: string;
+  };
+  component?: {
+    id: string;
+    name: string;
+  };
+  employee?: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+  };
+}
+
 // Pagination
 export interface PaginationParams {
   page?: number;

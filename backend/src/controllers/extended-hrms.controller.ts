@@ -197,6 +197,36 @@ export class ExtendedHRMSController {
     }
   }
 
+  async getCompensationPlanById(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const plan = await service.getCompensationPlanById(req.params.id, req.user.companyId);
+      sendSuccess(res, plan);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async updateCompensationPlan(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const plan = await service.updateCompensationPlan(req.params.id, req.user.companyId, req.body);
+      sendSuccess(res, plan, 'Compensation plan updated successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async deleteCompensationPlan(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      await service.deleteCompensationPlan(req.params.id, req.user.companyId);
+      sendSuccess(res, null, 'Compensation plan deleted successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
   async createCompensationAllocation(req: AuthRequest, res: Response, next: NextFunction) {
     try {
       if (!req.user) return sendError(res, 'Unauthorized', 401);
@@ -230,6 +260,36 @@ export class ExtendedHRMSController {
         limit: pagination.limit || 10,
         total: result.total,
       });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getCompensationAllocationById(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const allocation = await service.getCompensationAllocationById(req.params.id, req.user.companyId);
+      sendSuccess(res, allocation);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async updateCompensationAllocation(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const allocation = await service.updateCompensationAllocation(req.params.id, req.user.companyId, req.body);
+      sendSuccess(res, allocation, 'Compensation allocation updated successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async deleteCompensationAllocation(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      await service.deleteCompensationAllocation(req.params.id, req.user.companyId);
+      sendSuccess(res, null, 'Compensation allocation deleted successfully');
     } catch (error) {
       next(error);
     }

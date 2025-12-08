@@ -24,9 +24,15 @@ router.delete('/development-plans/:id', controller.deleteDevelopmentPlan.bind(co
 // ==================== COMPENSATION ROUTES ====================
 router.post('/compensation-plans', controller.createCompensationPlan.bind(controller) as any);
 router.get('/compensation-plans', controller.getCompensationPlans.bind(controller) as any);
+router.get('/compensation-plans/:id', controller.getCompensationPlanById.bind(controller) as any);
+router.put('/compensation-plans/:id', controller.updateCompensationPlan.bind(controller) as any);
+router.delete('/compensation-plans/:id', controller.deleteCompensationPlan.bind(controller) as any);
 
 router.post('/compensation-allocations', controller.createCompensationAllocation.bind(controller) as any);
 router.get('/compensation-allocations', controller.getCompensationAllocations.bind(controller) as any);
+router.get('/compensation-allocations/:id', controller.getCompensationAllocationById.bind(controller) as any);
+router.put('/compensation-allocations/:id', controller.updateCompensationAllocation.bind(controller) as any);
+router.delete('/compensation-allocations/:id', controller.deleteCompensationAllocation.bind(controller) as any);
 
 // ==================== ORGANIZATIONAL MANAGEMENT ROUTES ====================
 router.post('/positions', controller.createPosition.bind(controller) as any);

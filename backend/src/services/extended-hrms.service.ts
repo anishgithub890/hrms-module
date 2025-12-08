@@ -349,6 +349,48 @@ export class ExtendedHRMSService {
     return { plans, total };
   }
 
+  async getCompensationPlanById(id: string, companyId: string) {
+    const plan = await prisma.compensationPlan.findFirst({
+      where: { id, companyId },
+      include: {
+        createdBy: { select: { id: true, firstName: true, lastName: true, email: true } },
+        _count: { select: { components: true, allocations: true } },
+      },
+    });
+    if (!plan) throw new AppError('Compensation plan not found', 404);
+    return plan;
+  }
+
+  async updateCompensationPlan(id: string, companyId: string, data: any) {
+    await this.getCompensationPlanById(id, companyId);
+    const updated = await prisma.compensationPlan.update({
+      where: { id },
+      data: {
+        name: data.name,
+        description: data.description,
+        type: data.type,
+        status: data.status,
+        startDate: data.startDate ? new Date(data.startDate) : undefined,
+        endDate: data.endDate ? new Date(data.endDate) : undefined,
+        eligibilityCriteria: data.eligibilityCriteria,
+        calculationMethod: data.calculationMethod,
+      },
+      include: {
+        createdBy: { select: { id: true, firstName: true, lastName: true, email: true } },
+        _count: { select: { components: true, allocations: true } },
+      },
+    });
+    WebhookService.emit('compensation_plan.updated' as any, 'compensation_plan', id, companyId, updated);
+    return updated;
+  }
+
+  async deleteCompensationPlan(id: string, companyId: string) {
+    await this.getCompensationPlanById(id, companyId);
+    await prisma.compensationPlan.delete({ where: { id } });
+    WebhookService.emit('compensation_plan.deleted' as any, 'compensation_plan', id, companyId, { id });
+    return { message: 'Compensation plan deleted successfully' };
+  }
+
   async createCompensationAllocation(data: {
     planId: string;
     componentId?: string;
@@ -413,6 +455,52 @@ export class ExtendedHRMSService {
     ]);
 
     return { allocations, total };
+  }
+
+  async getCompensationAllocationById(id: string, companyId: string) {
+    const allocation = await prisma.compensationAllocation.findFirst({
+      where: { id, companyId },
+      include: {
+        createdBy: { select: { id: true, firstName: true, lastName: true, email: true } },
+        plan: { select: { id: true, name: true } },
+        component: { select: { id: true, name: true } },
+        employee: { select: { id: true, firstName: true, lastName: true, email: true } },
+      },
+    });
+    if (!allocation) throw new AppError('Compensation allocation not found', 404);
+    return allocation;
+  }
+
+  async updateCompensationAllocation(id: string, companyId: string, data: any) {
+    await this.getCompensationAllocationById(id, companyId);
+    const updated = await prisma.compensationAllocation.update({
+      where: { id },
+      data: {
+        planId: data.planId,
+        componentId: data.componentId,
+        employeeId: data.employeeId,
+        amount: data.amount,
+        currency: data.currency,
+        percentage: data.percentage,
+        status: data.status,
+        notes: data.notes,
+      },
+      include: {
+        createdBy: { select: { id: true, firstName: true, lastName: true, email: true } },
+        plan: { select: { id: true, name: true } },
+        component: { select: { id: true, name: true } },
+        employee: { select: { id: true, firstName: true, lastName: true, email: true } },
+      },
+    });
+    WebhookService.emit('compensation_allocation.updated' as any, 'compensation_allocation', id, companyId, updated);
+    return updated;
+  }
+
+  async deleteCompensationAllocation(id: string, companyId: string) {
+    await this.getCompensationAllocationById(id, companyId);
+    await prisma.compensationAllocation.delete({ where: { id } });
+    WebhookService.emit('compensation_allocation.deleted' as any, 'compensation_allocation', id, companyId, { id });
+    return { message: 'Compensation allocation deleted successfully' };
   }
 
   // ==================== ORGANIZATIONAL MANAGEMENT ====================
