@@ -16,16 +16,41 @@ router.delete('/job-requisitions/:id', controller.deleteJobRequisition.bind(cont
 
 router.post('/candidates', controller.createCandidate.bind(controller) as any);
 router.get('/candidates', controller.getCandidates.bind(controller) as any);
+router.get('/candidates/:id', controller.getCandidateById.bind(controller) as any);
+router.put('/candidates/:id', controller.updateCandidate.bind(controller) as any);
+router.delete('/candidates/:id', controller.deleteCandidate.bind(controller) as any);
 
 router.post('/applications', controller.createApplication.bind(controller) as any);
 router.get('/applications', controller.getApplications.bind(controller) as any);
+router.get('/applications/:id', controller.getApplicationById.bind(controller) as any);
+router.put('/applications/:id', controller.updateApplication.bind(controller) as any);
+router.delete('/applications/:id', controller.deleteApplication.bind(controller) as any);
 
 // ==================== ONBOARDING ROUTES ====================
 router.post('/onboarding-plans', controller.createOnboardingPlan.bind(controller) as any);
 router.get('/onboarding-plans', controller.getOnboardingPlans.bind(controller) as any);
+router.get('/onboarding-plans/:id', controller.getOnboardingPlanById.bind(controller) as any);
+router.put('/onboarding-plans/:id', controller.updateOnboardingPlan.bind(controller) as any);
+router.delete('/onboarding-plans/:id', controller.deleteOnboardingPlan.bind(controller) as any);
 
 router.post('/onboarding-instances', controller.createOnboardingInstance.bind(controller) as any);
 router.get('/onboarding-instances', controller.getOnboardingInstances.bind(controller) as any);
+router.get('/onboarding-instances/:id', controller.getOnboardingInstanceById.bind(controller) as any);
+router.put('/onboarding-instances/:id', controller.updateOnboardingInstance.bind(controller) as any);
+router.delete('/onboarding-instances/:id', controller.deleteOnboardingInstance.bind(controller) as any);
+
+// ==================== OFFBOARDING ROUTES ====================
+router.post('/offboarding-plans', controller.createOffboardingPlan.bind(controller) as any);
+router.get('/offboarding-plans', controller.getOffboardingPlans.bind(controller) as any);
+router.get('/offboarding-plans/:id', controller.getOffboardingPlanById.bind(controller) as any);
+router.put('/offboarding-plans/:id', controller.updateOffboardingPlan.bind(controller) as any);
+router.delete('/offboarding-plans/:id', controller.deleteOffboardingPlan.bind(controller) as any);
+
+router.post('/offboarding-instances', controller.createOffboardingInstance.bind(controller) as any);
+router.get('/offboarding-instances', controller.getOffboardingInstances.bind(controller) as any);
+router.get('/offboarding-instances/:id', controller.getOffboardingInstanceById.bind(controller) as any);
+router.put('/offboarding-instances/:id', controller.updateOffboardingInstance.bind(controller) as any);
+router.delete('/offboarding-instances/:id', controller.deleteOffboardingInstance.bind(controller) as any);
 
 // ==================== PERFORMANCE & GOALS ROUTES ====================
 router.post('/performance-cycles', controller.createPerformanceCycle.bind(controller) as any);

@@ -107,6 +107,8 @@ const menuItems = [
       { title: 'Attendance', href: '/hrms/attendance', requiredPermissions: ['hrms:attendance:view', 'hrms:attendance:read'] },
       { title: 'Leave Requests', href: '/hrms/leave-requests', requiredPermissions: ['hrms:leave:view', 'hrms:leave:read'] },
       { title: 'Recruitment', href: '/hrms/recruitment', requiredPermissions: ['hrms:job_requisitions:view', 'hrms:candidates:view', 'hrms:applications:view'] },
+      { title: 'Onboarding', href: '/hrms/onboarding', requiredPermissions: ['hrms:onboarding:view', 'hrms:onboarding:read'] },
+      { title: 'Offboarding', href: '/hrms/offboarding', requiredPermissions: ['hrms:offboarding:view', 'hrms:offboarding:read'] },
       { title: 'Leave Configuration', href: '/hrms/leave-config', requiredPermissions: ['hrms:leave:config'], roles: ['super_admin', 'company_admin'] },
       { title: 'Custom Leave Types', href: '/hrms/leave-types', requiredPermissions: ['hrms:leave:config'], roles: ['super_admin', 'company_admin'] },
       { title: 'Payroll', href: '/hrms/payroll', requiredPermissions: ['hrms:payroll:view', 'hrms:payroll:read'] },

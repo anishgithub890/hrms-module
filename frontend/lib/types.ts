@@ -1520,6 +1520,179 @@ export interface Application {
   };
 }
 
+// Onboarding Types
+export interface OnboardingPlan {
+  id: string;
+  name: string;
+  description?: string;
+  departmentId?: string;
+  designationId?: string;
+  isDefault?: boolean;
+  isActive: boolean;
+  companyId: string;
+  createdById: string;
+  createdAt: string;
+  updatedAt: string;
+  createdBy?: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+  };
+  department?: {
+    id: string;
+    name: string;
+  };
+  designation?: {
+    id: string;
+    name: string;
+  };
+  _count?: {
+    tasks?: number;
+    instances?: number;
+  };
+}
+
+export interface OnboardingTask {
+  id: string;
+  planId: string;
+  title: string;
+  description?: string;
+  type?: string; // document, training, meeting, form, etc.
+  dueDays?: number; // Days from start date
+  isRequired?: boolean;
+  order?: number;
+  assignedToId?: string;
+  companyId: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface OnboardingInstance {
+  id: string;
+  employeeId: string;
+  planId: string;
+  startDate: string;
+  endDate?: string;
+  status: string; // pending, in_progress, completed, cancelled
+  progress: number; // 0-100
+  buddyId?: string;
+  managerId?: string;
+  companyId: string;
+  createdById: string;
+  createdAt: string;
+  updatedAt: string;
+  employee?: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+  };
+  plan?: {
+    id: string;
+    name: string;
+  };
+  _count?: {
+    tasks?: number;
+  };
+}
+
+export interface OnboardingTaskInstance {
+  id: string;
+  instanceId: string;
+  taskId: string;
+  status: string; // pending, in_progress, completed, skipped
+  completedAt?: string;
+  notes?: string;
+  companyId: string;
+  createdAt: string;
+  updatedAt: string;
+  task?: OnboardingTask;
+}
+
+// Offboarding Types
+export interface OffboardingPlan {
+  id: string;
+  name: string;
+  description?: string;
+  isDefault?: boolean;
+  isActive: boolean;
+  companyId: string;
+  createdById: string;
+  createdAt: string;
+  updatedAt: string;
+  createdBy?: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+  };
+  _count?: {
+    tasks?: number;
+    instances?: number;
+  };
+}
+
+export interface OffboardingTask {
+  id: string;
+  planId: string;
+  title: string;
+  description?: string;
+  type?: string; // task, form, exit_interview, asset_return, access_revocation, etc.
+  assigneeType?: string; // employee, manager, hr, it, finance, etc.
+  assigneeId?: string;
+  dueDays?: number; // Days from end date
+  isRequired?: boolean;
+  order?: number;
+  companyId: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface OffboardingInstance {
+  id: string;
+  employeeId: string;
+  planId: string;
+  startDate: string;
+  endDate: string;
+  lastWorkingDate: string;
+  reason?: string; // resignation, termination, retirement, etc.
+  status: string; // not_started, in_progress, completed
+  progress: number; // 0-100
+  exitInterviewCompleted?: boolean;
+  exitInterviewNotes?: string;
+  companyId: string;
+  createdById: string;
+  createdAt: string;
+  updatedAt: string;
+  employee?: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+  };
+  plan?: {
+    id: string;
+    name: string;
+  };
+  _count?: {
+    tasks?: number;
+  };
+}
+
+export interface OffboardingTaskInstance {
+  id: string;
+  instanceId: string;
+  taskId: string;
+  status: string; // pending, in_progress, completed, skipped
+  completedAt?: string;
+  notes?: string;
+  companyId: string;
+  createdAt: string;
+  updatedAt: string;
+  task?: OffboardingTask;
+}
+
 // Pagination
 export interface PaginationParams {
   page?: number;

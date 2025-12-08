@@ -243,6 +243,59 @@ export class AdvancedHRMSService {
     return { candidates, total };
   }
 
+  async getCandidateById(id: string, companyId: string) {
+    const candidate = await prisma.candidate.findFirst({
+      where: { id, companyId },
+      include: {
+        createdBy: { select: { id: true, firstName: true, lastName: true, email: true } },
+        _count: { select: { applications: true, interviews: true, offers: true } },
+      },
+    });
+    if (!candidate) throw new AppError('Candidate not found', 404);
+    return candidate;
+  }
+
+  async updateCandidate(id: string, companyId: string, data: any) {
+    await this.getCandidateById(id, companyId); // Verify candidate exists
+    const updated = await prisma.candidate.update({
+      where: { id },
+      data: {
+        firstName: data.firstName,
+        lastName: data.lastName,
+        email: data.email,
+        phone: data.phone,
+        mobile: data.mobile,
+        address: data.address,
+        city: data.city,
+        state: data.state,
+        country: data.country,
+        zipCode: data.zipCode,
+        linkedinUrl: data.linkedinUrl,
+        portfolioUrl: data.portfolioUrl,
+        resumeUrl: data.resumeUrl,
+        coverLetterUrl: data.coverLetterUrl,
+        source: data.source,
+        status: data.status,
+        rating: data.rating,
+        notes: data.notes,
+        tags: data.tags,
+      },
+      include: {
+        createdBy: { select: { id: true, firstName: true, lastName: true, email: true } },
+        _count: { select: { applications: true, interviews: true, offers: true } },
+      },
+    });
+    WebhookService.emit('candidate.updated', 'candidate', id, companyId, updated);
+    return updated;
+  }
+
+  async deleteCandidate(id: string, companyId: string) {
+    await this.getCandidateById(id, companyId); // Verify candidate exists
+    await prisma.candidate.delete({ where: { id } });
+    WebhookService.emit('candidate.deleted', 'candidate', id, companyId, { id });
+    return { message: 'Candidate deleted successfully' };
+  }
+
   async createApplication(data: {
     requisitionId: string;
     postingId?: string;
@@ -310,6 +363,55 @@ export class AdvancedHRMSService {
     ]);
 
     return { applications, total };
+  }
+
+  async getApplicationById(id: string, companyId: string) {
+    const application = await prisma.application.findFirst({
+      where: { id, companyId },
+      include: {
+        candidate: { select: { id: true, firstName: true, lastName: true, email: true } },
+        requisition: { select: { id: true, title: true } },
+        posting: { select: { id: true, title: true } },
+        _count: { select: { interviews: true } },
+      },
+    });
+    if (!application) throw new AppError('Application not found', 404);
+    return application;
+  }
+
+  async updateApplication(id: string, companyId: string, data: any) {
+    await this.getApplicationById(id, companyId); // Verify application exists
+    const updated = await prisma.application.update({
+      where: { id },
+      data: {
+        requisitionId: data.requisitionId,
+        postingId: data.postingId,
+        candidateId: data.candidateId,
+        status: data.status,
+        stage: data.stage,
+        source: data.source,
+        resumeUrl: data.resumeUrl,
+        coverLetterUrl: data.coverLetterUrl,
+        notes: data.notes,
+        rating: data.rating,
+        appliedDate: data.appliedDate ? new Date(data.appliedDate) : undefined,
+      },
+      include: {
+        candidate: { select: { id: true, firstName: true, lastName: true, email: true } },
+        requisition: { select: { id: true, title: true } },
+        posting: { select: { id: true, title: true } },
+        _count: { select: { interviews: true } },
+      },
+    });
+    WebhookService.emit('application.updated', 'application', id, companyId, updated);
+    return updated;
+  }
+
+  async deleteApplication(id: string, companyId: string) {
+    await this.getApplicationById(id, companyId); // Verify application exists
+    await prisma.application.delete({ where: { id } });
+    WebhookService.emit('application.deleted', 'application', id, companyId, { id });
+    return { message: 'Application deleted successfully' };
   }
 
   // ==================== ONBOARDING & OFFBOARDING ====================
@@ -380,6 +482,50 @@ export class AdvancedHRMSService {
     ]);
 
     return { plans, total };
+  }
+
+  async getOnboardingPlanById(id: string, companyId: string) {
+    const plan = await prisma.onboardingPlan.findFirst({
+      where: { id, companyId },
+      include: {
+        createdBy: { select: { id: true, firstName: true, lastName: true, email: true } },
+        department: { select: { id: true, name: true } },
+        designation: { select: { id: true, name: true } },
+        _count: { select: { tasks: true, instances: true } },
+      },
+    });
+    if (!plan) throw new AppError('Onboarding plan not found', 404);
+    return plan;
+  }
+
+  async updateOnboardingPlan(id: string, companyId: string, data: any) {
+    await this.getOnboardingPlanById(id, companyId); // Verify plan exists
+    const updated = await prisma.onboardingPlan.update({
+      where: { id },
+      data: {
+        name: data.name,
+        description: data.description,
+        departmentId: data.departmentId,
+        designationId: data.designationId,
+        isDefault: data.isDefault,
+        isActive: data.isActive,
+      },
+      include: {
+        createdBy: { select: { id: true, firstName: true, lastName: true, email: true } },
+        department: { select: { id: true, name: true } },
+        designation: { select: { id: true, name: true } },
+        _count: { select: { tasks: true, instances: true } },
+      },
+    });
+    WebhookService.emit('onboarding_plan.updated', 'onboarding_plan', id, companyId, updated);
+    return updated;
+  }
+
+  async deleteOnboardingPlan(id: string, companyId: string) {
+    await this.getOnboardingPlanById(id, companyId); // Verify plan exists
+    await prisma.onboardingPlan.delete({ where: { id } });
+    WebhookService.emit('onboarding_plan.deleted', 'onboarding_plan', id, companyId, { id });
+    return { message: 'Onboarding plan deleted successfully' };
   }
 
   async createOnboardingInstance(data: {
@@ -466,6 +612,278 @@ export class AdvancedHRMSService {
     return { instances, total };
   }
 
+  async getOnboardingInstanceById(id: string, companyId: string) {
+    const instance = await prisma.onboardingInstance.findFirst({
+      where: { id, companyId },
+      include: {
+        employee: { select: { id: true, firstName: true, lastName: true, email: true } },
+        plan: { select: { id: true, name: true } },
+        _count: { select: { tasks: true } },
+      },
+    });
+    if (!instance) throw new AppError('Onboarding instance not found', 404);
+    return instance;
+  }
+
+  async updateOnboardingInstance(id: string, companyId: string, data: any) {
+    await this.getOnboardingInstanceById(id, companyId); // Verify instance exists
+    const updated = await prisma.onboardingInstance.update({
+      where: { id },
+      data: {
+        employeeId: data.employeeId,
+        planId: data.planId,
+        startDate: data.startDate ? new Date(data.startDate) : undefined,
+        endDate: data.endDate ? new Date(data.endDate) : undefined,
+        status: data.status,
+        progress: data.progress,
+        buddyId: data.buddyId,
+        managerId: data.managerId,
+      },
+      include: {
+        employee: { select: { id: true, firstName: true, lastName: true, email: true } },
+        plan: { select: { id: true, name: true } },
+        _count: { select: { tasks: true } },
+      },
+    });
+    WebhookService.emit('onboarding_instance.updated', 'onboarding_instance', id, companyId, updated);
+    return updated;
+  }
+
+  async deleteOnboardingInstance(id: string, companyId: string) {
+    await this.getOnboardingInstanceById(id, companyId); // Verify instance exists
+    await prisma.onboardingInstance.delete({ where: { id } });
+    WebhookService.emit('onboarding_instance.deleted', 'onboarding_instance', id, companyId, { id });
+    return { message: 'Onboarding instance deleted successfully' };
+  }
+
+  // ==================== OFFBOARDING ====================
+  async createOffboardingPlan(data: {
+    name: string;
+    description?: string;
+    isDefault?: boolean;
+    isActive?: boolean;
+    companyId: string;
+    createdById: string;
+  }) {
+    const plan = await prisma.offboardingPlan.create({
+      data: {
+        name: data.name,
+        description: data.description,
+        isDefault: data.isDefault || false,
+        isActive: data.isActive !== false,
+        companyId: data.companyId,
+        createdById: data.createdById,
+      },
+      include: {
+        createdBy: { select: { id: true, firstName: true, lastName: true, email: true } },
+        _count: { select: { tasks: true, instances: true } },
+      },
+    });
+
+    WebhookService.emit('offboarding_plan.created', 'offboarding_plan', plan.id, data.companyId, plan);
+    return plan;
+  }
+
+  async getOffboardingPlans(companyId: string, pagination: PaginationParams, filters: any = {}) {
+    const { page, limit, sortBy, sortOrder } = pagination;
+    const skip = ((page || 1) - 1) * (limit || 10);
+
+    const where: any = { companyId, ...filters };
+    if (filters.search) {
+      where.OR = [
+        { name: { contains: filters.search, mode: 'insensitive' } },
+        { description: { contains: filters.search, mode: 'insensitive' } },
+      ];
+    }
+    if (filters.isActive !== undefined) where.isActive = filters.isActive;
+
+    const orderBy: any = sortBy ? { [sortBy]: sortOrder || 'desc' } : { createdAt: 'desc' };
+
+    const [plans, total] = await Promise.all([
+      prisma.offboardingPlan.findMany({
+        where,
+        skip,
+        take: limit || 10,
+        orderBy,
+        include: {
+          createdBy: { select: { id: true, firstName: true, lastName: true, email: true } },
+          _count: { select: { tasks: true, instances: true } },
+        },
+      }),
+      prisma.offboardingPlan.count({ where }),
+    ]);
+
+    return { plans, total };
+  }
+
+  async getOffboardingPlanById(id: string, companyId: string) {
+    const plan = await prisma.offboardingPlan.findFirst({
+      where: { id, companyId },
+      include: {
+        createdBy: { select: { id: true, firstName: true, lastName: true, email: true } },
+        _count: { select: { tasks: true, instances: true } },
+      },
+    });
+    if (!plan) throw new AppError('Offboarding plan not found', 404);
+    return plan;
+  }
+
+  async updateOffboardingPlan(id: string, companyId: string, data: any) {
+    await this.getOffboardingPlanById(id, companyId); // Verify plan exists
+    const updated = await prisma.offboardingPlan.update({
+      where: { id },
+      data: {
+        name: data.name,
+        description: data.description,
+        isDefault: data.isDefault,
+        isActive: data.isActive,
+      },
+      include: {
+        createdBy: { select: { id: true, firstName: true, lastName: true, email: true } },
+        _count: { select: { tasks: true, instances: true } },
+      },
+    });
+    WebhookService.emit('offboarding_plan.updated', 'offboarding_plan', id, companyId, updated);
+    return updated;
+  }
+
+  async deleteOffboardingPlan(id: string, companyId: string) {
+    await this.getOffboardingPlanById(id, companyId); // Verify plan exists
+    await prisma.offboardingPlan.delete({ where: { id } });
+    WebhookService.emit('offboarding_plan.deleted', 'offboarding_plan', id, companyId, { id });
+    return { message: 'Offboarding plan deleted successfully' };
+  }
+
+  async createOffboardingInstance(data: {
+    employeeId: string;
+    planId: string;
+    startDate: Date;
+    endDate: Date;
+    lastWorkingDate: Date;
+    reason?: string;
+    companyId: string;
+    createdById: string;
+  }) {
+    const instance = await prisma.offboardingInstance.create({
+      data: {
+        employeeId: data.employeeId,
+        planId: data.planId,
+        startDate: data.startDate,
+        endDate: data.endDate,
+        lastWorkingDate: data.lastWorkingDate,
+        reason: data.reason,
+        status: 'in_progress',
+        progress: 0,
+        companyId: data.companyId,
+        createdById: data.createdById,
+      },
+      include: {
+        employee: { select: { id: true, firstName: true, lastName: true, email: true } },
+        plan: { select: { id: true, name: true } },
+        _count: { select: { tasks: true } },
+      },
+    });
+
+    // Create task instances for all tasks in the plan
+    const plan = await prisma.offboardingPlan.findUnique({
+      where: { id: data.planId },
+      include: { tasks: true },
+    });
+
+    if (plan) {
+      await Promise.all(
+        plan.tasks.map((task) =>
+          prisma.offboardingTaskInstance.create({
+            data: {
+              instanceId: instance.id,
+              taskId: task.id,
+              status: 'pending',
+              companyId: data.companyId,
+            },
+          })
+        )
+      );
+    }
+
+    WebhookService.emit('offboarding_instance.created', 'offboarding_instance', instance.id, data.companyId, instance);
+    return instance;
+  }
+
+  async getOffboardingInstances(companyId: string, pagination: PaginationParams, filters: any = {}) {
+    const { page, limit, sortBy, sortOrder } = pagination;
+    const skip = ((page || 1) - 1) * (limit || 10);
+
+    const where: any = { companyId, ...filters };
+    if (filters.employeeId) where.employeeId = filters.employeeId;
+    if (filters.planId) where.planId = filters.planId;
+    if (filters.status) where.status = filters.status;
+
+    const orderBy: any = sortBy ? { [sortBy]: sortOrder || 'desc' } : { createdAt: 'desc' };
+
+    const [instances, total] = await Promise.all([
+      prisma.offboardingInstance.findMany({
+        where,
+        skip,
+        take: limit || 10,
+        orderBy,
+        include: {
+          employee: { select: { id: true, firstName: true, lastName: true, email: true } },
+          plan: { select: { id: true, name: true } },
+          _count: { select: { tasks: true } },
+        },
+      }),
+      prisma.offboardingInstance.count({ where }),
+    ]);
+
+    return { instances, total };
+  }
+
+  async getOffboardingInstanceById(id: string, companyId: string) {
+    const instance = await prisma.offboardingInstance.findFirst({
+      where: { id, companyId },
+      include: {
+        employee: { select: { id: true, firstName: true, lastName: true, email: true } },
+        plan: { select: { id: true, name: true } },
+        _count: { select: { tasks: true } },
+      },
+    });
+    if (!instance) throw new AppError('Offboarding instance not found', 404);
+    return instance;
+  }
+
+  async updateOffboardingInstance(id: string, companyId: string, data: any) {
+    await this.getOffboardingInstanceById(id, companyId); // Verify instance exists
+    const updated = await prisma.offboardingInstance.update({
+      where: { id },
+      data: {
+        employeeId: data.employeeId,
+        planId: data.planId,
+        startDate: data.startDate ? new Date(data.startDate) : undefined,
+        endDate: data.endDate ? new Date(data.endDate) : undefined,
+        lastWorkingDate: data.lastWorkingDate ? new Date(data.lastWorkingDate) : undefined,
+        reason: data.reason,
+        status: data.status,
+        progress: data.progress,
+        exitInterviewCompleted: data.exitInterviewCompleted,
+        exitInterviewNotes: data.exitInterviewNotes,
+      },
+      include: {
+        employee: { select: { id: true, firstName: true, lastName: true, email: true } },
+        plan: { select: { id: true, name: true } },
+        _count: { select: { tasks: true } },
+      },
+    });
+    WebhookService.emit('offboarding_instance.updated', 'offboarding_instance', id, companyId, updated);
+    return updated;
+  }
+
+  async deleteOffboardingInstance(id: string, companyId: string) {
+    await this.getOffboardingInstanceById(id, companyId); // Verify instance exists
+    await prisma.offboardingInstance.delete({ where: { id } });
+    WebhookService.emit('offboarding_instance.deleted', 'offboarding_instance', id, companyId, { id });
+    return { message: 'Offboarding instance deleted successfully' };
+  }
+
   // ==================== PERFORMANCE & GOALS ====================
   async createPerformanceCycle(data: {
     name: string;
@@ -523,6 +941,46 @@ export class AdvancedHRMSService {
     ]);
 
     return { cycles, total };
+  }
+
+  async getPerformanceCycleById(id: string, companyId: string) {
+    const cycle = await prisma.performanceCycle.findFirst({
+      where: { id, companyId },
+      include: {
+        createdBy: { select: { id: true, firstName: true, lastName: true, email: true } },
+        _count: { select: { reviews: true, goals: true } },
+      },
+    });
+    if (!cycle) throw new AppError('Performance cycle not found', 404);
+    return cycle;
+  }
+
+  async updatePerformanceCycle(id: string, companyId: string, data: any) {
+    await this.getPerformanceCycleById(id, companyId); // Verify cycle exists
+    const updated = await prisma.performanceCycle.update({
+      where: { id },
+      data: {
+        name: data.name,
+        description: data.description,
+        startDate: data.startDate ? new Date(data.startDate) : undefined,
+        endDate: data.endDate ? new Date(data.endDate) : undefined,
+        status: data.status,
+        type: data.type,
+      },
+      include: {
+        createdBy: { select: { id: true, firstName: true, lastName: true, email: true } },
+        _count: { select: { reviews: true, goals: true } },
+      },
+    });
+    WebhookService.emit('performance_cycle.updated', 'performance_cycle', id, companyId, updated);
+    return updated;
+  }
+
+  async deletePerformanceCycle(id: string, companyId: string) {
+    await this.getPerformanceCycleById(id, companyId); // Verify cycle exists
+    await prisma.performanceCycle.delete({ where: { id } });
+    WebhookService.emit('performance_cycle.deleted', 'performance_cycle', id, companyId, { id });
+    return { message: 'Performance cycle deleted successfully' };
   }
 
   async createPerformanceReview(data: {
@@ -674,6 +1132,65 @@ export class AdvancedHRMSService {
     ]);
 
     return { goals, total };
+  }
+
+  async getGoalById(id: string, companyId: string) {
+    const goal = await prisma.goal.findFirst({
+      where: { id, companyId },
+      include: {
+        createdBy: { select: { id: true, firstName: true, lastName: true, email: true } },
+        employee: { select: { id: true, firstName: true, lastName: true, email: true } },
+        cycle: { select: { id: true, name: true } },
+        review: { select: { id: true } },
+        parentGoal: { select: { id: true, title: true } },
+        _count: { select: { updates: true, checkIns: true, childGoals: true } },
+      },
+    });
+    if (!goal) throw new AppError('Goal not found', 404);
+    return goal;
+  }
+
+  async updateGoal(id: string, companyId: string, data: any) {
+    await this.getGoalById(id, companyId); // Verify goal exists
+    const updated = await prisma.goal.update({
+      where: { id },
+      data: {
+        title: data.title,
+        description: data.description,
+        type: data.type,
+        category: data.category,
+        targetValue: data.targetValue,
+        currentValue: data.currentValue,
+        unit: data.unit,
+        startDate: data.startDate ? new Date(data.startDate) : undefined,
+        endDate: data.endDate ? new Date(data.endDate) : undefined,
+        status: data.status,
+        progress: data.progress,
+        priority: data.priority,
+        isPublic: data.isPublic,
+        employeeId: data.employeeId,
+        cycleId: data.cycleId,
+        reviewId: data.reviewId,
+        parentGoalId: data.parentGoalId,
+      },
+      include: {
+        createdBy: { select: { id: true, firstName: true, lastName: true, email: true } },
+        employee: { select: { id: true, firstName: true, lastName: true, email: true } },
+        cycle: { select: { id: true, name: true } },
+        review: { select: { id: true } },
+        parentGoal: { select: { id: true, title: true } },
+        _count: { select: { updates: true, checkIns: true, childGoals: true } },
+      },
+    });
+    WebhookService.emit('goal.updated', 'goal', id, companyId, updated);
+    return updated;
+  }
+
+  async deleteGoal(id: string, companyId: string) {
+    await this.getGoalById(id, companyId); // Verify goal exists
+    await prisma.goal.delete({ where: { id } });
+    WebhookService.emit('goal.deleted', 'goal', id, companyId, { id });
+    return { message: 'Goal deleted successfully' };
   }
 
   // ==================== LEARNING MANAGEMENT ====================

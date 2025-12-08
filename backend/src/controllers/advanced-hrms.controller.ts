@@ -99,6 +99,36 @@ export class AdvancedHRMSController {
     }
   }
 
+  async getCandidateById(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const candidate = await advancedHRMSService.getCandidateById(req.params.id, req.user.companyId);
+      sendSuccess(res, candidate);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async updateCandidate(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const candidate = await advancedHRMSService.updateCandidate(req.params.id, req.user.companyId, req.body);
+      sendSuccess(res, candidate, 'Candidate updated successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async deleteCandidate(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      await advancedHRMSService.deleteCandidate(req.params.id, req.user.companyId);
+      sendSuccess(res, null, 'Candidate deleted successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
   async createApplication(req: AuthRequest, res: Response, next: NextFunction) {
     try {
       if (!req.user) return sendError(res, 'Unauthorized', 401);
@@ -123,6 +153,36 @@ export class AdvancedHRMSController {
       };
       const result = await advancedHRMSService.getApplications(req.user.companyId, pagination, filters);
       sendPaginated(res, result.applications, { ...pagination, total: result.total });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getApplicationById(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const application = await advancedHRMSService.getApplicationById(req.params.id, req.user.companyId);
+      sendSuccess(res, application);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async updateApplication(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const application = await advancedHRMSService.updateApplication(req.params.id, req.user.companyId, req.body);
+      sendSuccess(res, application, 'Application updated successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async deleteApplication(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      await advancedHRMSService.deleteApplication(req.params.id, req.user.companyId);
+      sendSuccess(res, null, 'Application deleted successfully');
     } catch (error) {
       next(error);
     }
@@ -174,6 +234,36 @@ export class AdvancedHRMSController {
     }
   }
 
+  async getOnboardingPlanById(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const plan = await advancedHRMSService.getOnboardingPlanById(req.params.id, req.user.companyId);
+      sendSuccess(res, plan);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async updateOnboardingPlan(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const plan = await advancedHRMSService.updateOnboardingPlan(req.params.id, req.user.companyId, req.body);
+      sendSuccess(res, plan, 'Onboarding plan updated successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async deleteOnboardingPlan(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      await advancedHRMSService.deleteOnboardingPlan(req.params.id, req.user.companyId);
+      sendSuccess(res, null, 'Onboarding plan deleted successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
   async getOnboardingInstances(req: AuthRequest, res: Response, next: NextFunction) {
     try {
       if (!req.user) return sendError(res, 'Unauthorized', 401);
@@ -185,6 +275,156 @@ export class AdvancedHRMSController {
       };
       const result = await advancedHRMSService.getOnboardingInstances(req.user.companyId, pagination, filters);
       sendPaginated(res, result.instances, { ...pagination, total: result.total });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getOnboardingInstanceById(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const instance = await advancedHRMSService.getOnboardingInstanceById(req.params.id, req.user.companyId);
+      sendSuccess(res, instance);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async updateOnboardingInstance(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const instance = await advancedHRMSService.updateOnboardingInstance(req.params.id, req.user.companyId, req.body);
+      sendSuccess(res, instance, 'Onboarding instance updated successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async deleteOnboardingInstance(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      await advancedHRMSService.deleteOnboardingInstance(req.params.id, req.user.companyId);
+      sendSuccess(res, null, 'Onboarding instance deleted successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // ==================== OFFBOARDING METHODS ====================
+  async createOffboardingPlan(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const plan = await advancedHRMSService.createOffboardingPlan({
+        ...req.body,
+        companyId: req.user.companyId,
+        createdById: req.user.id,
+      });
+      sendSuccess(res, plan, 'Offboarding plan created successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getOffboardingPlans(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const pagination = getPaginationParams(req.query);
+      const filters = {
+        search: req.query.search as string,
+        isActive: req.query.isActive ? req.query.isActive === 'true' : undefined,
+      };
+      const result = await advancedHRMSService.getOffboardingPlans(req.user.companyId, pagination, filters);
+      sendPaginated(res, result.plans, { ...pagination, total: result.total });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getOffboardingPlanById(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const plan = await advancedHRMSService.getOffboardingPlanById(req.params.id, req.user.companyId);
+      sendSuccess(res, plan);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async updateOffboardingPlan(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const plan = await advancedHRMSService.updateOffboardingPlan(req.params.id, req.user.companyId, req.body);
+      sendSuccess(res, plan, 'Offboarding plan updated successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async deleteOffboardingPlan(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      await advancedHRMSService.deleteOffboardingPlan(req.params.id, req.user.companyId);
+      sendSuccess(res, null, 'Offboarding plan deleted successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async createOffboardingInstance(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const instance = await advancedHRMSService.createOffboardingInstance({
+        ...req.body,
+        companyId: req.user.companyId,
+        createdById: req.user.id,
+      });
+      sendSuccess(res, instance, 'Offboarding instance created successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getOffboardingInstances(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const pagination = getPaginationParams(req.query);
+      const filters = {
+        employeeId: req.query.employeeId as string,
+        planId: req.query.planId as string,
+        status: req.query.status as string,
+      };
+      const result = await advancedHRMSService.getOffboardingInstances(req.user.companyId, pagination, filters);
+      sendPaginated(res, result.instances, { ...pagination, total: result.total });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getOffboardingInstanceById(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const instance = await advancedHRMSService.getOffboardingInstanceById(req.params.id, req.user.companyId);
+      sendSuccess(res, instance);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async updateOffboardingInstance(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const instance = await advancedHRMSService.updateOffboardingInstance(req.params.id, req.user.companyId, req.body);
+      sendSuccess(res, instance, 'Offboarding instance updated successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async deleteOffboardingInstance(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      await advancedHRMSService.deleteOffboardingInstance(req.params.id, req.user.companyId);
+      sendSuccess(res, null, 'Offboarding instance deleted successfully');
     } catch (error) {
       next(error);
     }
