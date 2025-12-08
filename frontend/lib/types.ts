@@ -1857,6 +1857,78 @@ export interface Enrollment {
   };
 }
 
+// Succession & Development Types
+export interface SuccessionPlan {
+  id: string;
+  name: string;
+  description?: string;
+  positionId?: string;
+  employeeId?: string;
+  status: string; // draft, active, completed, cancelled
+  priority?: string; // low, medium, high
+  companyId: string;
+  createdById: string;
+  createdAt: string;
+  updatedAt: string;
+  createdBy?: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+  };
+  position?: {
+    id: string;
+    title: string;
+  };
+  employee?: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+  };
+  _count?: {
+    candidates?: number;
+    developmentPlans?: number;
+  };
+}
+
+export interface DevelopmentPlan {
+  id: string;
+  employeeId: string;
+  title: string;
+  description?: string;
+  type?: string; // career, skill, leadership
+  startDate: string;
+  endDate: string;
+  status: string; // draft, active, completed, cancelled
+  progress: number; // 0-100
+  successionPlanId?: string;
+  companyId: string;
+  createdById: string;
+  createdAt: string;
+  updatedAt: string;
+  createdBy?: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+  };
+  employee?: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+  };
+  successionPlan?: {
+    id: string;
+    name: string;
+  };
+  _count?: {
+    activities?: number;
+    milestones?: number;
+  };
+}
+
 // Pagination
 export interface PaginationParams {
   page?: number;

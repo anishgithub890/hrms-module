@@ -46,6 +46,36 @@ export class ExtendedHRMSController {
     }
   }
 
+  async getSuccessionPlanById(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const plan = await service.getSuccessionPlanById(req.params.id, req.user.companyId);
+      sendSuccess(res, plan);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async updateSuccessionPlan(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const plan = await service.updateSuccessionPlan(req.params.id, req.user.companyId, req.body);
+      sendSuccess(res, plan, 'Succession plan updated successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async deleteSuccessionPlan(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      await service.deleteSuccessionPlan(req.params.id, req.user.companyId);
+      sendSuccess(res, null, 'Succession plan deleted successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
   async addSuccessionCandidate(req: AuthRequest, res: Response, next: NextFunction) {
     try {
       if (!req.user) return sendError(res, 'Unauthorized', 401);
@@ -93,6 +123,36 @@ export class ExtendedHRMSController {
         limit: pagination.limit || 10,
         total: result.total,
       });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getDevelopmentPlanById(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const plan = await service.getDevelopmentPlanById(req.params.id, req.user.companyId);
+      sendSuccess(res, plan);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async updateDevelopmentPlan(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const plan = await service.updateDevelopmentPlan(req.params.id, req.user.companyId, req.body);
+      sendSuccess(res, plan, 'Development plan updated successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async deleteDevelopmentPlan(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      await service.deleteDevelopmentPlan(req.params.id, req.user.companyId);
+      sendSuccess(res, null, 'Development plan deleted successfully');
     } catch (error) {
       next(error);
     }

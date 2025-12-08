@@ -74,6 +74,50 @@ export class ExtendedHRMSService {
     return { plans, total };
   }
 
+  async getSuccessionPlanById(id: string, companyId: string) {
+    const plan = await prisma.successionPlan.findFirst({
+      where: { id, companyId },
+      include: {
+        createdBy: { select: { id: true, firstName: true, lastName: true, email: true } },
+        position: { select: { id: true, title: true } },
+        employee: { select: { id: true, firstName: true, lastName: true, email: true } },
+        _count: { select: { candidates: true, developmentPlans: true } },
+      },
+    });
+    if (!plan) throw new AppError('Succession plan not found', 404);
+    return plan;
+  }
+
+  async updateSuccessionPlan(id: string, companyId: string, data: any) {
+    await this.getSuccessionPlanById(id, companyId);
+    const updated = await prisma.successionPlan.update({
+      where: { id },
+      data: {
+        name: data.name,
+        description: data.description,
+        positionId: data.positionId,
+        employeeId: data.employeeId,
+        status: data.status,
+        priority: data.priority,
+      },
+      include: {
+        createdBy: { select: { id: true, firstName: true, lastName: true, email: true } },
+        position: { select: { id: true, title: true } },
+        employee: { select: { id: true, firstName: true, lastName: true, email: true } },
+        _count: { select: { candidates: true, developmentPlans: true } },
+      },
+    });
+    WebhookService.emit('succession_plan.updated' as any, 'succession_plan', id, companyId, updated);
+    return updated;
+  }
+
+  async deleteSuccessionPlan(id: string, companyId: string) {
+    await this.getSuccessionPlanById(id, companyId);
+    await prisma.successionPlan.delete({ where: { id } });
+    WebhookService.emit('succession_plan.deleted' as any, 'succession_plan', id, companyId, { id });
+    return { message: 'Succession plan deleted successfully' };
+  }
+
   async addSuccessionCandidate(data: {
     planId: string;
     employeeId: string;
@@ -187,6 +231,53 @@ export class ExtendedHRMSService {
     ]);
 
     return { plans, total };
+  }
+
+  async getDevelopmentPlanById(id: string, companyId: string) {
+    const plan = await prisma.developmentPlan.findFirst({
+      where: { id, companyId },
+      include: {
+        createdBy: { select: { id: true, firstName: true, lastName: true, email: true } },
+        employee: { select: { id: true, firstName: true, lastName: true, email: true } },
+        successionPlan: { select: { id: true, name: true } },
+        _count: { select: { activities: true, milestones: true } },
+      },
+    });
+    if (!plan) throw new AppError('Development plan not found', 404);
+    return plan;
+  }
+
+  async updateDevelopmentPlan(id: string, companyId: string, data: any) {
+    await this.getDevelopmentPlanById(id, companyId);
+    const updated = await prisma.developmentPlan.update({
+      where: { id },
+      data: {
+        employeeId: data.employeeId,
+        title: data.title,
+        description: data.description,
+        type: data.type,
+        startDate: data.startDate ? new Date(data.startDate) : undefined,
+        endDate: data.endDate ? new Date(data.endDate) : undefined,
+        status: data.status,
+        progress: data.progress,
+        successionPlanId: data.successionPlanId,
+      },
+      include: {
+        createdBy: { select: { id: true, firstName: true, lastName: true, email: true } },
+        employee: { select: { id: true, firstName: true, lastName: true, email: true } },
+        successionPlan: { select: { id: true, name: true } },
+        _count: { select: { activities: true, milestones: true } },
+      },
+    });
+    WebhookService.emit('development_plan.updated' as any, 'development_plan', id, companyId, updated);
+    return updated;
+  }
+
+  async deleteDevelopmentPlan(id: string, companyId: string) {
+    await this.getDevelopmentPlanById(id, companyId);
+    await prisma.developmentPlan.delete({ where: { id } });
+    WebhookService.emit('development_plan.deleted' as any, 'development_plan', id, companyId, { id });
+    return { message: 'Development plan deleted successfully' };
   }
 
   // ==================== COMPENSATION MANAGEMENT ====================

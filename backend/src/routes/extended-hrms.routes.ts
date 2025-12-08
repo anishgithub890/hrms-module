@@ -10,10 +10,16 @@ router.use(authenticate);
 // ==================== SUCCESSION & DEVELOPMENT ROUTES ====================
 router.post('/succession-plans', controller.createSuccessionPlan.bind(controller) as any);
 router.get('/succession-plans', controller.getSuccessionPlans.bind(controller) as any);
+router.get('/succession-plans/:id', controller.getSuccessionPlanById.bind(controller) as any);
+router.put('/succession-plans/:id', controller.updateSuccessionPlan.bind(controller) as any);
+router.delete('/succession-plans/:id', controller.deleteSuccessionPlan.bind(controller) as any);
 router.post('/succession-plans/candidates', controller.addSuccessionCandidate.bind(controller) as any);
 
 router.post('/development-plans', controller.createDevelopmentPlan.bind(controller) as any);
 router.get('/development-plans', controller.getDevelopmentPlans.bind(controller) as any);
+router.get('/development-plans/:id', controller.getDevelopmentPlanById.bind(controller) as any);
+router.put('/development-plans/:id', controller.updateDevelopmentPlan.bind(controller) as any);
+router.delete('/development-plans/:id', controller.deleteDevelopmentPlan.bind(controller) as any);
 
 // ==================== COMPENSATION ROUTES ====================
 router.post('/compensation-plans', controller.createCompensationPlan.bind(controller) as any);

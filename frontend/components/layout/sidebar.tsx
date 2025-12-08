@@ -111,6 +111,7 @@ const menuItems = [
       { title: 'Offboarding', href: '/hrms/offboarding', requiredPermissions: ['hrms:offboarding:view', 'hrms:offboarding:read'] },
       { title: 'Performance & Goals', href: '/hrms/performance-goals', requiredPermissions: ['hrms:performance:view', 'hrms:goals:view'] },
       { title: 'Learning Management', href: '/hrms/learning', requiredPermissions: ['hrms:learning:view', 'hrms:learning:read'] },
+      { title: 'Succession & Development', href: '/hrms/succession-development', requiredPermissions: ['hrms:succession:view', 'hrms:development:view'] },
       { title: 'Leave Configuration', href: '/hrms/leave-config', requiredPermissions: ['hrms:leave:config'], roles: ['super_admin', 'company_admin'] },
       { title: 'Custom Leave Types', href: '/hrms/leave-types', requiredPermissions: ['hrms:leave:config'], roles: ['super_admin', 'company_admin'] },
       { title: 'Payroll', href: '/hrms/payroll', requiredPermissions: ['hrms:payroll:view', 'hrms:payroll:read'] },
