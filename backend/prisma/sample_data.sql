@@ -1,7 +1,9 @@
+-- =============================================================================
 -- Sample Data for HRMS & CRM System
 -- This file contains sample data for testing and development
--- Run this after initial migrations
+-- Run this AFTER running mysql-schema.sql
 -- NOTE: This script will DELETE existing sample data before inserting new data
+-- =============================================================================
 --
 -- ARCHITECTURE:
 -- 1. Super Admin (System Owner) - Owns the platform, can create companies and set user limits
@@ -10,195 +12,13 @@
 -- 4. Regular Users - Created by company admins within the user limit
 --
 -- Hierarchy: Super Admin → Companies → Company Admins → Users
+-- =============================================================================
 
-USE hrms_crm;
+START TRANSACTION;
 
--- ==================== ADD MISSING COLUMNS IF NOT EXISTS ====================
--- Add isCompanyAdmin and isSuperAdmin columns if they don't exist
+USE `hrms_module`;
 
 SET @dbname = DATABASE();
-
--- Add companyName column to leads table if it doesn't exist
-SET @tablename = 'leads';
-SET @columnname = 'companyName';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(191) NULL AFTER `phone`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add companyName column to contacts table if it doesn't exist
-SET @tablename = 'contacts';
-SET @columnname = 'companyName';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(191) NULL AFTER `mobile`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- ==================== ADD DASHBOARD COLUMNS IF NOT EXISTS ====================
--- Add isTemplate column and make companyId nullable for dashboards table
-
-SET @tablename = 'dashboards';
-SET @columnname = 'isTemplate';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` BOOLEAN NOT NULL DEFAULT FALSE AFTER `isDefault`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Make companyId nullable for templates
-SET @columnname = 'companyId';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname
-   AND IS_NULLABLE = 'YES') > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` MODIFY COLUMN `', @columnname, '` VARCHAR(191) NULL;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Add index for isTemplate if it doesn't exist
-SET @indexname = 'dashboards_isTemplate_idx';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.STATISTICS 
-   WHERE TABLE_SCHEMA = @dbname 
-   AND TABLE_NAME = @tablename 
-   AND INDEX_NAME = @indexname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD INDEX `', @indexname, '` (`isTemplate`);')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- ==================== ADD ADMIN FLAGS COLUMNS IF NOT EXISTS ====================
--- Add isCompanyAdmin and isSuperAdmin columns if they don't exist
-
-SET @tablename = 'users';
-SET @columnname = 'isCompanyAdmin';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` BOOLEAN NOT NULL DEFAULT FALSE;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
-SET @columnname = 'isSuperAdmin';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` BOOLEAN NOT NULL DEFAULT FALSE;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Update existing users based on their role slugs (if columns were just added)
--- Note: Since we're inserting new sample data with correct flags, these updates are mainly for existing users
--- Using variables and LIMIT to satisfy MySQL safe update mode
-SET @super_admin_role_id = (SELECT `id` FROM `roles` WHERE `slug` = 'super_admin' LIMIT 1);
-SET @company_admin_role_id = (SELECT `id` FROM `roles` WHERE `slug` = 'company_admin' LIMIT 1);
-
--- Update super admin users
--- Using LIMIT with a large number to update all matching rows while satisfying safe update mode
-UPDATE `users` u
-SET u.`isSuperAdmin` = TRUE
-WHERE u.`roleId` = @super_admin_role_id
-  AND u.`isSuperAdmin` = FALSE
-  AND u.`id` > ''
-LIMIT 999999;
-
--- Update company admin users
-UPDATE `users` u
-SET u.`isCompanyAdmin` = TRUE
-WHERE u.`roleId` = @company_admin_role_id
-  AND u.`isCompanyAdmin` = FALSE
-  AND u.`id` > ''
-LIMIT 999999;
-
--- ==================== ADD PERMISSION TABLE COLUMNS IF NOT EXISTS ====================
--- Add createdBySuperAdmin column to permissions table if it doesn't exist
-
-SET @tablename = 'permissions';
-SET @columnname = 'createdBySuperAdmin';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` BOOLEAN NOT NULL DEFAULT FALSE AFTER `description`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- ==================== ADD USER_PERMISSIONS TABLE COLUMNS IF NOT EXISTS ====================
--- Add assignedBy column to user_permissions table if it doesn't exist
-
-SET @tablename = 'user_permissions';
-SET @columnname = 'assignedBy';
-SET @preparedStatement = (SELECT IF(
-  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-   WHERE TABLE_SCHEMA = @dbname
-   AND TABLE_NAME = @tablename
-   AND COLUMN_NAME = @columnname) > 0,
-  'SELECT 1;',
-  CONCAT('ALTER TABLE `', @tablename, '` ADD COLUMN `', @columnname, '` VARCHAR(191) NULL AFTER `permissionId`;')
-));
-PREPARE stmt FROM @preparedStatement;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- ==================== CREATE COMPANY_ADMIN_PERMISSIONS TABLE IF NOT EXISTS ====================
--- Create company_admin_permissions table if it doesn't exist
-
-CREATE TABLE IF NOT EXISTS `company_admin_permissions` (
-  `id` VARCHAR(191) NOT NULL,
-  `companyId` VARCHAR(191) NOT NULL,
-  `adminId` VARCHAR(191) NOT NULL,
-  `permissionId` VARCHAR(191) NOT NULL,
-  `assignedBy` VARCHAR(191) NULL,
-  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `company_admin_permissions_companyId_adminId_permissionId_key` (`companyId`, `adminId`, `permissionId`),
-  KEY `company_admin_permissions_companyId_idx` (`companyId`),
-  KEY `company_admin_permissions_adminId_idx` (`adminId`),
-  CONSTRAINT `company_admin_permissions_companyId_fkey` FOREIGN KEY (`companyId`) REFERENCES `companies` (`id`) ON DELETE CASCADE,
-  CONSTRAINT `company_admin_permissions_adminId_fkey` FOREIGN KEY (`adminId`) REFERENCES `users` (`id`) ON DELETE CASCADE,
-  CONSTRAINT `company_admin_permissions_permissionId_fkey` FOREIGN KEY (`permissionId`) REFERENCES `permissions` (`id`) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ==================== CLEANUP EXISTING SAMPLE DATA ====================
 -- Delete in reverse order of dependencies to avoid foreign key constraints
@@ -608,17 +428,19 @@ INSERT INTO `lead_delegations` (`id`, `leadId`, `userId`, `createdAt`, `updatedA
 ('delegation_acme_006', 'lead_acme_002', 'user_acme_manager', NOW(), NOW())
 ON DUPLICATE KEY UPDATE `updatedAt` = NOW();
 
--- ==================== SAMPLE CONTACTS ====================
-
-INSERT INTO `contacts` (`id`, `firstName`, `lastName`, `email`, `phone`, `companyName`, `jobTitle`, `linkedinUrl`, `twitterUrl`, `facebookUrl`, `birthday`, `assistantName`, `assistantPhone`, `department`, `lastContactedAt`, `nextFollowUpDate`, `isDuplicate`, `duplicateOfId`, `companyId`, `accountId`, `createdById`, `createdAt`, `updatedAt`) VALUES
-('contact_acme_001', 'Robert', 'Taylor', 'robert.taylor@customer.com', '+1-555-4001', 'Customer Co', 'VP Sales', 'https://linkedin.com/in/roberttaylor', 'https://twitter.com/roberttaylor', NULL, '1980-05-15', 'Sarah Johnson', '+1-555-4001-ext', 'Sales', DATE_SUB(NOW(), INTERVAL 5 DAY), DATE_ADD(NOW(), INTERVAL 7 DAY), FALSE, NULL, 'comp_sample_1', 'account_acme_001', 'user_acme_manager', NOW(), NOW()),
-('contact_acme_002', 'Emily', 'Anderson', 'emily.anderson@partner.com', '+1-555-4002', 'Partner LLC', 'Director', 'https://linkedin.com/in/emilyanderson', NULL, 'https://facebook.com/emilyanderson', '1975-08-22', NULL, NULL, 'Business Development', DATE_SUB(NOW(), INTERVAL 3 DAY), DATE_ADD(NOW(), INTERVAL 5 DAY), FALSE, NULL, 'comp_sample_1', 'account_acme_002', 'user_acme_manager', NOW(), NOW());
-
 -- ==================== SAMPLE ACCOUNTS ====================
+-- Accounts must be inserted BEFORE contacts since contacts reference accounts
 
 INSERT INTO `accounts` (`id`, `name`, `email`, `phone`, `website`, `industry`, `type`, `annualRevenue`, `currency`, `employees`, `parentAccountId`, `ownership`, `tickerSymbol`, `description`, `sicCode`, `naicsCode`, `billingAddress`, `billingCity`, `billingState`, `billingCountry`, `billingZipCode`, `shippingAddress`, `shippingCity`, `shippingState`, `shippingCountry`, `shippingZipCode`, `lastContactedAt`, `nextFollowUpDate`, `isDuplicate`, `duplicateOfId`, `companyId`, `createdById`, `createdAt`, `updatedAt`) VALUES
 ('account_acme_001', 'Customer Co', 'info@customer.com', '+1-555-5001', 'https://customer.com', 'Technology', 'Customer', 5000000.00, 'USD', 150, NULL, 'Private', 'CUST', 'Leading technology company specializing in enterprise software solutions', '7372', '541511', '123 Tech Street', 'San Francisco', 'CA', 'USA', '94102', '123 Tech Street', 'San Francisco', 'CA', 'USA', '94102', DATE_SUB(NOW(), INTERVAL 5 DAY), DATE_ADD(NOW(), INTERVAL 7 DAY), FALSE, NULL, 'comp_sample_1', 'user_acme_manager', NOW(), NOW()),
 ('account_acme_002', 'Partner LLC', 'contact@partner.com', '+1-555-5002', 'https://partner.com', 'Services', 'Partner', 2000000.00, 'USD', 50, NULL, 'Private', NULL, 'Strategic partner providing consulting and integration services', '8742', '541611', '456 Business Ave', 'New York', 'NY', 'USA', '10001', '456 Business Ave', 'New York', 'NY', 'USA', '10001', DATE_SUB(NOW(), INTERVAL 3 DAY), DATE_ADD(NOW(), INTERVAL 5 DAY), FALSE, NULL, 'comp_sample_1', 'user_acme_manager', NOW(), NOW());
+
+-- ==================== SAMPLE CONTACTS ====================
+-- Contacts are inserted AFTER accounts since they reference accounts
+
+INSERT INTO `contacts` (`id`, `firstName`, `lastName`, `email`, `phone`, `companyName`, `jobTitle`, `linkedinUrl`, `twitterUrl`, `facebookUrl`, `birthday`, `assistantName`, `assistantPhone`, `department`, `lastContactedAt`, `nextFollowUpDate`, `isDuplicate`, `duplicateOfId`, `companyId`, `accountId`, `createdById`, `createdAt`, `updatedAt`) VALUES
+('contact_acme_001', 'Robert', 'Taylor', 'robert.taylor@customer.com', '+1-555-4001', 'Customer Co', 'VP Sales', 'https://linkedin.com/in/roberttaylor', 'https://twitter.com/roberttaylor', NULL, '1980-05-15', 'Sarah Johnson', '+1-555-4001-ext', 'Sales', DATE_SUB(NOW(), INTERVAL 5 DAY), DATE_ADD(NOW(), INTERVAL 7 DAY), FALSE, NULL, 'comp_sample_1', 'account_acme_001', 'user_acme_manager', NOW(), NOW()),
+('contact_acme_002', 'Emily', 'Anderson', 'emily.anderson@partner.com', '+1-555-4002', 'Partner LLC', 'Director', 'https://linkedin.com/in/emilyanderson', NULL, 'https://facebook.com/emilyanderson', '1975-08-22', NULL, NULL, 'Business Development', DATE_SUB(NOW(), INTERVAL 3 DAY), DATE_ADD(NOW(), INTERVAL 5 DAY), FALSE, NULL, 'comp_sample_1', 'account_acme_002', 'user_acme_manager', NOW(), NOW());
 
 -- ==================== SAMPLE DEALS ====================
 
@@ -1348,3 +1170,8 @@ INSERT INTO `dashboard_widgets` (`id`, `dashboardId`, `userId`, `type`, `title`,
  JSON_OBJECT('width', 3, 'height', 1), NOW(), NOW())
 ON DUPLICATE KEY UPDATE `title` = VALUES(`title`), `config` = VALUES(`config`), `updatedAt` = NOW();
 
+-- =============================================================================
+-- COMMIT TRANSACTION
+-- =============================================================================
+
+COMMIT;

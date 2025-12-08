@@ -668,6 +668,262 @@ export interface PayrollTemplate {
   updatedAt: string;
 }
 
+// Campaign Types
+export interface Campaign {
+  id: string;
+  name: string;
+  description?: string;
+  type: string; // email, social, event, webinar, etc.
+  status: string; // draft, scheduled, active, completed, cancelled
+  startDate: string;
+  endDate: string;
+  budget?: number;
+  currency: string;
+  actualCost?: number;
+  expectedRevenue?: number;
+  actualRevenue?: number;
+  targetAudience?: any;
+  companyId: string;
+  createdById: string;
+  leadId?: string;
+  contactId?: string;
+  accountId?: string;
+  createdAt: string;
+  updatedAt: string;
+  createdBy?: {
+    id: string;
+    firstName: string;
+    lastName: string;
+  };
+  _count?: {
+    members: number;
+  };
+}
+
+export interface CampaignMember {
+  id: string;
+  campaignId: string;
+  entityType: string; // lead, contact, account
+  entityId: string;
+  status: string; // subscribed, unsubscribed, bounced, responded
+  respondedAt?: string;
+  companyId: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+// Opportunity Types
+export interface Opportunity {
+  id: string;
+  name: string;
+  stage: string; // prospecting, qualification, needs_analysis, proposal, negotiation, closed_won, closed_lost
+  probability: number; // 0-100
+  amount: number;
+  currency: string;
+  expectedCloseDate?: string;
+  actualCloseDate?: string;
+  type?: string; // new_business, existing_business, renewal, upsell
+  source?: string;
+  nextStep?: string;
+  description?: string;
+  accountId?: string;
+  contactId?: string;
+  leadId?: string;
+  dealId?: string;
+  quoteId?: string;
+  companyId: string;
+  createdById: string;
+  assignedToId?: string;
+  createdAt: string;
+  updatedAt: string;
+  createdBy?: {
+    id: string;
+    firstName: string;
+    lastName: string;
+  };
+  assignedTo?: {
+    id: string;
+    firstName: string;
+    lastName: string;
+  };
+  account?: Account;
+  contact?: Contact;
+  lead?: Lead;
+  products?: OpportunityProduct[];
+  competitors?: OpportunityCompetitor[];
+}
+
+export interface OpportunityProduct {
+  id: string;
+  opportunityId: string;
+  productId: string;
+  quantity: number;
+  unitPrice: number;
+  discount?: number;
+  totalPrice: number;
+  companyId: string;
+  product?: Product;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface OpportunityCompetitor {
+  id: string;
+  opportunityId: string;
+  competitorName: string;
+  strength?: string;
+  weakness?: string;
+  companyId: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+// Contract Types
+export interface Contract {
+  id: string;
+  contractNumber: string;
+  name: string;
+  type: string; // customer, partner, vendor, etc.
+  status: string; // draft, sent, approved, active, expired, cancelled, terminated
+  startDate: string;
+  endDate: string;
+  renewalDate?: string;
+  value: number;
+  currency: string;
+  terms?: string;
+  autoRenew: boolean;
+  renewalTerm?: string;
+  accountId?: string;
+  contactId?: string;
+  dealId?: string;
+  companyId: string;
+  createdById: string;
+  createdAt: string;
+  updatedAt: string;
+  createdBy?: {
+    id: string;
+    firstName: string;
+    lastName: string;
+  };
+  account?: Account;
+  contact?: Contact;
+  lineItems?: ContractLineItem[];
+  renewals?: ContractRenewal[];
+  amendments?: ContractAmendment[];
+}
+
+export interface ContractLineItem {
+  id: string;
+  contractId: string;
+  productId?: string;
+  name: string;
+  description?: string;
+  quantity: number;
+  unitPrice: number;
+  discount?: number;
+  totalPrice: number;
+  startDate?: string;
+  endDate?: string;
+  companyId: string;
+  createdAt: string;
+  updatedAt: string;
+  product?: Product;
+}
+
+export interface ContractRenewal {
+  id: string;
+  contractId: string;
+  originalContractId: string;
+  renewalDate: string;
+  newEndDate: string;
+  value: number;
+  currency: string;
+  status: string; // pending, approved, active, rejected
+  notes?: string;
+  companyId: string;
+  createdById: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ContractAmendment {
+  id: string;
+  contractId: string;
+  amendmentType: string; // price_change, term_change, scope_change, etc.
+  description?: string;
+  effectiveDate: string;
+  status: string; // pending, approved, rejected
+  changes?: any;
+  companyId: string;
+  createdById: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+// Quote Types
+export interface Quote {
+  id: string;
+  quoteNumber: string;
+  name: string;
+  status: string; // draft, sent, approved, rejected, accepted, expired, cancelled
+  validUntil: string;
+  totalAmount: number;
+  currency: string;
+  discount?: number;
+  tax?: number;
+  finalAmount: number;
+  terms?: string;
+  notes?: string;
+  accountId?: string;
+  contactId?: string;
+  dealId?: string;
+  opportunityId?: string;
+  companyId: string;
+  createdById: string;
+  createdAt: string;
+  updatedAt: string;
+  createdBy?: {
+    id: string;
+    firstName: string;
+    lastName: string;
+  };
+  account?: Account;
+  contact?: Contact;
+  lineItems?: QuoteLineItem[];
+  versions?: QuoteVersion[];
+}
+
+export interface QuoteLineItem {
+  id: string;
+  quoteId: string;
+  productId?: string;
+  name: string;
+  description?: string;
+  quantity: number;
+  unitPrice: number;
+  discount?: number;
+  totalPrice: number;
+  companyId: string;
+  createdAt: string;
+  updatedAt: string;
+  product?: Product;
+}
+
+export interface QuoteVersion {
+  id: string;
+  quoteId: string;
+  version: number;
+  changes?: any;
+  createdById: string;
+  companyId: string;
+  createdAt: string;
+  createdBy?: {
+    id: string;
+    firstName: string;
+    lastName: string;
+  };
+}
+
 // Pagination
 export interface PaginationParams {
   page?: number;
