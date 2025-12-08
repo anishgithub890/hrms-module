@@ -435,12 +435,30 @@ INSERT INTO `permissions` (`id`, `name`, `slug`, `module`, `description`, `creat
 ('perm_hrms_job_requisitions_create', 'Create Job Requisitions', 'hrms:job_requisitions:create', 'hrms', 'Create new job requisitions', TRUE, NOW()),
 ('perm_hrms_job_requisitions_update', 'Update Job Requisitions', 'hrms:job_requisitions:update', 'hrms', 'Update existing job requisitions', TRUE, NOW()),
 ('perm_hrms_job_requisitions_delete', 'Delete Job Requisitions', 'hrms:job_requisitions:delete', 'hrms', 'Delete job requisitions', TRUE, NOW()),
--- Recruitment (Job Postings, Candidates, Applications, Interviews)
-('perm_hrms_recruitment_view', 'View Recruitment', 'hrms:recruitment:view', 'hrms', 'View recruitment data', TRUE, NOW()),
-('perm_hrms_recruitment_read', 'Read Recruitment', 'hrms:recruitment:read', 'hrms', 'Read recruitment details', TRUE, NOW()),
-('perm_hrms_recruitment_create', 'Create Recruitment', 'hrms:recruitment:create', 'hrms', 'Create new recruitment records', TRUE, NOW()),
-('perm_hrms_recruitment_update', 'Update Recruitment', 'hrms:recruitment:update', 'hrms', 'Update existing recruitment records', TRUE, NOW()),
-('perm_hrms_recruitment_delete', 'Delete Recruitment', 'hrms:recruitment:delete', 'hrms', 'Delete recruitment records', TRUE, NOW()),
+-- Candidates
+('perm_hrms_candidates_view', 'View Candidates', 'hrms:candidates:view', 'hrms', 'View candidates list', TRUE, NOW()),
+('perm_hrms_candidates_read', 'Read Candidates', 'hrms:candidates:read', 'hrms', 'Read candidate details', TRUE, NOW()),
+('perm_hrms_candidates_create', 'Create Candidates', 'hrms:candidates:create', 'hrms', 'Create new candidates', TRUE, NOW()),
+('perm_hrms_candidates_update', 'Update Candidates', 'hrms:candidates:update', 'hrms', 'Update existing candidates', TRUE, NOW()),
+('perm_hrms_candidates_delete', 'Delete Candidates', 'hrms:candidates:delete', 'hrms', 'Delete candidates', TRUE, NOW()),
+-- Applications
+('perm_hrms_applications_view', 'View Applications', 'hrms:applications:view', 'hrms', 'View applications list', TRUE, NOW()),
+('perm_hrms_applications_read', 'Read Applications', 'hrms:applications:read', 'hrms', 'Read application details', TRUE, NOW()),
+('perm_hrms_applications_create', 'Create Applications', 'hrms:applications:create', 'hrms', 'Create new applications', TRUE, NOW()),
+('perm_hrms_applications_update', 'Update Applications', 'hrms:applications:update', 'hrms', 'Update existing applications', TRUE, NOW()),
+('perm_hrms_applications_delete', 'Delete Applications', 'hrms:applications:delete', 'hrms', 'Delete applications', TRUE, NOW()),
+-- Job Postings
+('perm_hrms_job_postings_view', 'View Job Postings', 'hrms:job_postings:view', 'hrms', 'View job postings list', TRUE, NOW()),
+('perm_hrms_job_postings_read', 'Read Job Postings', 'hrms:job_postings:read', 'hrms', 'Read job posting details', TRUE, NOW()),
+('perm_hrms_job_postings_create', 'Create Job Postings', 'hrms:job_postings:create', 'hrms', 'Create new job postings', TRUE, NOW()),
+('perm_hrms_job_postings_update', 'Update Job Postings', 'hrms:job_postings:update', 'hrms', 'Update existing job postings', TRUE, NOW()),
+('perm_hrms_job_postings_delete', 'Delete Job Postings', 'hrms:job_postings:delete', 'hrms', 'Delete job postings', TRUE, NOW()),
+-- Interviews
+('perm_hrms_interviews_view', 'View Interviews', 'hrms:interviews:view', 'hrms', 'View interviews list', TRUE, NOW()),
+('perm_hrms_interviews_read', 'Read Interviews', 'hrms:interviews:read', 'hrms', 'Read interview details', TRUE, NOW()),
+('perm_hrms_interviews_create', 'Create Interviews', 'hrms:interviews:create', 'hrms', 'Create new interviews', TRUE, NOW()),
+('perm_hrms_interviews_update', 'Update Interviews', 'hrms:interviews:update', 'hrms', 'Update existing interviews', TRUE, NOW()),
+('perm_hrms_interviews_delete', 'Delete Interviews', 'hrms:interviews:delete', 'hrms', 'Delete interviews', TRUE, NOW()),
 -- Onboarding & Offboarding
 ('perm_hrms_onboarding_view', 'View Onboarding', 'hrms:onboarding:view', 'hrms', 'View onboarding data', TRUE, NOW()),
 ('perm_hrms_onboarding_read', 'Read Onboarding', 'hrms:onboarding:read', 'hrms', 'Read onboarding details', TRUE, NOW()),

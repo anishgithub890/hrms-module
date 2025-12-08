@@ -1401,6 +1401,125 @@ export interface ContactRelationship {
   };
 }
 
+// Recruitment Types
+export interface JobRequisition {
+  id: string;
+  title: string;
+  departmentId?: string;
+  designationId?: string;
+  jobProfileId?: string;
+  positionId?: string;
+  description?: string;
+  requirements?: string;
+  responsibilities?: string;
+  location?: string;
+  employmentType?: string;
+  salaryRangeMin?: number;
+  salaryRangeMax?: number;
+  currency?: string;
+  status: string; // draft, approved, open, closed, cancelled
+  priority?: string; // low, normal, high, urgent
+  numberOfOpenings?: number;
+  filledPositions?: number;
+  hiringManagerId?: string;
+  recruiterId?: string;
+  companyId: string;
+  createdById: string;
+  createdAt: string;
+  updatedAt: string;
+  createdBy?: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+  };
+  department?: {
+    id: string;
+    name: string;
+  };
+  designation?: {
+    id: string;
+    name: string;
+  };
+  _count?: {
+    postings?: number;
+    applications?: number;
+  };
+}
+
+export interface Candidate {
+  id: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone?: string;
+  mobile?: string;
+  address?: string;
+  city?: string;
+  state?: string;
+  country?: string;
+  zipCode?: string;
+  linkedinUrl?: string;
+  portfolioUrl?: string;
+  resumeUrl?: string;
+  coverLetterUrl?: string;
+  source?: string;
+  status?: string; // new, contacted, screening, interview, offer, hired, rejected
+  rating?: number;
+  notes?: string;
+  tags?: any;
+  companyId: string;
+  createdById: string;
+  createdAt: string;
+  updatedAt: string;
+  createdBy?: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+  };
+  _count?: {
+    applications?: number;
+    interviews?: number;
+    offers?: number;
+  };
+}
+
+export interface Application {
+  id: string;
+  requisitionId: string;
+  postingId?: string;
+  candidateId: string;
+  status?: string; // applied, screening, interview, offer, hired, rejected
+  stage?: string;
+  source?: string;
+  resumeUrl?: string;
+  coverLetterUrl?: string;
+  notes?: string;
+  rating?: number;
+  appliedDate?: string;
+  companyId: string;
+  createdAt: string;
+  updatedAt: string;
+  candidate?: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+  };
+  requisition?: {
+    id: string;
+    title: string;
+  };
+  posting?: {
+    id: string;
+    title: string;
+  };
+  _count?: {
+    interviews?: number;
+  };
+}
+
 // Pagination
 export interface PaginationParams {
   page?: number;
