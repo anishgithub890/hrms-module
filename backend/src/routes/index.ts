@@ -45,6 +45,7 @@ import peopleAnalyticsRoutes from './people-analytics.routes';
 import employeeJourneyRoutes from './employee-journey.routes';
 import knowledgeBaseRoutes from './knowledge-base.routes';
 import contingentWorkforceRoutes from './contingent-workforce.routes';
+import productRoutes from './product.routes';
 
 const router = Router();
 
@@ -97,6 +98,7 @@ router.use('/people-analytics', peopleAnalyticsRoutes);
 router.use('/employee-journeys', employeeJourneyRoutes);
 router.use('/knowledge-base', knowledgeBaseRoutes);
 router.use('/contingent-workforce', contingentWorkforceRoutes);
+router.use('/products', productRoutes);
 
 export default router;
 

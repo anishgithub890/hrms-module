@@ -79,6 +79,7 @@ const menuItems = [
       { title: 'Quotes', href: '/crm/quotes', requiredPermissions: ['crm:quotes:view', 'crm:quotes:read'] },
       { title: 'Contracts', href: '/crm/contracts', requiredPermissions: ['crm:contracts:view', 'crm:contracts:read'] },
       { title: 'Cases', href: '/crm/cases', requiredPermissions: ['crm:cases:view', 'crm:cases:read'] },
+      { title: 'Products', href: '/crm/products', requiredPermissions: ['crm:products:view', 'crm:products:read'] },
       { title: 'Activities', href: '/crm/activities', requiredPermissions: ['crm:activities:view', 'crm:activities:read'] },
     ],
   },
@@ -91,6 +92,7 @@ const menuItems = [
     roles: ['super_admin', 'company_admin', 'manager'],
     children: [
       { title: 'Employees', href: '/hrms/employees', requiredPermissions: ['hrms:employees:view', 'hrms:employees:read'] },
+      { title: 'Job Requisitions', href: '/hrms/job-requisitions', requiredPermissions: ['hrms:job_requisitions:view', 'hrms:job_requisitions:read'] },
       { title: 'Departments', href: '/hrms/departments', requiredPermissions: ['hrms:departments:view', 'hrms:departments:read'] },
       { title: 'Attendance', href: '/hrms/attendance', requiredPermissions: ['hrms:attendance:view', 'hrms:attendance:read'] },
       { title: 'Leave Requests', href: '/hrms/leave-requests', requiredPermissions: ['hrms:leave:view', 'hrms:leave:read'] },

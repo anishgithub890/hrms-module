@@ -211,13 +211,13 @@ export default function CasesPage() {
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <PermissionGuard permission="crm:cases:update">
+            <PermissionGuard requiredPermissions={['crm:cases:update']}>
               <DropdownMenuItem onClick={() => handleEdit(row)}>
                 <Edit className="h-4 w-4 mr-2" />
                 Edit
               </DropdownMenuItem>
             </PermissionGuard>
-            <PermissionGuard permission="crm:cases:delete">
+            <PermissionGuard requiredPermissions={['crm:cases:delete']}>
               <DropdownMenuItem
                 onClick={() => handleDelete(row)}
                 className="text-destructive"
@@ -234,14 +234,14 @@ export default function CasesPage() {
 
   return (
     <MainLayout>
-      <PermissionGuard permission="crm:cases:view">
+      <PermissionGuard requiredPermissions={['crm:cases:view', 'crm:cases:read']}>
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <div>
               <h1 className="text-3xl font-bold">Cases</h1>
               <p className="text-muted-foreground">Manage customer service cases</p>
             </div>
-            <PermissionGuard permission="crm:cases:create">
+            <PermissionGuard requiredPermissions={['crm:cases:create']}>
               <Button onClick={handleCreate}>
                 <Plus className="h-4 w-4 mr-2" />
                 New Case
@@ -291,6 +291,7 @@ export default function CasesPage() {
               page,
               total,
               limit: 10,
+              totalPages: Math.ceil(total / 10),
               onPageChange: setPage,
             }}
           />

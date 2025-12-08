@@ -246,14 +246,14 @@ export default function SalesForecastsPage() {
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <PermissionGuard permission="crm:sales_forecasts:update">
+            <PermissionGuard requiredPermissions={['crm:sales_forecasts:update']}>
               <DropdownMenuItem onClick={() => handleEdit(row)}>
                 <Edit className="h-4 w-4 mr-2" />
                 Edit
               </DropdownMenuItem>
             </PermissionGuard>
             {row.status === 'draft' && (
-              <PermissionGuard permission="crm:sales_forecasts:update">
+              <PermissionGuard requiredPermissions={['crm:sales_forecasts:update']}>
                 <DropdownMenuItem onClick={() => handleSubmit(row.id)}>
                   <CheckCircle className="h-4 w-4 mr-2" />
                   Submit
@@ -261,7 +261,7 @@ export default function SalesForecastsPage() {
               </PermissionGuard>
             )}
             {row.status === 'submitted' && (
-              <PermissionGuard permission="crm:sales_forecasts:approve">
+              <PermissionGuard requiredPermissions={['crm:sales_forecasts:approve']}>
                 <DropdownMenuItem onClick={() => handleApprove(row.id)}>
                   <CheckCircle className="h-4 w-4 mr-2" />
                   Approve
@@ -269,14 +269,14 @@ export default function SalesForecastsPage() {
               </PermissionGuard>
             )}
             {row.status === 'approved' && (
-              <PermissionGuard permission="crm:sales_forecasts:update">
+              <PermissionGuard requiredPermissions={['crm:sales_forecasts:update']}>
                 <DropdownMenuItem onClick={() => handleClose(row.id)}>
                   <XCircle className="h-4 w-4 mr-2" />
                   Close
                 </DropdownMenuItem>
               </PermissionGuard>
             )}
-            <PermissionGuard permission="crm:sales_forecasts:delete">
+            <PermissionGuard requiredPermissions={['crm:sales_forecasts:delete']}>
               <DropdownMenuItem
                 onClick={() => handleDelete(row)}
                 className="text-destructive"
@@ -293,14 +293,14 @@ export default function SalesForecastsPage() {
 
   return (
     <MainLayout>
-      <PermissionGuard permission="crm:sales_forecasts:view">
+      <PermissionGuard requiredPermissions={['crm:sales_forecasts:view', 'crm:sales_forecasts:read']}>
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <div>
               <h1 className="text-3xl font-bold">Sales Forecasts</h1>
               <p className="text-muted-foreground">Manage and track sales forecasts</p>
             </div>
-            <PermissionGuard permission="crm:sales_forecasts:create">
+            <PermissionGuard requiredPermissions={['crm:sales_forecasts:create']}>
               <Button onClick={handleCreate}>
                 <Plus className="h-4 w-4 mr-2" />
                 New Forecast
@@ -347,6 +347,7 @@ export default function SalesForecastsPage() {
               page,
               total,
               limit: 10,
+              totalPages: Math.ceil(total / 10),
               onPageChange: setPage,
             }}
           />

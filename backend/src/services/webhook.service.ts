@@ -92,6 +92,9 @@ export type WebhookEventType =
   | 'case.deleted'
   | 'case_comment.created'
   | 'case_comment.deleted'
+  | 'product.created'
+  | 'product.updated'
+  | 'product.deleted'
   // Advanced HRMS Events
   | 'job_requisition.created'
   | 'job_requisition.updated'

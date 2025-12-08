@@ -186,13 +186,13 @@ export default function SalesOrdersPage() {
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <PermissionGuard permission="crm:sales_orders:update">
+            <PermissionGuard requiredPermissions={['crm:sales_orders:update']}>
               <DropdownMenuItem onClick={() => handleEdit(row)}>
                 <Edit className="h-4 w-4 mr-2" />
                 Edit
               </DropdownMenuItem>
             </PermissionGuard>
-            <PermissionGuard permission="crm:sales_orders:delete">
+            <PermissionGuard requiredPermissions={['crm:sales_orders:delete']}>
               <DropdownMenuItem
                 onClick={() => handleDelete(row)}
                 className="text-destructive"
@@ -209,14 +209,14 @@ export default function SalesOrdersPage() {
 
   return (
     <MainLayout>
-      <PermissionGuard permission="crm:sales_orders:view">
+      <PermissionGuard requiredPermissions={['crm:sales_orders:view', 'crm:sales_orders:read']}>
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <div>
               <h1 className="text-3xl font-bold">Sales Orders</h1>
               <p className="text-muted-foreground">Manage sales orders and fulfillment</p>
             </div>
-            <PermissionGuard permission="crm:sales_orders:create">
+            <PermissionGuard requiredPermissions={['crm:sales_orders:create']}>
               <Button onClick={handleCreate}>
                 <Plus className="h-4 w-4 mr-2" />
                 New Order
@@ -256,6 +256,7 @@ export default function SalesOrdersPage() {
               page,
               total,
               limit: 10,
+              totalPages: Math.ceil(total / 10),
               onPageChange: setPage,
             }}
           />
