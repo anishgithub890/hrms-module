@@ -9,7 +9,7 @@ export const employeeJourneyApi = {
     trigger?: string;
     isActive?: boolean;
   }): Promise<EmployeeJourney> => {
-    const response = await apiClient.post<ApiResponse<EmployeeJourney>>('/employee-journey', data);
+    const response = await apiClient.post<ApiResponse<EmployeeJourney>>('/employee-journeys', data);
     if (!response.data) throw new Error('Failed to create/update/get item');
     return response.data;
   },
@@ -19,7 +19,7 @@ export const employeeJourneyApi = {
     trigger?: string;
     isActive?: boolean;
   }): Promise<{ journeys: EmployeeJourney[]; pagination: any }> => {
-    const response = await apiClient.get<ApiResponse<EmployeeJourney[]>>('/employee-journey', { params });
+    const response = await apiClient.get<ApiResponse<EmployeeJourney[]>>('/employee-journeys', { params });
     return {
       journeys: response.data || [],
       pagination: response.pagination,
@@ -27,7 +27,7 @@ export const employeeJourneyApi = {
   },
 
   getJourneyById: async (id: string): Promise<EmployeeJourney> => {
-    const response = await apiClient.get<ApiResponse<EmployeeJourney>>(`/employee-journey/${id}`);
+    const response = await apiClient.get<ApiResponse<EmployeeJourney>>(`/employee-journeys/${id}`);
     if (!response.data) throw new Error('Failed to create/update/get item');
     return response.data;
   },
@@ -38,13 +38,13 @@ export const employeeJourneyApi = {
     trigger?: string;
     isActive?: boolean;
   }): Promise<EmployeeJourney> => {
-    const response = await apiClient.put<ApiResponse<EmployeeJourney>>(`/employee-journey/${id}`, data);
+    const response = await apiClient.put<ApiResponse<EmployeeJourney>>(`/employee-journeys/${id}`, data);
     if (!response.data) throw new Error('Failed to create/update/get item');
     return response.data;
   },
 
   deleteJourney: async (id: string): Promise<void> => {
-    await apiClient.delete<ApiResponse>(`/employee-journey/${id}`);
+    await apiClient.delete<ApiResponse>(`/employee-journeys/${id}`);
   },
 
   // ==================== EMPLOYEE JOURNEY INSTANCES ====================
@@ -52,7 +52,7 @@ export const employeeJourneyApi = {
     journeyId: string;
     employeeId: string;
   }): Promise<EmployeeJourneyInstance> => {
-    const response = await apiClient.post<ApiResponse<EmployeeJourneyInstance>>('/employee-journey/instances', data);
+    const response = await apiClient.post<ApiResponse<EmployeeJourneyInstance>>('/employee-journeys/instances', data);
     if (!response.data) throw new Error('Failed to create/update/get item');
     return response.data;
   },
@@ -62,7 +62,7 @@ export const employeeJourneyApi = {
     employeeId?: string;
     status?: string;
   }): Promise<{ instances: EmployeeJourneyInstance[]; pagination: any }> => {
-    const response = await apiClient.get<ApiResponse<EmployeeJourneyInstance[]>>('/employee-journey/instances', { params });
+    const response = await apiClient.get<ApiResponse<EmployeeJourneyInstance[]>>('/employee-journeys/instances', { params });
     return {
       instances: response.data || [],
       pagination: response.pagination,
@@ -70,7 +70,7 @@ export const employeeJourneyApi = {
   },
 
   getInstanceById: async (id: string): Promise<EmployeeJourneyInstance> => {
-    const response = await apiClient.get<ApiResponse<EmployeeJourneyInstance>>(`/employee-journey/instances/${id}`);
+    const response = await apiClient.get<ApiResponse<EmployeeJourneyInstance>>(`/employee-journeys/instances/${id}`);
     if (!response.data) throw new Error('Failed to create/update/get item');
     return response.data;
   },
@@ -79,13 +79,13 @@ export const employeeJourneyApi = {
     status?: string;
     progress?: number;
   }): Promise<EmployeeJourneyInstance> => {
-    const response = await apiClient.put<ApiResponse<EmployeeJourneyInstance>>(`/employee-journey/instances/${id}`, data);
+    const response = await apiClient.put<ApiResponse<EmployeeJourneyInstance>>(`/employee-journeys/instances/${id}`, data);
     if (!response.data) throw new Error('Failed to create/update/get item');
     return response.data;
   },
 
   deleteInstance: async (id: string): Promise<void> => {
-    await apiClient.delete<ApiResponse>(`/employee-journey/instances/${id}`);
+    await apiClient.delete<ApiResponse>(`/employee-journeys/instances/${id}`);
   },
 };
 

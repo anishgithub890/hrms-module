@@ -32,6 +32,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { usePermissionStore } from '@/lib/store/permission-store';
 import { Input } from '@/components/ui/input';
 import { formatDateToLocalString } from '@/lib/utils/date';
+import { EmployeeJourneyForm } from '@/components/hrms/employee-journey-form';
 
 export default function EmployeeJourneysPage() {
   const { subscribe, isConnected } = useRealtime();
@@ -46,6 +47,8 @@ export default function EmployeeJourneysPage() {
   const [search, setSearch] = useState('');
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [itemToDelete, setItemToDelete] = useState<{ type: 'journey' | 'instance'; id: string; name: string } | null>(null);
+  const [journeyFormOpen, setJourneyFormOpen] = useState(false);
+  const [journeyToEdit, setJourneyToEdit] = useState<EmployeeJourney | null>(null);
 
   const fetchJourneys = useCallback(async () => {
     if (!hasAnyPermission(['hrms:employee_journeys:view', 'hrms:employee_journeys:read'])) {
@@ -241,6 +244,17 @@ export default function EmployeeJourneysPage() {
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
+              <PermissionGuard requiredPermissions={['hrms:employee_journeys:update']}>
+                <DropdownMenuItem
+                  onClick={() => {
+                    setJourneyToEdit(row);
+                    setJourneyFormOpen(true);
+                  }}
+                >
+                  <Edit className="mr-2 h-4 w-4" />
+                  Edit
+                </DropdownMenuItem>
+              </PermissionGuard>
               <PermissionGuard requiredPermissions={['hrms:employee_journeys:delete']}>
                 <DropdownMenuItem
                   onClick={() => handleDelete(row)}
@@ -328,7 +342,10 @@ export default function EmployeeJourneysPage() {
           </div>
           {activeTab === 'journeys' && (
             <PermissionGuard requiredPermissions={['hrms:employee_journeys:create']}>
-              <Button onClick={() => toast('Journey creation coming soon')}>
+              <Button onClick={() => {
+                setJourneyToEdit(null);
+                setJourneyFormOpen(true);
+              }}>
                 <Plus className="mr-2 h-4 w-4" />
                 Create Journey
               </Button>
@@ -391,6 +408,22 @@ export default function EmployeeJourneysPage() {
             </PermissionGuard>
           </TabsContent>
         </Tabs>
+
+        <EmployeeJourneyForm
+          open={journeyFormOpen}
+          onOpenChange={(open) => {
+            setJourneyFormOpen(open);
+            if (!open) {
+              setJourneyToEdit(null);
+            }
+          }}
+          journey={journeyToEdit}
+          onSuccess={() => {
+            if (activeTab === 'journeys') {
+              fetchJourneys();
+            }
+          }}
+        />
 
         <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
           <AlertDialogContent>
