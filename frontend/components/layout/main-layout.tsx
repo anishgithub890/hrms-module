@@ -1,11 +1,10 @@
 'use client';
 
-import { Sidebar } from './sidebar';
+import { AppSidebar } from './app-sidebar';
+import { SidebarProvider, SidebarInset, SidebarTrigger } from '@/components/ui/sidebar';
 import { useAuthStore } from '@/lib/store/auth-store';
 import { useEffect, useState } from 'react';
 import { NotificationBanner } from '@/components/notifications/notification-banner';
-import { Button } from '@/components/ui/button';
-import { Menu } from 'lucide-react';
 import { useIsMobile } from '@/hooks/use-mobile';
 
 export function MainLayout({ children }: { children: React.ReactNode }) {
@@ -106,31 +105,25 @@ export function MainLayout({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="flex h-screen overflow-hidden">
-      <Sidebar 
-        isMobileOpen={isMobileSidebarOpen} 
-        onMobileOpenChange={setIsMobileSidebarOpen}
-      />
-      <main className="flex-1 overflow-y-auto bg-muted/30">
-        {isMobile && (
-          <div className="sticky top-0 z-40 flex h-16 items-center border-b bg-background px-4 md:hidden">
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => setIsMobileSidebarOpen(true)}
-              className="h-8 w-8"
-            >
-              <Menu className="h-5 w-5" />
-            </Button>
+    <SidebarProvider>
+      <AppSidebar />
+      <SidebarInset>
+        <header className="flex h-16 shrink-0 items-center gap-2 border-b px-4">
+          <SidebarTrigger className="-ml-1" />
+          {isMobile && (
             <span className="ml-2 text-lg font-semibold">HRMS & CRM</span>
+          )}
+        </header>
+        <div className="flex flex-1 flex-col gap-4 p-4 pt-0">
+          <div className="min-h-[100vh] flex-1 rounded-xl bg-muted/50 md:min-h-0">
+            <div className="container mx-auto p-6">
+              <NotificationBanner />
+              {children}
+            </div>
           </div>
-        )}
-        <div className="container mx-auto p-6">
-          <NotificationBanner />
-          {children}
         </div>
-      </main>
-    </div>
+      </SidebarInset>
+    </SidebarProvider>
   );
 }
 
