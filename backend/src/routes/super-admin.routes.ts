@@ -1,10 +1,11 @@
 import { Router } from 'express';
-import { SuperAdminController, SettingsController } from '../controllers/super-admin.controller';
+import { SuperAdminController, SettingsController, CurrencyExchangeRateController } from '../controllers/super-admin.controller';
 import { authenticate } from '../middleware/auth';
 
 const router = Router();
 const superAdminController = new SuperAdminController();
 const settingsController = new SettingsController();
+const currencyExchangeRateController = new CurrencyExchangeRateController();
 
 router.use(authenticate);
 
@@ -32,6 +33,14 @@ router.get('/settings', settingsController.getSystemSettings.bind(settingsContro
 router.get('/settings/health', settingsController.getSystemHealth.bind(settingsController) as any);
 router.get('/settings/logs', settingsController.getSystemLogsSummary.bind(settingsController) as any);
 router.get('/settings/database-stats', settingsController.getDatabaseStats.bind(settingsController) as any);
+
+// Currency Exchange Rate Management (Super Admin only)
+router.get('/exchange-rates', currencyExchangeRateController.getAllExchangeRates.bind(currencyExchangeRateController) as any);
+router.get('/exchange-rates/:id', currencyExchangeRateController.getExchangeRateById.bind(currencyExchangeRateController) as any);
+router.post('/exchange-rates', currencyExchangeRateController.createExchangeRate.bind(currencyExchangeRateController) as any);
+router.put('/exchange-rates/:id', currencyExchangeRateController.updateExchangeRate.bind(currencyExchangeRateController) as any);
+router.delete('/exchange-rates/:id', currencyExchangeRateController.deleteExchangeRate.bind(currencyExchangeRateController) as any);
+router.get('/companies', currencyExchangeRateController.getAllCompaniesForDropdown.bind(currencyExchangeRateController) as any);
 
 export default router;
 

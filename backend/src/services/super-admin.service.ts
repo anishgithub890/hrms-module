@@ -2,6 +2,7 @@ import prisma from '../config/database';
 import { AppError } from '../utils/errorHandler';
 import { PaginationParams } from '../types';
 import bcrypt from 'bcryptjs';
+import { CurrencyService } from './currency.service';
 
 export class SuperAdminService {
   // Get system-wide statistics
@@ -449,6 +450,200 @@ export class SuperAdminService {
     });
 
     return roles;
+  }
+
+  // Super Admin: Get all exchange rates (with pagination and filters)
+  async getAllExchangeRates(pagination: PaginationParams, filters: any = {}) {
+    const { page, limit, sortBy, sortOrder } = pagination;
+    const skip = ((page || 1) - 1) * (limit || 10);
+
+    const where: any = {
+      isActive: filters.isActive !== undefined ? filters.isActive : true,
+    };
+
+    if (filters.fromCurrency) {
+      where.fromCurrency = filters.fromCurrency;
+    }
+
+    if (filters.toCurrency) {
+      where.toCurrency = filters.toCurrency;
+    }
+
+    if (filters.companyId !== undefined) {
+      where.companyId = filters.companyId === 'global' ? null : filters.companyId;
+    }
+
+    if (filters.search) {
+      where.OR = [
+        { fromCurrency: { contains: filters.search } },
+        { toCurrency: { contains: filters.search } },
+        { source: { contains: filters.search } },
+      ];
+    }
+
+    const orderBy: any = {};
+    if (sortBy) {
+      orderBy[sortBy] = sortOrder || 'desc';
+    } else {
+      orderBy.effectiveDate = 'desc';
+    }
+
+    const [rates, total] = await Promise.all([
+      prisma.currencyExchangeRate.findMany({
+        where,
+        skip,
+        take: limit || 10,
+        orderBy,
+        include: {
+          company: {
+            select: {
+              id: true,
+              name: true,
+              slug: true,
+            },
+          },
+        },
+      }),
+      prisma.currencyExchangeRate.count({ where }),
+    ]);
+
+    return { rates, total };
+  }
+
+  // Super Admin: Get exchange rate by ID
+  async getExchangeRateById(id: string) {
+    const rate = await prisma.currencyExchangeRate.findUnique({
+      where: { id },
+      include: {
+        company: {
+          select: {
+            id: true,
+            name: true,
+            slug: true,
+          },
+        },
+      },
+    });
+
+    if (!rate) {
+      throw new AppError('Exchange rate not found', 404);
+    }
+
+    return rate;
+  }
+
+  // Super Admin: Create exchange rate for any company
+  async createExchangeRate(data: {
+    fromCurrency: string;
+    toCurrency: string;
+    rate: number;
+    effectiveDate?: Date;
+    source?: string;
+    companyId?: string | null;
+  }) {
+    if (data.fromCurrency === data.toCurrency) {
+      throw new AppError('From currency and to currency cannot be the same', 400);
+    }
+
+    if (data.rate <= 0) {
+      throw new AppError('Exchange rate must be greater than 0', 400);
+    }
+
+    // If companyId is provided, verify company exists
+    if (data.companyId) {
+      const company = await prisma.company.findUnique({
+        where: { id: data.companyId },
+      });
+
+      if (!company) {
+        throw new AppError('Company not found', 404);
+      }
+    }
+
+    const currencyService = new CurrencyService();
+    return await currencyService.upsertExchangeRate({
+      fromCurrency: data.fromCurrency,
+      toCurrency: data.toCurrency,
+      rate: data.rate,
+      effectiveDate: data.effectiveDate,
+      source: data.source || 'super_admin',
+      companyId: data.companyId || undefined,
+    });
+  }
+
+  // Super Admin: Update exchange rate
+  async updateExchangeRate(id: string, data: {
+    rate?: number;
+    effectiveDate?: Date;
+    source?: string;
+    isActive?: boolean;
+  }) {
+    const rate = await prisma.currencyExchangeRate.findUnique({
+      where: { id },
+    });
+
+    if (!rate) {
+      throw new AppError('Exchange rate not found', 404);
+    }
+
+    if (data.rate !== undefined && data.rate <= 0) {
+      throw new AppError('Exchange rate must be greater than 0', 400);
+    }
+
+    return await prisma.currencyExchangeRate.update({
+      where: { id },
+      data: {
+        rate: data.rate !== undefined ? data.rate : undefined,
+        effectiveDate: data.effectiveDate,
+        source: data.source,
+        isActive: data.isActive,
+      },
+      include: {
+        company: {
+          select: {
+            id: true,
+            name: true,
+            slug: true,
+          },
+        },
+      },
+    });
+  }
+
+  // Super Admin: Delete exchange rate
+  async deleteExchangeRate(id: string) {
+    const rate = await prisma.currencyExchangeRate.findUnique({
+      where: { id },
+    });
+
+    if (!rate) {
+      throw new AppError('Exchange rate not found', 404);
+    }
+
+    await prisma.currencyExchangeRate.delete({
+      where: { id },
+    });
+
+    return { message: 'Exchange rate deleted successfully' };
+  }
+
+  // Super Admin: Get all companies for dropdown
+  async getAllCompaniesForDropdown() {
+    const companies = await prisma.company.findMany({
+      where: {
+        deletedAt: null,
+      },
+      select: {
+        id: true,
+        name: true,
+        slug: true,
+      },
+      orderBy: {
+        name: 'asc',
+      },
+    });
+
+    return companies;
   }
 }
 

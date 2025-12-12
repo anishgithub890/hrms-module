@@ -1,17 +1,21 @@
 'use client';
 
-import { Sidebar } from './sidebar';
+import { AppSidebar } from './sidebar';
 import { useAuthStore } from '@/lib/store/auth-store';
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Menu } from 'lucide-react';
 import { useRouter } from 'next/navigation';
+import {
+  SidebarProvider,
+  SidebarInset,
+  SidebarTrigger,
+} from '@/components/ui/sidebar';
 
 export function MainLayout({ children }: { children: React.ReactNode }) {
   const { checkAuth, isAuthenticated, isLoading, user } = useAuthStore();
   const router = useRouter();
   const [mounted, setMounted] = useState(false);
-  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
 
   useEffect(() => {
     setMounted(true);
@@ -40,28 +44,20 @@ export function MainLayout({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="flex h-screen overflow-hidden">
-      <Sidebar 
-        isMobileOpen={isMobileSidebarOpen} 
-        onMobileOpenChange={setIsMobileSidebarOpen}
-      />
-      <main className="flex-1 overflow-y-auto bg-muted/30">
-        <div className="sticky top-0 z-40 flex h-16 items-center border-b bg-background px-4 md:hidden">
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => setIsMobileSidebarOpen(true)}
-            className="h-8 w-8"
-          >
-            <Menu className="h-5 w-5" />
-          </Button>
-          <span className="ml-2 text-lg font-semibold">Super Admin</span>
-        </div>
-        <div className="container mx-auto p-6">
+    <SidebarProvider>
+      <AppSidebar />
+      <SidebarInset>
+        <header className="flex h-16 shrink-0 items-center gap-2 border-b px-4">
+          <SidebarTrigger className="-ml-1" />
+          <div className="flex items-center gap-2">
+            <span className="text-lg font-semibold">Super Admin</span>
+          </div>
+        </header>
+        <div className="flex flex-1 flex-col gap-4 p-4 md:p-6">
           {children}
         </div>
-      </main>
-    </div>
+      </SidebarInset>
+    </SidebarProvider>
   );
 }
 

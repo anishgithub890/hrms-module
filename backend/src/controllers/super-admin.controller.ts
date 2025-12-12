@@ -232,3 +232,102 @@ export class SettingsController {
   }
 }
 
+export class CurrencyExchangeRateController {
+  // Get all exchange rates (Super Admin only)
+  async getAllExchangeRates(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user || !req.user.isSuperAdmin) {
+        return sendError(res, 'Only super admin can view all exchange rates', 403);
+      }
+
+      const pagination = getPaginationParams(req.query);
+      const filters = {
+        search: req.query.search as string,
+        fromCurrency: req.query.fromCurrency as string,
+        toCurrency: req.query.toCurrency as string,
+        companyId: req.query.companyId as string,
+        isActive: req.query.isActive ? req.query.isActive === 'true' : undefined,
+      };
+
+      const { rates, total } = await superAdminService.getAllExchangeRates(pagination, filters);
+      sendPaginated(res, rates, {
+        page: pagination.page || 1,
+        limit: pagination.limit || 10,
+        total,
+      }, 'Exchange rates retrieved successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // Get exchange rate by ID (Super Admin only)
+  async getExchangeRateById(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user || !req.user.isSuperAdmin) {
+        return sendError(res, 'Only super admin can view exchange rate details', 403);
+      }
+
+      const rate = await superAdminService.getExchangeRateById(req.params.id);
+      sendSuccess(res, rate, 'Exchange rate retrieved successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // Create exchange rate (Super Admin only)
+  async createExchangeRate(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user || !req.user.isSuperAdmin) {
+        return sendError(res, 'Only super admin can create exchange rates', 403);
+      }
+
+      const rate = await superAdminService.createExchangeRate(req.body);
+      sendSuccess(res, rate, 'Exchange rate created successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // Update exchange rate (Super Admin only)
+  async updateExchangeRate(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user || !req.user.isSuperAdmin) {
+        return sendError(res, 'Only super admin can update exchange rates', 403);
+      }
+
+      const rate = await superAdminService.updateExchangeRate(req.params.id, req.body);
+      sendSuccess(res, rate, 'Exchange rate updated successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // Delete exchange rate (Super Admin only)
+  async deleteExchangeRate(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user || !req.user.isSuperAdmin) {
+        return sendError(res, 'Only super admin can delete exchange rates', 403);
+      }
+
+      const result = await superAdminService.deleteExchangeRate(req.params.id);
+      sendSuccess(res, result, 'Exchange rate deleted successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // Get all companies for dropdown (Super Admin only)
+  async getAllCompaniesForDropdown(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user || !req.user.isSuperAdmin) {
+        return sendError(res, 'Only super admin can view companies', 403);
+      }
+
+      const companies = await superAdminService.getAllCompaniesForDropdown();
+      sendSuccess(res, companies, 'Companies retrieved successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+}
+
