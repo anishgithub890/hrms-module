@@ -335,6 +335,36 @@ export class ExtendedHRMSController {
     }
   }
 
+  async getPositionById(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const position = await service.getPositionById(req.params.id, req.user.companyId);
+      sendSuccess(res, position);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async updatePosition(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const position = await service.updatePosition(req.params.id, req.user.companyId, req.body);
+      sendSuccess(res, position, 'Position updated successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async deletePosition(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      await service.deletePosition(req.params.id, req.user.companyId);
+      sendSuccess(res, null, 'Position deleted successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
   async createJobProfile(req: AuthRequest, res: Response, next: NextFunction) {
     try {
       if (!req.user) return sendError(res, 'Unauthorized', 401);
@@ -367,6 +397,36 @@ export class ExtendedHRMSController {
         limit: pagination.limit || 10,
         total: result.total,
       });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getJobProfileById(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const profile = await service.getJobProfileById(req.params.id, req.user.companyId);
+      sendSuccess(res, profile);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async updateJobProfile(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const profile = await service.updateJobProfile(req.params.id, req.user.companyId, req.body);
+      sendSuccess(res, profile, 'Job profile updated successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async deleteJobProfile(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      await service.deleteJobProfile(req.params.id, req.user.companyId);
+      sendSuccess(res, null, 'Job profile deleted successfully');
     } catch (error) {
       next(error);
     }
@@ -441,6 +501,66 @@ export class ExtendedHRMSController {
         limit: pagination.limit || 10,
         total: result.total,
       });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getShiftById(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const shift = await service.getShiftById(req.params.id, req.user.companyId);
+      sendSuccess(res, shift);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async updateShift(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const shift = await service.updateShift(req.params.id, req.user.companyId, req.body);
+      sendSuccess(res, shift, 'Shift updated successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async deleteShift(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      await service.deleteShift(req.params.id, req.user.companyId);
+      sendSuccess(res, null, 'Shift deleted successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getRosterById(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const roster = await service.getRosterById(req.params.id, req.user.companyId);
+      sendSuccess(res, roster);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async updateRoster(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const roster = await service.updateRoster(req.params.id, req.user.companyId, req.body);
+      sendSuccess(res, roster, 'Roster updated successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async deleteRoster(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      await service.deleteRoster(req.params.id, req.user.companyId);
+      sendSuccess(res, null, 'Roster deleted successfully');
     } catch (error) {
       next(error);
     }
@@ -559,6 +679,388 @@ export class ExtendedHRMSController {
         limit: pagination.limit || 10,
         total: result.total,
       });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getTravelRequestById(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const request = await service.getTravelRequestById(req.params.id, req.user.companyId);
+      sendSuccess(res, request);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async updateTravelRequest(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const request = await service.updateTravelRequest(req.params.id, req.user.companyId, {
+        ...req.body,
+        approvedBy: req.body.status === 'approved' ? req.user.id : undefined,
+      });
+      sendSuccess(res, request, 'Travel request updated successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async deleteTravelRequest(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      await service.deleteTravelRequest(req.params.id, req.user.companyId);
+      sendSuccess(res, null, 'Travel request deleted successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // ==================== COST CENTERS ====================
+  async createCostCenter(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const costCenter = await service.createCostCenter({
+        ...req.body,
+        companyId: req.user.companyId,
+      });
+      sendSuccess(res, costCenter, 'Cost center created successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getCostCenters(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const pagination = getPaginationParams(req.query);
+      const filters = {
+        search: req.query.search as string,
+        isActive: req.query.isActive as string,
+        parentId: req.query.parentId as string,
+      };
+      const result = await service.getCostCenters(
+        req.user.companyId,
+        pagination as PaginationParams,
+        filters
+      );
+      sendPaginated(res, result.costCenters, {
+        page: pagination.page || 1,
+        limit: pagination.limit || 10,
+        total: result.total,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getCostCenterById(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const costCenter = await service.getCostCenterById(req.params.id, req.user.companyId);
+      sendSuccess(res, costCenter);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async updateCostCenter(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const costCenter = await service.updateCostCenter(req.params.id, req.user.companyId, req.body);
+      sendSuccess(res, costCenter, 'Cost center updated successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async deleteCostCenter(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      await service.deleteCostCenter(req.params.id, req.user.companyId);
+      sendSuccess(res, null, 'Cost center deleted successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // ==================== ORGANIZATIONAL UNITS ====================
+  async createOrganizationalUnit(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const unit = await service.createOrganizationalUnit({
+        ...req.body,
+        companyId: req.user.companyId,
+      });
+      sendSuccess(res, unit, 'Organizational unit created successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getOrganizationalUnits(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const pagination = getPaginationParams(req.query);
+      const filters = {
+        search: req.query.search as string,
+        isActive: req.query.isActive as string,
+        type: req.query.type as string,
+        parentId: req.query.parentId as string,
+      };
+      const result = await service.getOrganizationalUnits(
+        req.user.companyId,
+        pagination as PaginationParams,
+        filters
+      );
+      sendPaginated(res, result.units, {
+        page: pagination.page || 1,
+        limit: pagination.limit || 10,
+        total: result.total,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getOrganizationalUnitById(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const unit = await service.getOrganizationalUnitById(req.params.id, req.user.companyId);
+      sendSuccess(res, unit);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async updateOrganizationalUnit(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const unit = await service.updateOrganizationalUnit(req.params.id, req.user.companyId, req.body);
+      sendSuccess(res, unit, 'Organizational unit updated successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async deleteOrganizationalUnit(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      await service.deleteOrganizationalUnit(req.params.id, req.user.companyId);
+      sendSuccess(res, null, 'Organizational unit deleted successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // ==================== TRAVEL EXPENSES ====================
+  async createTravelExpense(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const expense = await service.createTravelExpense({
+        ...req.body,
+        companyId: req.user.companyId,
+      });
+      sendSuccess(res, expense, 'Travel expense created successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getTravelExpenses(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const pagination = getPaginationParams(req.query);
+      const filters = {
+        requestId: req.query.requestId as string,
+        category: req.query.category as string,
+        status: req.query.status as string,
+      };
+      const result = await service.getTravelExpenses(
+        req.user.companyId,
+        pagination as PaginationParams,
+        filters
+      );
+      sendPaginated(res, result.expenses, {
+        page: pagination.page || 1,
+        limit: pagination.limit || 10,
+        total: result.total,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getTravelExpenseById(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const expense = await service.getTravelExpenseById(req.params.id, req.user.companyId);
+      sendSuccess(res, expense);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async updateTravelExpense(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const expense = await service.updateTravelExpense(req.params.id, req.user.companyId, {
+        ...req.body,
+        approvedBy: req.body.status === 'approved' ? req.user.id : undefined,
+      });
+      sendSuccess(res, expense, 'Travel expense updated successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async deleteTravelExpense(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      await service.deleteTravelExpense(req.params.id, req.user.companyId);
+      sendSuccess(res, null, 'Travel expense deleted successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // ==================== TRAVEL ADVANCES ====================
+  async createTravelAdvance(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const advance = await service.createTravelAdvance({
+        ...req.body,
+        companyId: req.user.companyId,
+      });
+      sendSuccess(res, advance, 'Travel advance created successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getTravelAdvances(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const pagination = getPaginationParams(req.query);
+      const filters = {
+        requestId: req.query.requestId as string,
+        status: req.query.status as string,
+      };
+      const result = await service.getTravelAdvances(
+        req.user.companyId,
+        pagination as PaginationParams,
+        filters
+      );
+      sendPaginated(res, result.advances, {
+        page: pagination.page || 1,
+        limit: pagination.limit || 10,
+        total: result.total,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getTravelAdvanceById(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const advance = await service.getTravelAdvanceById(req.params.id, req.user.companyId);
+      sendSuccess(res, advance);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async updateTravelAdvance(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const advance = await service.updateTravelAdvance(req.params.id, req.user.companyId, {
+        ...req.body,
+        approvedBy: req.body.status === 'approved' ? req.user.id : undefined,
+      });
+      sendSuccess(res, advance, 'Travel advance updated successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async deleteTravelAdvance(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      await service.deleteTravelAdvance(req.params.id, req.user.companyId);
+      sendSuccess(res, null, 'Travel advance deleted successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // ==================== ROSTER SHIFTS ====================
+  async createRosterShift(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const rosterShift = await service.createRosterShift({
+        ...req.body,
+        companyId: req.user.companyId,
+      });
+      sendSuccess(res, rosterShift, 'Roster shift created successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getRosterShifts(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const pagination = getPaginationParams(req.query);
+      const filters = {
+        rosterId: req.query.rosterId as string,
+        shiftId: req.query.shiftId as string,
+        employeeId: req.query.employeeId as string,
+        status: req.query.status as string,
+        dateFrom: req.query.dateFrom as string,
+        dateTo: req.query.dateTo as string,
+      };
+      const result = await service.getRosterShifts(
+        req.user.companyId,
+        pagination as PaginationParams,
+        filters
+      );
+      sendPaginated(res, result.rosterShifts, {
+        page: pagination.page || 1,
+        limit: pagination.limit || 10,
+        total: result.total,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getRosterShiftById(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const rosterShift = await service.getRosterShiftById(req.params.id, req.user.companyId);
+      sendSuccess(res, rosterShift);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async updateRosterShift(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const rosterShift = await service.updateRosterShift(req.params.id, req.user.companyId, req.body);
+      sendSuccess(res, rosterShift, 'Roster shift updated successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async deleteRosterShift(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      await service.deleteRosterShift(req.params.id, req.user.companyId);
+      sendSuccess(res, null, 'Roster shift deleted successfully');
     } catch (error) {
       next(error);
     }

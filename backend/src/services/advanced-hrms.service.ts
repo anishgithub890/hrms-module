@@ -1462,5 +1462,121 @@ export class AdvancedHRMSService {
     WebhookService.emit('enrollment.deleted', 'enrollment', id, companyId, { id });
     return { message: 'Enrollment deleted successfully' };
   }
+
+  // ==================== TIME TRACKING ====================
+  async createTimeTracking(data: {
+    employeeId: string;
+    projectId?: string;
+    taskId?: string;
+    date: Date;
+    startTime: Date;
+    endTime?: Date;
+    duration?: number;
+    breakDuration?: number;
+    description?: string;
+    billable?: boolean;
+    approved?: boolean;
+    approvedBy?: string;
+    companyId: string;
+  }) {
+    const timeTracking = await prisma.timeTracking.create({
+      data: {
+        employeeId: data.employeeId,
+        projectId: data.projectId,
+        taskId: data.taskId,
+        date: data.date,
+        startTime: data.startTime,
+        endTime: data.endTime,
+        duration: data.duration,
+        breakDuration: data.breakDuration || 0,
+        description: data.description,
+        billable: data.billable || false,
+        approved: data.approved || false,
+        approvedBy: data.approvedBy,
+        approvedAt: data.approved ? new Date() : null,
+        companyId: data.companyId,
+      },
+      include: {
+        employee: { select: { id: true, firstName: true, lastName: true, email: true } },
+      },
+    });
+
+    WebhookService.emit('time_tracking.created' as any, 'time_tracking', timeTracking.id, data.companyId, timeTracking);
+    return timeTracking;
+  }
+
+  async getTimeTrackings(companyId: string, pagination: PaginationParams, filters: any = {}) {
+    const { page, limit, sortBy, sortOrder } = pagination;
+    const skip = ((page || 1) - 1) * (limit || 10);
+
+    const where: any = { companyId, ...filters };
+    if (filters.employeeId) where.employeeId = filters.employeeId;
+    if (filters.projectId) where.projectId = filters.projectId;
+    if (filters.approved !== undefined) where.approved = filters.approved === 'true' || filters.approved === true;
+    if (filters.billable !== undefined) where.billable = filters.billable === 'true' || filters.billable === true;
+    if (filters.dateFrom) where.date = { ...where.date, gte: new Date(filters.dateFrom) };
+    if (filters.dateTo) where.date = { ...where.date, lte: new Date(filters.dateTo) };
+
+    const orderBy: any = sortBy ? { [sortBy]: sortOrder || 'desc' } : { date: 'desc', startTime: 'desc' };
+
+    const [timeTrackings, total] = await Promise.all([
+      prisma.timeTracking.findMany({
+        where,
+        skip,
+        take: limit || 10,
+        orderBy,
+        include: {
+          employee: { select: { id: true, firstName: true, lastName: true, email: true } },
+        },
+      }),
+      prisma.timeTracking.count({ where }),
+    ]);
+
+    return { timeTrackings, total };
+  }
+
+  async getTimeTrackingById(id: string, companyId: string) {
+    const timeTracking = await prisma.timeTracking.findFirst({
+      where: { id, companyId },
+      include: {
+        employee: { select: { id: true, firstName: true, lastName: true, email: true } },
+      },
+    });
+    if (!timeTracking) throw new AppError('Time tracking record not found', 404);
+    return timeTracking;
+  }
+
+  async updateTimeTracking(id: string, companyId: string, data: any) {
+    await this.getTimeTrackingById(id, companyId); // Verify record exists
+    const updated = await prisma.timeTracking.update({
+      where: { id },
+      data: {
+        projectId: data.projectId,
+        taskId: data.taskId,
+        date: data.date,
+        startTime: data.startTime,
+        endTime: data.endTime,
+        duration: data.duration,
+        breakDuration: data.breakDuration,
+        description: data.description,
+        billable: data.billable,
+        approved: data.approved,
+        approvedBy: data.approved ? data.approvedBy : null,
+        approvedAt: data.approved && !data.approvedAt ? new Date() : data.approvedAt,
+      },
+      include: {
+        employee: { select: { id: true, firstName: true, lastName: true, email: true } },
+      },
+    });
+    WebhookService.emit('time_tracking.updated' as any, 'time_tracking', id, companyId, updated);
+    return updated;
+  }
+
+  async deleteTimeTracking(id: string, companyId: string) {
+    await this.getTimeTrackingById(id, companyId); // Verify record exists
+    await prisma.timeTracking.delete({ where: { id } });
+    WebhookService.emit('time_tracking.deleted' as any, 'time_tracking', id, companyId, { id });
+    return { message: 'Time tracking record deleted successfully' };
+  }
 }
 

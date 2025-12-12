@@ -1992,6 +1992,601 @@ export interface CompensationAllocation {
   };
 }
 
+// Time Tracking Types
+export interface TimeTracking {
+  id: string;
+  employeeId: string;
+  projectId?: string;
+  taskId?: string;
+  date: string;
+  startTime: string;
+  endTime?: string;
+  duration?: number; // Duration in minutes
+  breakDuration: number;
+  description?: string;
+  billable: boolean;
+  approved: boolean;
+  approvedBy?: string;
+  approvedAt?: string;
+  companyId: string;
+  createdAt: string;
+  updatedAt: string;
+  employee?: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+  };
+}
+
+export interface Shift {
+  id: string;
+  name: string;
+  code?: string;
+  startTime: string;
+  endTime: string;
+  breakDuration: number;
+  isNightShift: boolean;
+  isFlexible: boolean;
+  companyId: string;
+  createdAt: string;
+  updatedAt: string;
+  _count?: {
+    rosters?: number;
+  };
+}
+
+export interface Roster {
+  id: string;
+  name: string;
+  periodStart: string;
+  periodEnd: string;
+  status: string; // draft, published, active, closed
+  departmentId?: string;
+  companyId: string;
+  createdById: string;
+  createdAt: string;
+  updatedAt: string;
+  createdBy?: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+  };
+  department?: {
+    id: string;
+    name: string;
+  };
+  _count?: {
+    shifts?: number;
+  };
+}
+
+// Organizational Management Types
+export interface Position {
+  id: string;
+  code: string;
+  title: string;
+  jobProfileId?: string;
+  departmentId?: string;
+  costCenterId?: string;
+  reportsToId?: string;
+  employeeId?: string;
+  status: string; // vacant, filled, on_hold
+  isActive: boolean;
+  startDate?: string;
+  endDate?: string;
+  companyId: string;
+  createdAt: string;
+  updatedAt: string;
+  jobProfile?: {
+    id: string;
+    title: string;
+  };
+  department?: {
+    id: string;
+    name: string;
+  };
+  costCenter?: {
+    id: string;
+    name: string;
+  };
+  employee?: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+  };
+  reportsTo?: {
+    id: string;
+    title: string;
+  };
+}
+
+export interface JobProfile {
+  id: string;
+  code: string;
+  title: string;
+  description?: string;
+  requirements?: string;
+  responsibilities?: string;
+  qualifications?: string;
+  experienceLevel?: string; // entry, mid, senior, executive
+  salaryRangeMin?: number;
+  salaryRangeMax?: number;
+  currency: string;
+  isActive: boolean;
+  companyId: string;
+  createdAt: string;
+  updatedAt: string;
+  _count?: {
+    positions?: number;
+    requisitions?: number;
+  };
+}
+
+export interface CostCenter {
+  id: string;
+  code: string;
+  name: string;
+  description?: string;
+  parentId?: string;
+  managerId?: string;
+  isActive: boolean;
+  companyId: string;
+  createdAt: string;
+  updatedAt: string;
+  parent?: {
+    id: string;
+    name: string;
+    code: string;
+  };
+  _count?: {
+    children?: number;
+    positions?: number;
+  };
+}
+
+export interface OrganizationalUnit {
+  id: string;
+  code: string;
+  name: string;
+  type: string; // department, division, business_unit, region, etc.
+  parentId?: string;
+  managerId?: string;
+  description?: string;
+  isActive: boolean;
+  companyId: string;
+  createdAt: string;
+  updatedAt: string;
+  parent?: {
+    id: string;
+    name: string;
+    code: string;
+  };
+  _count?: {
+    children?: number;
+  };
+}
+
+export interface RosterShift {
+  id: string;
+  rosterId: string;
+  shiftId: string;
+  employeeId: string;
+  date: string;
+  status: string; // scheduled, confirmed, swapped, cancelled
+  swappedWith?: string;
+  notes?: string;
+  companyId: string;
+  createdAt: string;
+  updatedAt: string;
+  roster?: {
+    id: string;
+    name: string;
+  };
+  shift?: {
+    id: string;
+    name: string;
+  };
+  employee?: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+  };
+}
+
+// Workforce Planning Types
+export interface WorkforcePlan {
+  id: string;
+  name: string;
+  description?: string;
+  type: string; // strategic, headcount, budget, scenario
+  startDate: string;
+  endDate: string;
+  status: string; // draft, active, approved, closed
+  scenario?: string; // base_case, optimistic, pessimistic
+  companyId: string;
+  createdById: string;
+  createdAt: string;
+  updatedAt: string;
+  createdBy?: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+  };
+  _count?: {
+    positions?: number;
+    budgets?: number;
+  };
+}
+
+export interface WorkforcePlanPosition {
+  id: string;
+  planId: string;
+  positionId?: string;
+  jobProfileId?: string;
+  departmentId?: string;
+  currentHeadcount: number;
+  plannedHeadcount: number;
+  gap: number;
+  quarter?: number;
+  year: number;
+  reason?: string;
+  priority: string; // low, medium, high
+  companyId: string;
+  createdAt: string;
+  updatedAt: string;
+  plan?: {
+    id: string;
+    name: string;
+  };
+  position?: {
+    id: string;
+    title: string;
+  };
+  jobProfile?: {
+    id: string;
+    title: string;
+  };
+  department?: {
+    id: string;
+    name: string;
+  };
+}
+
+export interface WorkforceBudget {
+  id: string;
+  planId: string;
+  category: string; // salary, benefits, training, recruitment, etc.
+  amount: number;
+  currency: string;
+  quarter?: number;
+  year: number;
+  notes?: string;
+  companyId: string;
+  createdAt: string;
+  updatedAt: string;
+  plan?: {
+    id: string;
+    name: string;
+  };
+}
+
+// People Analytics Types
+export interface PeopleAnalyticsReport {
+  id: string;
+  name: string;
+  type: string; // turnover, retention, diversity, engagement, performance, etc.
+  description?: string;
+  filters?: any;
+  metrics?: any;
+  data?: any;
+  chartConfig?: any;
+  isPublic: boolean;
+  companyId: string;
+  createdById: string;
+  createdAt: string;
+  updatedAt: string;
+  createdBy?: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+  };
+}
+
+// Contingent Workforce Types
+export interface ContingentWorker {
+  id: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone?: string;
+  workerType: string; // contractor, consultant, freelancer, temp
+  companyName?: string;
+  startDate: string;
+  endDate?: string;
+  status: string; // active, completed, terminated
+  hourlyRate?: number;
+  currency: string;
+  departmentId?: string;
+  designationId?: string;
+  projectId?: string;
+  notes?: string;
+  companyId: string;
+  createdById: string;
+  createdAt: string;
+  updatedAt: string;
+  createdBy?: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+  };
+  department?: {
+    id: string;
+    name: string;
+  };
+  designation?: {
+    id: string;
+    name: string;
+  };
+  _count?: {
+    timesheets?: number;
+    payments?: number;
+  };
+}
+
+export interface ContingentTimesheet {
+  id: string;
+  workerId: string;
+  weekStartDate: string;
+  weekEndDate: string;
+  totalHours: number;
+  status: string; // draft, submitted, approved, rejected, paid
+  submittedAt?: string;
+  approvedBy?: string;
+  approvedAt?: string;
+  rejectionReason?: string;
+  notes?: string;
+  companyId: string;
+  createdAt: string;
+  updatedAt: string;
+  worker?: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+  };
+  entries?: ContingentTimesheetEntry[];
+}
+
+export interface ContingentTimesheetEntry {
+  id: string;
+  timesheetId: string;
+  date: string;
+  hours: number;
+  projectId?: string;
+  task?: string;
+  companyId: string;
+  createdAt: string;
+}
+
+// Employee Journey Types
+export interface EmployeeJourney {
+  id: string;
+  name: string;
+  description?: string;
+  trigger: string; // manual, hire, promotion, transfer, etc.
+  isActive: boolean;
+  companyId: string;
+  createdById: string;
+  createdAt: string;
+  updatedAt: string;
+  createdBy?: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+  };
+  steps?: EmployeeJourneyStep[];
+  _count?: {
+    instances?: number;
+  };
+}
+
+export interface EmployeeJourneyStep {
+  id: string;
+  journeyId: string;
+  title: string;
+  description?: string;
+  type: string; // task, form, notification, approval, etc.
+  order: number;
+  dueDays?: number;
+  isRequired: boolean;
+  assigneeType?: string;
+  action?: string;
+  config?: any;
+  companyId: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface EmployeeJourneyInstance {
+  id: string;
+  journeyId: string;
+  employeeId: string;
+  status: string; // not_started, in_progress, completed, cancelled
+  progress: number; // 0-100
+  startedAt: string;
+  completedAt?: string;
+  companyId: string;
+  createdAt: string;
+  updatedAt: string;
+  journey?: {
+    id: string;
+    name: string;
+  };
+  employee?: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+  };
+}
+
+// Knowledge Base Types
+export interface KnowledgeBaseArticle {
+  id: string;
+  title: string;
+  content: string;
+  category: string;
+  tags?: string[];
+  views: number;
+  helpful: number;
+  notHelpful: number;
+  isPublished: boolean;
+  companyId: string;
+  createdById: string;
+  createdAt: string;
+  updatedAt: string;
+  createdBy?: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+  };
+}
+
+// Service Center Types
+export interface ServiceRequest {
+  id: string;
+  ticketNumber: string;
+  title: string;
+  description?: string;
+  category: string; // hr, it, finance, facilities, payroll, etc.
+  priority: string; // low, medium, high, urgent
+  status: string; // open, assigned, in_progress, resolved, closed, cancelled
+  employeeId?: string;
+  userId?: string;
+  assignedToId?: string;
+  resolvedAt?: string;
+  closedAt?: string;
+  resolution?: string;
+  rating?: number; // 1-5 star rating
+  feedback?: string;
+  attachments?: any;
+  companyId: string;
+  createdAt: string;
+  updatedAt: string;
+  employee?: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+  };
+  user?: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+  };
+  assignedTo?: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+  };
+  _count?: {
+    comments?: number;
+    history?: number;
+  };
+}
+
+// Travel Management Types
+export interface TravelRequest {
+  id: string;
+  employeeId: string;
+  purpose: string;
+  destination: string;
+  startDate: string;
+  endDate: string;
+  travelType: string; // domestic, international
+  status: string; // pending, approved, rejected, cancelled, completed
+  approvedBy?: string;
+  approvedAt?: string;
+  rejectionReason?: string;
+  estimatedCost?: number;
+  currency: string;
+  notes?: string;
+  companyId: string;
+  createdById: string;
+  createdAt: string;
+  updatedAt: string;
+  employee?: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+  };
+  createdBy?: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+  };
+  _count?: {
+    expenses?: number;
+    advances?: number;
+  };
+}
+
+export interface TravelExpense {
+  id: string;
+  requestId: string;
+  category: string; // flight, hotel, meals, transport, other
+  description: string;
+  amount: number;
+  currency: string;
+  receiptUrl?: string;
+  date: string;
+  status: string; // pending, approved, rejected, paid
+  approvedBy?: string;
+  approvedAt?: string;
+  companyId: string;
+  createdAt: string;
+  updatedAt: string;
+  request?: {
+    id: string;
+    purpose: string;
+    destination: string;
+  };
+}
+
+export interface TravelAdvance {
+  id: string;
+  requestId: string;
+  amount: number;
+  currency: string;
+  status: string; // pending, approved, paid, settled
+  approvedBy?: string;
+  approvedAt?: string;
+  paidAt?: string;
+  settledAt?: string;
+  notes?: string;
+  companyId: string;
+  createdAt: string;
+  updatedAt: string;
+  request?: {
+    id: string;
+    purpose: string;
+    destination: string;
+  };
+}
+
 // Pagination
 export interface PaginationParams {
   page?: number;

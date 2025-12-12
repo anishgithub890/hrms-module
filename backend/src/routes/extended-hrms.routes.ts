@@ -37,16 +37,40 @@ router.delete('/compensation-allocations/:id', controller.deleteCompensationAllo
 // ==================== ORGANIZATIONAL MANAGEMENT ROUTES ====================
 router.post('/positions', controller.createPosition.bind(controller) as any);
 router.get('/positions', controller.getPositions.bind(controller) as any);
+router.get('/positions/:id', controller.getPositionById.bind(controller) as any);
+router.put('/positions/:id', controller.updatePosition.bind(controller) as any);
+router.delete('/positions/:id', controller.deletePosition.bind(controller) as any);
 
 router.post('/job-profiles', controller.createJobProfile.bind(controller) as any);
 router.get('/job-profiles', controller.getJobProfiles.bind(controller) as any);
+router.get('/job-profiles/:id', controller.getJobProfileById.bind(controller) as any);
+router.put('/job-profiles/:id', controller.updateJobProfile.bind(controller) as any);
+router.delete('/job-profiles/:id', controller.deleteJobProfile.bind(controller) as any);
+
+router.post('/cost-centers', controller.createCostCenter.bind(controller) as any);
+router.get('/cost-centers', controller.getCostCenters.bind(controller) as any);
+router.get('/cost-centers/:id', controller.getCostCenterById.bind(controller) as any);
+router.put('/cost-centers/:id', controller.updateCostCenter.bind(controller) as any);
+router.delete('/cost-centers/:id', controller.deleteCostCenter.bind(controller) as any);
+
+router.post('/organizational-units', controller.createOrganizationalUnit.bind(controller) as any);
+router.get('/organizational-units', controller.getOrganizationalUnits.bind(controller) as any);
+router.get('/organizational-units/:id', controller.getOrganizationalUnitById.bind(controller) as any);
+router.put('/organizational-units/:id', controller.updateOrganizationalUnit.bind(controller) as any);
+router.delete('/organizational-units/:id', controller.deleteOrganizationalUnit.bind(controller) as any);
 
 // ==================== TIME & ATTENDANCE ROUTES ====================
 router.post('/shifts', controller.createShift.bind(controller) as any);
 router.get('/shifts', controller.getShifts.bind(controller) as any);
+router.get('/shifts/:id', controller.getShiftById.bind(controller) as any);
+router.put('/shifts/:id', controller.updateShift.bind(controller) as any);
+router.delete('/shifts/:id', controller.deleteShift.bind(controller) as any);
 
 router.post('/rosters', controller.createRoster.bind(controller) as any);
 router.get('/rosters', controller.getRosters.bind(controller) as any);
+router.get('/rosters/:id', controller.getRosterById.bind(controller) as any);
+router.put('/rosters/:id', controller.updateRoster.bind(controller) as any);
+router.delete('/rosters/:id', controller.deleteRoster.bind(controller) as any);
 
 // ==================== SERVICE CENTER ROUTES ====================
 router.post('/service-requests', controller.createServiceRequest.bind(controller) as any);
@@ -58,6 +82,27 @@ router.post('/service-requests/:requestId/comments', controller.addServiceReques
 // ==================== TRAVEL MANAGEMENT ROUTES ====================
 router.post('/travel-requests', controller.createTravelRequest.bind(controller) as any);
 router.get('/travel-requests', controller.getTravelRequests.bind(controller) as any);
+router.get('/travel-requests/:id', controller.getTravelRequestById.bind(controller) as any);
+router.put('/travel-requests/:id', controller.updateTravelRequest.bind(controller) as any);
+router.delete('/travel-requests/:id', controller.deleteTravelRequest.bind(controller) as any);
+
+router.post('/travel-expenses', controller.createTravelExpense.bind(controller) as any);
+router.get('/travel-expenses', controller.getTravelExpenses.bind(controller) as any);
+router.get('/travel-expenses/:id', controller.getTravelExpenseById.bind(controller) as any);
+router.put('/travel-expenses/:id', controller.updateTravelExpense.bind(controller) as any);
+router.delete('/travel-expenses/:id', controller.deleteTravelExpense.bind(controller) as any);
+
+router.post('/travel-advances', controller.createTravelAdvance.bind(controller) as any);
+router.get('/travel-advances', controller.getTravelAdvances.bind(controller) as any);
+router.get('/travel-advances/:id', controller.getTravelAdvanceById.bind(controller) as any);
+router.put('/travel-advances/:id', controller.updateTravelAdvance.bind(controller) as any);
+router.delete('/travel-advances/:id', controller.deleteTravelAdvance.bind(controller) as any);
+
+router.post('/roster-shifts', controller.createRosterShift.bind(controller) as any);
+router.get('/roster-shifts', controller.getRosterShifts.bind(controller) as any);
+router.get('/roster-shifts/:id', controller.getRosterShiftById.bind(controller) as any);
+router.put('/roster-shifts/:id', controller.updateRosterShift.bind(controller) as any);
+router.delete('/roster-shifts/:id', controller.deleteRosterShift.bind(controller) as any);
 
 export default router;
 

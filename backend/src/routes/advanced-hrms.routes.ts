@@ -84,5 +84,12 @@ router.get('/enrollments/:id', controller.getEnrollmentById.bind(controller) as 
 router.put('/enrollments/:id', controller.updateEnrollment.bind(controller) as any);
 router.delete('/enrollments/:id', controller.deleteEnrollment.bind(controller) as any);
 
+// ==================== TIME TRACKING ROUTES ====================
+router.post('/time-tracking', controller.createTimeTracking.bind(controller) as any);
+router.get('/time-tracking', controller.getTimeTrackings.bind(controller) as any);
+router.get('/time-tracking/:id', controller.getTimeTrackingById.bind(controller) as any);
+router.put('/time-tracking/:id', controller.updateTimeTracking.bind(controller) as any);
+router.delete('/time-tracking/:id', controller.deleteTimeTracking.bind(controller) as any);
+
 export default router;
 

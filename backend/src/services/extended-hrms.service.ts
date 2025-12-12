@@ -593,6 +593,57 @@ export class ExtendedHRMSService {
     return { positions, total };
   }
 
+  async getPositionById(id: string, companyId: string) {
+    const position = await prisma.position.findFirst({
+      where: { id, companyId },
+      include: {
+        jobProfile: { select: { id: true, title: true } },
+        department: { select: { id: true, name: true } },
+        costCenter: { select: { id: true, name: true } },
+        employee: { select: { id: true, firstName: true, lastName: true, email: true } },
+        reportsTo: { select: { id: true, title: true } },
+      },
+    });
+    if (!position) throw new AppError('Position not found', 404);
+    return position;
+  }
+
+  async updatePosition(id: string, companyId: string, data: any) {
+    await this.getPositionById(id, companyId); // Verify position exists
+    const updated = await prisma.position.update({
+      where: { id },
+      data: {
+        code: data.code,
+        title: data.title,
+        jobProfileId: data.jobProfileId,
+        departmentId: data.departmentId,
+        costCenterId: data.costCenterId,
+        reportsToId: data.reportsToId,
+        employeeId: data.employeeId,
+        status: data.status,
+        isActive: data.isActive,
+        startDate: data.startDate,
+        endDate: data.endDate,
+      },
+      include: {
+        jobProfile: { select: { id: true, title: true } },
+        department: { select: { id: true, name: true } },
+        costCenter: { select: { id: true, name: true } },
+        employee: { select: { id: true, firstName: true, lastName: true, email: true } },
+        reportsTo: { select: { id: true, title: true } },
+      },
+    });
+    WebhookService.emit('position.updated' as any, 'position', id, companyId, updated);
+    return updated;
+  }
+
+  async deletePosition(id: string, companyId: string) {
+    await this.getPositionById(id, companyId); // Verify position exists
+    await prisma.position.delete({ where: { id } });
+    WebhookService.emit('position.deleted' as any, 'position', id, companyId, { id });
+    return { message: 'Position deleted successfully' };
+  }
+
   async createJobProfile(data: {
     code: string;
     title: string;
@@ -673,6 +724,49 @@ export class ExtendedHRMSService {
     return { profiles, total };
   }
 
+  async getJobProfileById(id: string, companyId: string) {
+    const profile = await prisma.jobProfile.findFirst({
+      where: { id, companyId },
+      include: {
+        _count: { select: { positions: true, requisitions: true } },
+      },
+    });
+    if (!profile) throw new AppError('Job profile not found', 404);
+    return profile;
+  }
+
+  async updateJobProfile(id: string, companyId: string, data: any) {
+    await this.getJobProfileById(id, companyId); // Verify profile exists
+    const updated = await prisma.jobProfile.update({
+      where: { id },
+      data: {
+        code: data.code,
+        title: data.title,
+        description: data.description,
+        requirements: data.requirements,
+        responsibilities: data.responsibilities,
+        qualifications: data.qualifications,
+        experienceLevel: data.experienceLevel,
+        salaryRangeMin: data.salaryRangeMin,
+        salaryRangeMax: data.salaryRangeMax,
+        currency: data.currency,
+        isActive: data.isActive,
+      },
+      include: {
+        _count: { select: { positions: true, requisitions: true } },
+      },
+    });
+    WebhookService.emit('job_profile.updated' as any, 'job_profile', id, companyId, updated);
+    return updated;
+  }
+
+  async deleteJobProfile(id: string, companyId: string) {
+    await this.getJobProfileById(id, companyId); // Verify profile exists
+    await prisma.jobProfile.delete({ where: { id } });
+    WebhookService.emit('job_profile.deleted' as any, 'job_profile', id, companyId, { id });
+    return { message: 'Job profile deleted successfully' };
+  }
+
   // ==================== TIME & ATTENDANCE ====================
   async createShift(data: {
     name: string;
@@ -746,6 +840,57 @@ export class ExtendedHRMSService {
     return { shifts, total };
   }
 
+  async getShiftById(id: string, companyId: string) {
+    const shift = await prisma.shift.findFirst({
+      where: { id, companyId },
+      include: {
+        _count: { select: { rosters: true } },
+      },
+    });
+    if (!shift) throw new AppError('Shift not found', 404);
+    return shift;
+  }
+
+  async updateShift(id: string, companyId: string, data: any) {
+    await this.getShiftById(id, companyId);
+    
+    if (data.code) {
+      const existing = await prisma.shift.findFirst({
+        where: {
+          companyId,
+          code: data.code,
+          id: { not: id },
+        },
+      });
+      if (existing) throw new AppError('Shift with this code already exists', 400);
+    }
+
+    const updated = await prisma.shift.update({
+      where: { id },
+      data: {
+        name: data.name,
+        code: data.code,
+        startTime: data.startTime,
+        endTime: data.endTime,
+        breakDuration: data.breakDuration,
+        isNightShift: data.isNightShift,
+        isFlexible: data.isFlexible,
+      },
+      include: {
+        _count: { select: { rosters: true } },
+      },
+    });
+    WebhookService.emit('shift.updated' as any, 'shift', id, companyId, updated);
+    return updated;
+  }
+
+  async deleteShift(id: string, companyId: string) {
+    await this.getShiftById(id, companyId);
+    await prisma.shift.delete({ where: { id } });
+    WebhookService.emit('shift.deleted' as any, 'shift', id, companyId, { id });
+    return { message: 'Shift deleted successfully' };
+  }
+
   async createRoster(data: {
     name: string;
     periodStart: Date;
@@ -807,6 +952,301 @@ export class ExtendedHRMSService {
     ]);
 
     return { rosters, total };
+  }
+
+  async getRosterById(id: string, companyId: string) {
+    const roster = await prisma.roster.findFirst({
+      where: { id, companyId },
+      include: {
+        createdBy: { select: { id: true, firstName: true, lastName: true, email: true } },
+        department: { select: { id: true, name: true } },
+        _count: { select: { shifts: true } },
+      },
+    });
+    if (!roster) throw new AppError('Roster not found', 404);
+    return roster;
+  }
+
+  async updateRoster(id: string, companyId: string, data: any) {
+    await this.getRosterById(id, companyId);
+    const updated = await prisma.roster.update({
+      where: { id },
+      data: {
+        name: data.name,
+        periodStart: data.periodStart,
+        periodEnd: data.periodEnd,
+        status: data.status,
+        departmentId: data.departmentId,
+      },
+      include: {
+        createdBy: { select: { id: true, firstName: true, lastName: true, email: true } },
+        department: { select: { id: true, name: true } },
+        _count: { select: { shifts: true } },
+      },
+    });
+    WebhookService.emit('roster.updated' as any, 'roster', id, companyId, updated);
+    return updated;
+  }
+
+  async deleteRoster(id: string, companyId: string) {
+    await this.getRosterById(id, companyId);
+    await prisma.roster.delete({ where: { id } });
+    WebhookService.emit('roster.deleted' as any, 'roster', id, companyId, { id });
+    return { message: 'Roster deleted successfully' };
+  }
+
+  // ==================== COST CENTERS ====================
+  async createCostCenter(data: {
+    code: string;
+    name: string;
+    description?: string;
+    parentId?: string;
+    managerId?: string;
+    isActive?: boolean;
+    companyId: string;
+  }) {
+    const existing = await prisma.costCenter.findUnique({
+      where: {
+        companyId_code: {
+          companyId: data.companyId,
+          code: data.code,
+        },
+      },
+    });
+    if (existing) throw new AppError('Cost center with this code already exists', 400);
+
+    const costCenter = await prisma.costCenter.create({
+      data: {
+        code: data.code,
+        name: data.name,
+        description: data.description,
+        parentId: data.parentId,
+        managerId: data.managerId,
+        isActive: data.isActive !== false,
+        companyId: data.companyId,
+      },
+      include: {
+        parent: { select: { id: true, name: true, code: true } },
+        _count: { select: { children: true, positions: true } },
+      },
+    });
+
+    WebhookService.emit('cost_center.created' as any, 'cost_center', costCenter.id, data.companyId, costCenter);
+    return costCenter;
+  }
+
+  async getCostCenters(companyId: string, pagination: PaginationParams, filters: any = {}) {
+    const { page, limit, sortBy, sortOrder } = pagination;
+    const skip = ((page || 1) - 1) * (limit || 10);
+
+    const where: any = { companyId, ...filters };
+    if (filters.search) {
+      where.OR = [
+        { code: { contains: filters.search, mode: 'insensitive' } },
+        { name: { contains: filters.search, mode: 'insensitive' } },
+      ];
+    }
+    if (filters.isActive !== undefined) where.isActive = filters.isActive;
+    if (filters.parentId) where.parentId = filters.parentId;
+
+    const orderBy: any = sortBy ? { [sortBy]: sortOrder || 'desc' } : { createdAt: 'desc' };
+
+    const [costCenters, total] = await Promise.all([
+      prisma.costCenter.findMany({
+        where,
+        skip,
+        take: limit || 10,
+        orderBy,
+        include: {
+          parent: { select: { id: true, name: true, code: true } },
+          _count: { select: { children: true, positions: true } },
+        },
+      }),
+      prisma.costCenter.count({ where }),
+    ]);
+
+    return { costCenters, total };
+  }
+
+  async getCostCenterById(id: string, companyId: string) {
+    const costCenter = await prisma.costCenter.findFirst({
+      where: { id, companyId },
+      include: {
+        parent: { select: { id: true, name: true, code: true } },
+        _count: { select: { children: true, positions: true } },
+      },
+    });
+    if (!costCenter) throw new AppError('Cost center not found', 404);
+    return costCenter;
+  }
+
+  async updateCostCenter(id: string, companyId: string, data: any) {
+    await this.getCostCenterById(id, companyId);
+    
+    if (data.code) {
+      const existing = await prisma.costCenter.findFirst({
+        where: {
+          companyId,
+          code: data.code,
+          id: { not: id },
+        },
+      });
+      if (existing) throw new AppError('Cost center with this code already exists', 400);
+    }
+
+    const updated = await prisma.costCenter.update({
+      where: { id },
+      data: {
+        code: data.code,
+        name: data.name,
+        description: data.description,
+        parentId: data.parentId,
+        managerId: data.managerId,
+        isActive: data.isActive,
+      },
+      include: {
+        parent: { select: { id: true, name: true, code: true } },
+        _count: { select: { children: true, positions: true } },
+      },
+    });
+    WebhookService.emit('cost_center.updated' as any, 'cost_center', id, companyId, updated);
+    return updated;
+  }
+
+  async deleteCostCenter(id: string, companyId: string) {
+    await this.getCostCenterById(id, companyId);
+    await prisma.costCenter.delete({ where: { id } });
+    WebhookService.emit('cost_center.deleted' as any, 'cost_center', id, companyId, { id });
+    return { message: 'Cost center deleted successfully' };
+  }
+
+  // ==================== ORGANIZATIONAL UNITS ====================
+  async createOrganizationalUnit(data: {
+    code: string;
+    name: string;
+    type?: string;
+    parentId?: string;
+    managerId?: string;
+    description?: string;
+    isActive?: boolean;
+    companyId: string;
+  }) {
+    const existing = await prisma.organizationalUnit.findUnique({
+      where: {
+        companyId_code: {
+          companyId: data.companyId,
+          code: data.code,
+        },
+      },
+    });
+    if (existing) throw new AppError('Organizational unit with this code already exists', 400);
+
+    const unit = await prisma.organizationalUnit.create({
+      data: {
+        code: data.code,
+        name: data.name,
+        type: data.type || 'department',
+        parentId: data.parentId,
+        managerId: data.managerId,
+        description: data.description,
+        isActive: data.isActive !== false,
+        companyId: data.companyId,
+      },
+      include: {
+        parent: { select: { id: true, name: true, code: true } },
+        _count: { select: { children: true } },
+      },
+    });
+
+    WebhookService.emit('organizational_unit.created' as any, 'organizational_unit', unit.id, data.companyId, unit);
+    return unit;
+  }
+
+  async getOrganizationalUnits(companyId: string, pagination: PaginationParams, filters: any = {}) {
+    const { page, limit, sortBy, sortOrder } = pagination;
+    const skip = ((page || 1) - 1) * (limit || 10);
+
+    const where: any = { companyId, ...filters };
+    if (filters.search) {
+      where.OR = [
+        { code: { contains: filters.search, mode: 'insensitive' } },
+        { name: { contains: filters.search, mode: 'insensitive' } },
+      ];
+    }
+    if (filters.isActive !== undefined) where.isActive = filters.isActive;
+    if (filters.type) where.type = filters.type;
+    if (filters.parentId) where.parentId = filters.parentId;
+
+    const orderBy: any = sortBy ? { [sortBy]: sortOrder || 'desc' } : { createdAt: 'desc' };
+
+    const [units, total] = await Promise.all([
+      prisma.organizationalUnit.findMany({
+        where,
+        skip,
+        take: limit || 10,
+        orderBy,
+        include: {
+          parent: { select: { id: true, name: true, code: true } },
+          _count: { select: { children: true } },
+        },
+      }),
+      prisma.organizationalUnit.count({ where }),
+    ]);
+
+    return { units, total };
+  }
+
+  async getOrganizationalUnitById(id: string, companyId: string) {
+    const unit = await prisma.organizationalUnit.findFirst({
+      where: { id, companyId },
+      include: {
+        parent: { select: { id: true, name: true, code: true } },
+        _count: { select: { children: true } },
+      },
+    });
+    if (!unit) throw new AppError('Organizational unit not found', 404);
+    return unit;
+  }
+
+  async updateOrganizationalUnit(id: string, companyId: string, data: any) {
+    await this.getOrganizationalUnitById(id, companyId);
+    
+    if (data.code) {
+      const existing = await prisma.organizationalUnit.findFirst({
+        where: {
+          companyId,
+          code: data.code,
+          id: { not: id },
+        },
+      });
+      if (existing) throw new AppError('Organizational unit with this code already exists', 400);
+    }
+
+    const updated = await prisma.organizationalUnit.update({
+      where: { id },
+      data: {
+        code: data.code,
+        name: data.name,
+        type: data.type,
+        parentId: data.parentId,
+        managerId: data.managerId,
+        description: data.description,
+        isActive: data.isActive,
+      },
+      include: {
+        parent: { select: { id: true, name: true, code: true } },
+        _count: { select: { children: true } },
+      },
+    });
+    WebhookService.emit('organizational_unit.updated' as any, 'organizational_unit', id, companyId, updated);
+    return updated;
+  }
+
+  async deleteOrganizationalUnit(id: string, companyId: string) {
+    await this.getOrganizationalUnitById(id, companyId);
+    await prisma.organizationalUnit.delete({ where: { id } });
+    WebhookService.emit('organizational_unit.deleted' as any, 'organizational_unit', id, companyId, { id });
+    return { message: 'Organizational unit deleted successfully' };
   }
 
   // ==================== SERVICE CENTER ====================
@@ -1034,6 +1474,358 @@ export class ExtendedHRMSService {
     ]);
 
     return { requests, total };
+  }
+
+  async getTravelRequestById(id: string, companyId: string) {
+    const request = await prisma.travelRequest.findFirst({
+      where: { id, companyId },
+      include: {
+        createdBy: { select: { id: true, firstName: true, lastName: true, email: true } },
+        employee: { select: { id: true, firstName: true, lastName: true, email: true } },
+        _count: { select: { expenses: true, advances: true } },
+      },
+    });
+
+    if (!request) throw new AppError('Travel request not found', 404);
+    return request;
+  }
+
+  async updateTravelRequest(id: string, companyId: string, data: any) {
+    await this.getTravelRequestById(id, companyId);
+    const updated = await prisma.travelRequest.update({
+      where: { id },
+      data: {
+        ...data,
+        approvedAt: data.status === 'approved' && !data.approvedAt ? new Date() : data.approvedAt,
+      },
+      include: {
+        createdBy: { select: { id: true, firstName: true, lastName: true, email: true } },
+        employee: { select: { id: true, firstName: true, lastName: true, email: true } },
+        _count: { select: { expenses: true, advances: true } },
+      },
+    });
+    WebhookService.emit('travel_request.updated' as any, 'travel_request', id, companyId, updated);
+    return updated;
+  }
+
+  async deleteTravelRequest(id: string, companyId: string) {
+    await this.getTravelRequestById(id, companyId);
+    await prisma.travelRequest.delete({ where: { id } });
+    WebhookService.emit('travel_request.deleted' as any, 'travel_request', id, companyId, { id });
+    return { message: 'Travel request deleted successfully' };
+  }
+
+  // ==================== TRAVEL EXPENSES ====================
+  async createTravelExpense(data: {
+    requestId: string;
+    category: string;
+    description: string;
+    amount: number;
+    currency?: string;
+    receiptUrl?: string;
+    date: Date;
+    status?: string;
+    companyId: string;
+  }) {
+    await this.getTravelRequestById(data.requestId, data.companyId);
+
+    const expense = await prisma.travelExpense.create({
+      data: {
+        requestId: data.requestId,
+        category: data.category,
+        description: data.description,
+        amount: data.amount,
+        currency: data.currency || 'AED',
+        receiptUrl: data.receiptUrl,
+        date: data.date,
+        status: data.status || 'pending',
+        companyId: data.companyId,
+      },
+    });
+
+    WebhookService.emit('travel_expense.created' as any, 'travel_expense', expense.id, data.companyId, expense);
+    return expense;
+  }
+
+  async getTravelExpenses(companyId: string, pagination: PaginationParams, filters: any = {}) {
+    const { page, limit, sortBy, sortOrder } = pagination;
+    const skip = ((page || 1) - 1) * (limit || 10);
+
+    const where: any = { companyId, ...filters };
+    if (filters.requestId) where.requestId = filters.requestId;
+    if (filters.category) where.category = filters.category;
+    if (filters.status) where.status = filters.status;
+
+    const orderBy: any = sortBy ? { [sortBy]: sortOrder || 'desc' } : { createdAt: 'desc' };
+
+    const [expenses, total] = await Promise.all([
+      prisma.travelExpense.findMany({
+        where,
+        skip,
+        take: limit || 10,
+        orderBy,
+        include: {
+          request: { select: { id: true, purpose: true, destination: true } },
+        },
+      }),
+      prisma.travelExpense.count({ where }),
+    ]);
+
+    return { expenses, total };
+  }
+
+  async getTravelExpenseById(id: string, companyId: string) {
+    const expense = await prisma.travelExpense.findFirst({
+      where: { id, companyId },
+      include: {
+        request: { select: { id: true, purpose: true, destination: true } },
+      },
+    });
+    if (!expense) throw new AppError('Travel expense not found', 404);
+    return expense;
+  }
+
+  async updateTravelExpense(id: string, companyId: string, data: any) {
+    await this.getTravelExpenseById(id, companyId);
+    const updated = await prisma.travelExpense.update({
+      where: { id },
+      data: {
+        category: data.category,
+        description: data.description,
+        amount: data.amount,
+        currency: data.currency,
+        receiptUrl: data.receiptUrl,
+        date: data.date,
+        status: data.status,
+        approvedBy: data.status === 'approved' && !data.approvedBy ? data.approvedBy : undefined,
+        approvedAt: data.status === 'approved' && !data.approvedAt ? new Date() : data.approvedAt,
+      },
+      include: {
+        request: { select: { id: true, purpose: true, destination: true } },
+      },
+    });
+    WebhookService.emit('travel_expense.updated' as any, 'travel_expense', id, companyId, updated);
+    return updated;
+  }
+
+  async deleteTravelExpense(id: string, companyId: string) {
+    await this.getTravelExpenseById(id, companyId);
+    await prisma.travelExpense.delete({ where: { id } });
+    WebhookService.emit('travel_expense.deleted' as any, 'travel_expense', id, companyId, { id });
+    return { message: 'Travel expense deleted successfully' };
+  }
+
+  // ==================== TRAVEL ADVANCES ====================
+  async createTravelAdvance(data: {
+    requestId: string;
+    amount: number;
+    currency?: string;
+    status?: string;
+    notes?: string;
+    companyId: string;
+  }) {
+    await this.getTravelRequestById(data.requestId, data.companyId);
+
+    const advance = await prisma.travelAdvance.create({
+      data: {
+        requestId: data.requestId,
+        amount: data.amount,
+        currency: data.currency || 'AED',
+        status: data.status || 'pending',
+        notes: data.notes,
+        companyId: data.companyId,
+      },
+    });
+
+    WebhookService.emit('travel_advance.created' as any, 'travel_advance', advance.id, data.companyId, advance);
+    return advance;
+  }
+
+  async getTravelAdvances(companyId: string, pagination: PaginationParams, filters: any = {}) {
+    const { page, limit, sortBy, sortOrder } = pagination;
+    const skip = ((page || 1) - 1) * (limit || 10);
+
+    const where: any = { companyId, ...filters };
+    if (filters.requestId) where.requestId = filters.requestId;
+    if (filters.status) where.status = filters.status;
+
+    const orderBy: any = sortBy ? { [sortBy]: sortOrder || 'desc' } : { createdAt: 'desc' };
+
+    const [advances, total] = await Promise.all([
+      prisma.travelAdvance.findMany({
+        where,
+        skip,
+        take: limit || 10,
+        orderBy,
+        include: {
+          request: { select: { id: true, purpose: true, destination: true } },
+        },
+      }),
+      prisma.travelAdvance.count({ where }),
+    ]);
+
+    return { advances, total };
+  }
+
+  async getTravelAdvanceById(id: string, companyId: string) {
+    const advance = await prisma.travelAdvance.findFirst({
+      where: { id, companyId },
+      include: {
+        request: { select: { id: true, purpose: true, destination: true } },
+      },
+    });
+    if (!advance) throw new AppError('Travel advance not found', 404);
+    return advance;
+  }
+
+  async updateTravelAdvance(id: string, companyId: string, data: any) {
+    await this.getTravelAdvanceById(id, companyId);
+    const updated = await prisma.travelAdvance.update({
+      where: { id },
+      data: {
+        amount: data.amount,
+        currency: data.currency,
+        status: data.status,
+        notes: data.notes,
+        approvedBy: data.status === 'approved' && !data.approvedBy ? data.approvedBy : undefined,
+        approvedAt: data.status === 'approved' && !data.approvedAt ? new Date() : data.approvedAt,
+        paidAt: data.status === 'paid' && !data.paidAt ? new Date() : data.paidAt,
+        settledAt: data.status === 'settled' && !data.settledAt ? new Date() : data.settledAt,
+      },
+      include: {
+        request: { select: { id: true, purpose: true, destination: true } },
+      },
+    });
+    WebhookService.emit('travel_advance.updated' as any, 'travel_advance', id, companyId, updated);
+    return updated;
+  }
+
+  async deleteTravelAdvance(id: string, companyId: string) {
+    await this.getTravelAdvanceById(id, companyId);
+    await prisma.travelAdvance.delete({ where: { id } });
+    WebhookService.emit('travel_advance.deleted' as any, 'travel_advance', id, companyId, { id });
+    return { message: 'Travel advance deleted successfully' };
+  }
+
+  // ==================== ROSTER SHIFTS ====================
+  async createRosterShift(data: {
+    rosterId: string;
+    shiftId: string;
+    employeeId: string;
+    date: Date;
+    status?: string;
+    swappedWith?: string;
+    notes?: string;
+    companyId: string;
+  }) {
+    await this.getRosterById(data.rosterId, data.companyId);
+    await this.getShiftById(data.shiftId, data.companyId);
+
+    const existing = await prisma.rosterShift.findUnique({
+      where: {
+        rosterId_employeeId_date: {
+          rosterId: data.rosterId,
+          employeeId: data.employeeId,
+          date: data.date,
+        },
+      },
+    });
+    if (existing) throw new AppError('Roster shift already exists for this employee on this date', 400);
+
+    const rosterShift = await prisma.rosterShift.create({
+      data: {
+        rosterId: data.rosterId,
+        shiftId: data.shiftId,
+        employeeId: data.employeeId,
+        date: data.date,
+        status: data.status || 'scheduled',
+        swappedWith: data.swappedWith,
+        notes: data.notes,
+        companyId: data.companyId,
+      },
+      include: {
+        roster: { select: { id: true, name: true } },
+        shift: { select: { id: true, name: true } },
+        employee: { select: { id: true, firstName: true, lastName: true, email: true } },
+      },
+    });
+
+    WebhookService.emit('roster_shift.created' as any, 'roster_shift', rosterShift.id, data.companyId, rosterShift);
+    return rosterShift;
+  }
+
+  async getRosterShifts(companyId: string, pagination: PaginationParams, filters: any = {}) {
+    const { page, limit, sortBy, sortOrder } = pagination;
+    const skip = ((page || 1) - 1) * (limit || 10);
+
+    const where: any = { companyId, ...filters };
+    if (filters.rosterId) where.rosterId = filters.rosterId;
+    if (filters.shiftId) where.shiftId = filters.shiftId;
+    if (filters.employeeId) where.employeeId = filters.employeeId;
+    if (filters.status) where.status = filters.status;
+    if (filters.dateFrom) where.date = { ...where.date, gte: new Date(filters.dateFrom) };
+    if (filters.dateTo) where.date = { ...where.date, lte: new Date(filters.dateTo) };
+
+    const orderBy: any = sortBy ? { [sortBy]: sortOrder || 'desc' } : { date: 'desc' };
+
+    const [rosterShifts, total] = await Promise.all([
+      prisma.rosterShift.findMany({
+        where,
+        skip,
+        take: limit || 10,
+        orderBy,
+        include: {
+          roster: { select: { id: true, name: true } },
+          shift: { select: { id: true, name: true } },
+          employee: { select: { id: true, firstName: true, lastName: true, email: true } },
+        },
+      }),
+      prisma.rosterShift.count({ where }),
+    ]);
+
+    return { rosterShifts, total };
+  }
+
+  async getRosterShiftById(id: string, companyId: string) {
+    const rosterShift = await prisma.rosterShift.findFirst({
+      where: { id, companyId },
+      include: {
+        roster: { select: { id: true, name: true } },
+        shift: { select: { id: true, name: true } },
+        employee: { select: { id: true, firstName: true, lastName: true, email: true } },
+      },
+    });
+    if (!rosterShift) throw new AppError('Roster shift not found', 404);
+    return rosterShift;
+  }
+
+  async updateRosterShift(id: string, companyId: string, data: any) {
+    await this.getRosterShiftById(id, companyId);
+    const updated = await prisma.rosterShift.update({
+      where: { id },
+      data: {
+        shiftId: data.shiftId,
+        employeeId: data.employeeId,
+        date: data.date,
+        status: data.status,
+        swappedWith: data.swappedWith,
+        notes: data.notes,
+      },
+      include: {
+        roster: { select: { id: true, name: true } },
+        shift: { select: { id: true, name: true } },
+        employee: { select: { id: true, firstName: true, lastName: true, email: true } },
+      },
+    });
+    WebhookService.emit('roster_shift.updated' as any, 'roster_shift', id, companyId, updated);
+    return updated;
+  }
+
+  async deleteRosterShift(id: string, companyId: string) {
+    await this.getRosterShiftById(id, companyId);
+    await prisma.rosterShift.delete({ where: { id } });
+    WebhookService.emit('roster_shift.deleted' as any, 'roster_shift', id, companyId, { id });
+    return { message: 'Roster shift deleted successfully' };
   }
 }
 

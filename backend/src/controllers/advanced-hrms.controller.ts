@@ -733,5 +733,72 @@ export class AdvancedHRMSController {
       next(error);
     }
   }
+
+  // ==================== TIME TRACKING METHODS ====================
+  async createTimeTracking(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const timeTracking = await advancedHRMSService.createTimeTracking({
+        ...req.body,
+        companyId: req.user.companyId,
+        approvedBy: req.body.approved ? req.user.id : undefined,
+      });
+      sendSuccess(res, timeTracking, 'Time tracking record created successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getTimeTrackings(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const pagination = getPaginationParams(req.query);
+      const filters = {
+        employeeId: req.query.employeeId as string,
+        projectId: req.query.projectId as string,
+        approved: req.query.approved as string,
+        billable: req.query.billable as string,
+        dateFrom: req.query.dateFrom as string,
+        dateTo: req.query.dateTo as string,
+      };
+      const result = await advancedHRMSService.getTimeTrackings(req.user.companyId, pagination, filters);
+      sendPaginated(res, result.timeTrackings, { ...pagination, total: result.total });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getTimeTrackingById(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const timeTracking = await advancedHRMSService.getTimeTrackingById(req.params.id, req.user.companyId);
+      sendSuccess(res, timeTracking);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async updateTimeTracking(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      const timeTracking = await advancedHRMSService.updateTimeTracking(req.params.id, req.user.companyId, {
+        ...req.body,
+        approvedBy: req.body.approved ? req.user.id : undefined,
+      });
+      sendSuccess(res, timeTracking, 'Time tracking record updated successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async deleteTimeTracking(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) return sendError(res, 'Unauthorized', 401);
+      await advancedHRMSService.deleteTimeTracking(req.params.id, req.user.companyId);
+      sendSuccess(res, null, 'Time tracking record deleted successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
 }
 

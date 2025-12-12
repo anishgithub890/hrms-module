@@ -132,6 +132,15 @@ export type WebhookEventType =
   | 'enrollment.created'
   | 'enrollment.updated'
   | 'enrollment.deleted'
+  | 'time_tracking.created'
+  | 'time_tracking.updated'
+  | 'time_tracking.deleted'
+  | 'position.created'
+  | 'position.updated'
+  | 'position.deleted'
+  | 'job_profile.created'
+  | 'job_profile.updated'
+  | 'job_profile.deleted'
   // Lead Scoring & Routing Events
   | 'lead_scoring_rule.created'
   | 'lead_scoring_rule.updated'
@@ -180,6 +189,12 @@ export type WebhookEventType =
   | 'workforce_budget.created'
   | 'workforce_budget.updated'
   | 'workforce_budget.deleted'
+  | 'service_request.created'
+  | 'service_request.updated'
+  | 'service_request.deleted'
+  | 'travel_request.created'
+  | 'travel_request.updated'
+  | 'travel_request.deleted'
   // People Analytics Events
   | 'people_analytics_report.created'
   | 'people_analytics_report.updated'
@@ -217,7 +232,31 @@ export type WebhookEventType =
   | 'contingent_timesheet_entry.deleted'
   | 'contingent_payment.created'
   | 'contingent_payment.updated'
-  | 'contingent_payment.deleted';
+  | 'contingent_payment.deleted'
+  // Time & Attendance Events
+  | 'shift.created'
+  | 'shift.updated'
+  | 'shift.deleted'
+  | 'roster.created'
+  | 'roster.updated'
+  | 'roster.deleted'
+  | 'roster_shift.created'
+  | 'roster_shift.updated'
+  | 'roster_shift.deleted'
+  // Organizational Management Events
+  | 'cost_center.created'
+  | 'cost_center.updated'
+  | 'cost_center.deleted'
+  | 'organizational_unit.created'
+  | 'organizational_unit.updated'
+  | 'organizational_unit.deleted'
+  // Travel Management Events
+  | 'travel_expense.created'
+  | 'travel_expense.updated'
+  | 'travel_expense.deleted'
+  | 'travel_advance.created'
+  | 'travel_advance.updated'
+  | 'travel_advance.deleted';
 
 export interface WebhookEvent {
   type: WebhookEventType;
