@@ -255,14 +255,14 @@ export function WorkforcePlanForm({
           <div className="space-y-2">
             <Label htmlFor="scenario">Scenario</Label>
             <Select
-              value={watch('scenario') || ''}
-              onValueChange={(value) => setValue('scenario', value)}
+              value={watch('scenario') || 'none'}
+              onValueChange={(value) => setValue('scenario', value === 'none' ? '' : value)}
             >
               <SelectTrigger>
                 <SelectValue placeholder="Select scenario" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="">None</SelectItem>
+                <SelectItem value="none">None</SelectItem>
                 <SelectItem value="base_case">Base Case</SelectItem>
                 <SelectItem value="optimistic">Optimistic</SelectItem>
                 <SelectItem value="pessimistic">Pessimistic</SelectItem>

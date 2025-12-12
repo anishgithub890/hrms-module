@@ -30,6 +30,8 @@ import {
 import { MoreVertical } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { WorkforcePlanForm } from '@/components/hrms/workforce-plan-form';
+import { WorkforcePlanPositionForm } from '@/components/hrms/workforce-plan-position-form';
+import { WorkforceBudgetForm } from '@/components/hrms/workforce-budget-form';
 import { usePermissionStore } from '@/lib/store/permission-store';
 import { Input } from '@/components/ui/input';
 import { formatDateToLocalString } from '@/lib/utils/date';
@@ -41,6 +43,7 @@ export default function WorkforcePlanningPage() {
   
   const [plans, setPlans] = useState<WorkforcePlan[]>([]);
   const [selectedPlan, setSelectedPlan] = useState<WorkforcePlan | null>(null);
+  const [planToEdit, setPlanToEdit] = useState<WorkforcePlan | null>(null);
   const [positions, setPositions] = useState<WorkforcePlanPosition[]>([]);
   const [budgets, setBudgets] = useState<WorkforceBudget[]>([]);
   const [loading, setLoading] = useState(true);
@@ -48,6 +51,10 @@ export default function WorkforcePlanningPage() {
   const [total, setTotal] = useState(0);
   const [search, setSearch] = useState('');
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [isPositionDialogOpen, setIsPositionDialogOpen] = useState(false);
+  const [isBudgetDialogOpen, setIsBudgetDialogOpen] = useState(false);
+  const [selectedPosition, setSelectedPosition] = useState<WorkforcePlanPosition | null>(null);
+  const [selectedBudget, setSelectedBudget] = useState<WorkforceBudget | null>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [itemToDelete, setItemToDelete] = useState<{ type: 'plan' | 'position' | 'budget'; id: string; name: string } | null>(null);
 
@@ -103,10 +110,18 @@ export default function WorkforcePlanningPage() {
   useEffect(() => {
     if (activeTab === 'plans') {
       fetchPlans();
-    } else if (activeTab === 'positions' && selectedPlan) {
-      fetchPositions();
-    } else if (activeTab === 'budgets' && selectedPlan) {
-      fetchBudgets();
+    } else if (activeTab === 'positions') {
+      if (selectedPlan) {
+        fetchPositions();
+      } else {
+        setPositions([]);
+      }
+    } else if (activeTab === 'budgets') {
+      if (selectedPlan) {
+        fetchBudgets();
+      } else {
+        setBudgets([]);
+      }
     }
   }, [activeTab, fetchPlans, fetchPositions, fetchBudgets, selectedPlan]);
 
@@ -157,12 +172,18 @@ export default function WorkforcePlanningPage() {
   }, [isConnected, subscribe, activeTab, fetchPlans, fetchPositions, fetchBudgets]);
 
   const handleCreate = () => {
-    setSelectedPlan(null);
+    setPlanToEdit(null);
     setIsDialogOpen(true);
   };
 
-  const handleEdit = (plan: WorkforcePlan) => {
+  const handlePlanClick = (plan: WorkforcePlan) => {
     setSelectedPlan(plan);
+    setActiveTab('positions');
+  };
+
+  const handleEdit = (plan: WorkforcePlan) => {
+    setPlanToEdit(plan);
+    // Don't change selectedPlan - keep it for context
     setIsDialogOpen(true);
   };
 
@@ -175,6 +196,44 @@ export default function WorkforcePlanningPage() {
     setDeleteDialogOpen(true);
   };
 
+  const handleCreatePosition = () => {
+    setSelectedPosition(null);
+    setIsPositionDialogOpen(true);
+  };
+
+  const handleEditPosition = (position: WorkforcePlanPosition) => {
+    setSelectedPosition(position);
+    setIsPositionDialogOpen(true);
+  };
+
+  const handleDeletePosition = (position: WorkforcePlanPosition) => {
+    setItemToDelete({
+      type: 'position',
+      id: position.id,
+      name: `Position (${position.position?.title || position.jobProfile?.title || position.department?.name || 'N/A'})`,
+    });
+    setDeleteDialogOpen(true);
+  };
+
+  const handleCreateBudget = () => {
+    setSelectedBudget(null);
+    setIsBudgetDialogOpen(true);
+  };
+
+  const handleEditBudget = (budget: WorkforceBudget) => {
+    setSelectedBudget(budget);
+    setIsBudgetDialogOpen(true);
+  };
+
+  const handleDeleteBudget = (budget: WorkforceBudget) => {
+    setItemToDelete({
+      type: 'budget',
+      id: budget.id,
+      name: `${budget.category} - ${budget.currency} ${budget.amount}`,
+    });
+    setDeleteDialogOpen(true);
+  };
+
   const confirmDelete = async () => {
     if (!itemToDelete) return;
     try {
@@ -182,6 +241,18 @@ export default function WorkforcePlanningPage() {
         await workforcePlanningApi.deletePlan(itemToDelete.id);
         toast.success('Workforce plan deleted successfully');
         fetchPlans();
+        if (selectedPlan?.id === itemToDelete.id) {
+          setSelectedPlan(null);
+          setActiveTab('plans');
+        }
+      } else if (itemToDelete.type === 'position') {
+        await workforcePlanningApi.deletePosition(itemToDelete.id);
+        toast.success('Position deleted successfully');
+        fetchPositions();
+      } else if (itemToDelete.type === 'budget') {
+        await workforcePlanningApi.deleteBudget(itemToDelete.id);
+        toast.success('Budget deleted successfully');
+        fetchBudgets();
       }
     } catch (error: any) {
       toast.error(error.response?.data?.message || 'Failed to delete');
@@ -201,6 +272,184 @@ export default function WorkforcePlanningPage() {
     return <Badge variant={variants[status] || 'outline'}>{status}</Badge>;
   };
 
+  const positionsColumns = [
+    {
+      key: 'position',
+      header: 'Position/Profile/Dept',
+      accessor: 'position',
+      render: (row: WorkforcePlanPosition) => (
+        <div>
+          {row.position?.title && (
+            <div className="font-medium">{row.position.title}</div>
+          )}
+          {row.jobProfile?.title && (
+            <div className="text-sm text-muted-foreground">{row.jobProfile.title}</div>
+          )}
+          {row.department?.name && (
+            <div className="text-sm text-muted-foreground">{row.department.name}</div>
+          )}
+          {!row.position && !row.jobProfile && !row.department && (
+            <div className="text-sm text-muted-foreground">N/A</div>
+          )}
+        </div>
+      ),
+    },
+    {
+      key: 'headcount',
+      header: 'Headcount',
+      accessor: 'headcount',
+      render: (row: WorkforcePlanPosition) => (
+        <div>
+          <div className="text-sm">Current: {row.currentHeadcount}</div>
+          <div className="text-sm">Planned: {row.plannedHeadcount}</div>
+        </div>
+      ),
+    },
+    {
+      key: 'gap',
+      header: 'Gap',
+      accessor: 'gap',
+      render: (row: WorkforcePlanPosition) => (
+        <Badge variant={row.gap > 0 ? 'default' : row.gap < 0 ? 'destructive' : 'secondary'}>
+          {row.gap > 0 ? '+' : ''}{row.gap}
+        </Badge>
+      ),
+    },
+    {
+      key: 'period',
+      header: 'Period',
+      accessor: 'period',
+      render: (row: WorkforcePlanPosition) => (
+        <div>
+          <div className="text-sm">Year: {row.year}</div>
+          {row.quarter && (
+            <div className="text-sm">Q{row.quarter}</div>
+          )}
+        </div>
+      ),
+    },
+    {
+      key: 'priority',
+      header: 'Priority',
+      accessor: 'priority',
+      render: (row: WorkforcePlanPosition) => (
+        <Badge variant={row.priority === 'high' ? 'destructive' : row.priority === 'medium' ? 'default' : 'secondary'}>
+          {row.priority}
+        </Badge>
+      ),
+    },
+    {
+      key: 'actions',
+      header: 'Actions',
+      accessor: 'actions',
+      render: (row: WorkforcePlanPosition) => (
+        <PermissionGuard requiredPermissions={['hrms:workforce_planning:update', 'hrms:workforce_planning:delete']}>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="sm">
+                <MoreVertical className="h-4 w-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <PermissionGuard requiredPermissions={['hrms:workforce_planning:update']}>
+                <DropdownMenuItem onClick={() => handleEditPosition(row)}>
+                  <Edit className="mr-2 h-4 w-4" />
+                  Edit
+                </DropdownMenuItem>
+              </PermissionGuard>
+              <PermissionGuard requiredPermissions={['hrms:workforce_planning:delete']}>
+                <DropdownMenuItem
+                  onClick={() => handleDeletePosition(row)}
+                  className="text-destructive"
+                >
+                  <Trash2 className="mr-2 h-4 w-4" />
+                  Delete
+                </DropdownMenuItem>
+              </PermissionGuard>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </PermissionGuard>
+      ),
+    },
+  ];
+
+  const budgetsColumns = [
+    {
+      key: 'category',
+      header: 'Category',
+      accessor: 'category',
+      render: (row: WorkforceBudget) => (
+        <Badge variant="outline">{row.category}</Badge>
+      ),
+    },
+    {
+      key: 'amount',
+      header: 'Amount',
+      accessor: 'amount',
+      render: (row: WorkforceBudget) => (
+        <div className="font-medium">
+          {row.currency} {row.amount.toLocaleString()}
+        </div>
+      ),
+    },
+    {
+      key: 'period',
+      header: 'Period',
+      accessor: 'period',
+      render: (row: WorkforceBudget) => (
+        <div>
+          <div className="text-sm">Year: {row.year}</div>
+          {row.quarter && (
+            <div className="text-sm">Q{row.quarter}</div>
+          )}
+        </div>
+      ),
+    },
+    {
+      key: 'notes',
+      header: 'Notes',
+      accessor: 'notes',
+      render: (row: WorkforceBudget) => (
+        <div className="text-sm text-muted-foreground truncate max-w-md">
+          {row.notes || '-'}
+        </div>
+      ),
+    },
+    {
+      key: 'actions',
+      header: 'Actions',
+      accessor: 'actions',
+      render: (row: WorkforceBudget) => (
+        <PermissionGuard requiredPermissions={['hrms:workforce_planning:update', 'hrms:workforce_planning:delete']}>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="sm">
+                <MoreVertical className="h-4 w-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <PermissionGuard requiredPermissions={['hrms:workforce_planning:update']}>
+                <DropdownMenuItem onClick={() => handleEditBudget(row)}>
+                  <Edit className="mr-2 h-4 w-4" />
+                  Edit
+                </DropdownMenuItem>
+              </PermissionGuard>
+              <PermissionGuard requiredPermissions={['hrms:workforce_planning:delete']}>
+                <DropdownMenuItem
+                  onClick={() => handleDeleteBudget(row)}
+                  className="text-destructive"
+                >
+                  <Trash2 className="mr-2 h-4 w-4" />
+                  Delete
+                </DropdownMenuItem>
+              </PermissionGuard>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </PermissionGuard>
+      ),
+    },
+  ];
+
   const plansColumns = [
     {
       key: 'name',
@@ -208,7 +457,12 @@ export default function WorkforcePlanningPage() {
       accessor: 'name',
       render: (row: WorkforcePlan) => (
         <div>
-          <div className="font-medium">{row.name}</div>
+          <button
+            onClick={() => handlePlanClick(row)}
+            className="font-medium text-left hover:underline"
+          >
+            {row.name}
+          </button>
           {row.description && (
             <div className="text-sm text-muted-foreground truncate max-w-md">
               {row.description}
@@ -315,21 +569,37 @@ export default function WorkforcePlanningPage() {
           />
         </div>
 
-        <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as 'plans' | 'positions' | 'budgets')}>
-          <TabsList>
-            <TabsTrigger value="plans">
-              <Briefcase className="mr-2 h-4 w-4" />
-              Plans
-            </TabsTrigger>
-            <TabsTrigger value="positions" disabled={!selectedPlan}>
-              <Users className="mr-2 h-4 w-4" />
-              Positions
-            </TabsTrigger>
-            <TabsTrigger value="budgets" disabled={!selectedPlan}>
-              <DollarSign className="mr-2 h-4 w-4" />
-              Budgets
-            </TabsTrigger>
-          </TabsList>
+        <PermissionGuard requiredPermissions={['hrms:workforce_planning:view', 'hrms:workforce_planning:read']}>
+          <Tabs 
+            value={activeTab} 
+            onValueChange={(v) => {
+              const newTab = v as 'plans' | 'positions' | 'budgets';
+              // Allow switching to positions/budgets even without selected plan - they'll see empty state
+              setActiveTab(newTab);
+            }}
+          >
+            <TabsList>
+              <TabsTrigger value="plans">
+                <Briefcase className="mr-2 h-4 w-4" />
+                Plans
+              </TabsTrigger>
+              <TabsTrigger 
+                value="positions"
+                className={!selectedPlan ? 'opacity-60' : ''}
+              >
+                <Users className="mr-2 h-4 w-4" />
+                Positions
+                {selectedPlan && <span className="ml-1 text-xs">({selectedPlan._count?.positions || 0})</span>}
+              </TabsTrigger>
+              <TabsTrigger 
+                value="budgets"
+                className={!selectedPlan ? 'opacity-60' : ''}
+              >
+                <DollarSign className="mr-2 h-4 w-4" />
+                Budgets
+                {selectedPlan && <span className="ml-1 text-xs">({selectedPlan._count?.budgets || 0})</span>}
+              </TabsTrigger>
+            </TabsList>
 
           <TabsContent value="plans">
             <PermissionGuard requiredPermissions={['hrms:workforce_planning:view', 'hrms:workforce_planning:read']}>
@@ -348,49 +618,211 @@ export default function WorkforcePlanningPage() {
             </PermissionGuard>
           </TabsContent>
 
-          <TabsContent value="positions">
+          <TabsContent value="positions" className="mt-4">
             {selectedPlan ? (
-              <div className="text-center py-8 text-muted-foreground">
-                Select a plan to view positions
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h2 className="text-xl font-semibold">Positions for {selectedPlan.name}</h2>
+                    <p className="text-sm text-muted-foreground">
+                      Manage workforce positions for this plan
+                      {selectedPlan._count?.positions !== undefined && (
+                        <span className="ml-2">({selectedPlan._count.positions} total)</span>
+                      )}
+                    </p>
+                  </div>
+                  <div className="flex gap-2">
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        setActiveTab('plans');
+                        setSelectedPlan(null);
+                      }}
+                    >
+                      Back to Plans
+                    </Button>
+                    <PermissionGuard requiredPermissions={['hrms:workforce_planning:create']}>
+                      <Button onClick={handleCreatePosition}>
+                        <Plus className="mr-2 h-4 w-4" />
+                        Add Position
+                      </Button>
+                    </PermissionGuard>
+                  </div>
+                </div>
+                <PermissionGuard requiredPermissions={['hrms:workforce_planning:view', 'hrms:workforce_planning:read']}>
+                  {positions.length > 0 ? (
+                    <DataTable
+                      columns={positionsColumns}
+                      data={positions}
+                      loading={false}
+                    />
+                  ) : (
+                    <div className="text-center py-8 border rounded-lg">
+                      <Users className="mx-auto h-12 w-12 text-muted-foreground mb-4" />
+                      <p className="text-muted-foreground">No positions added yet</p>
+                      <PermissionGuard requiredPermissions={['hrms:workforce_planning:create']}>
+                        <Button onClick={handleCreatePosition} className="mt-4" variant="outline">
+                          <Plus className="mr-2 h-4 w-4" />
+                          Add First Position
+                        </Button>
+                      </PermissionGuard>
+                    </div>
+                  )}
+                </PermissionGuard>
               </div>
             ) : (
-              <div className="text-center py-8 text-muted-foreground">
-                Select a plan to view positions
+              <div className="text-center py-12 border rounded-lg">
+                <Users className="mx-auto h-12 w-12 text-muted-foreground mb-4" />
+                <p className="text-muted-foreground mb-2">No plan selected</p>
+                <p className="text-sm text-muted-foreground mb-4">
+                  Click on a plan name in the Plans tab to view and manage its positions
+                </p>
+                <Button
+                  variant="outline"
+                  onClick={() => setActiveTab('plans')}
+                >
+                  Go to Plans
+                </Button>
               </div>
             )}
           </TabsContent>
 
-          <TabsContent value="budgets">
+          <TabsContent value="budgets" className="mt-4">
             {selectedPlan ? (
-              <div className="text-center py-8 text-muted-foreground">
-                Select a plan to view budgets
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h2 className="text-xl font-semibold">Budgets for {selectedPlan.name}</h2>
+                    <p className="text-sm text-muted-foreground">
+                      Manage budgets for this plan
+                      {selectedPlan._count?.budgets !== undefined && (
+                        <span className="ml-2">({selectedPlan._count.budgets} total)</span>
+                      )}
+                    </p>
+                  </div>
+                  <div className="flex gap-2">
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        setActiveTab('plans');
+                        setSelectedPlan(null);
+                      }}
+                    >
+                      Back to Plans
+                    </Button>
+                    <PermissionGuard requiredPermissions={['hrms:workforce_planning:create']}>
+                      <Button onClick={handleCreateBudget}>
+                        <Plus className="mr-2 h-4 w-4" />
+                        Add Budget
+                      </Button>
+                    </PermissionGuard>
+                  </div>
+                </div>
+                <PermissionGuard requiredPermissions={['hrms:workforce_planning:view', 'hrms:workforce_planning:read']}>
+                  {budgets.length > 0 ? (
+                    <DataTable
+                      columns={budgetsColumns}
+                      data={budgets}
+                      loading={false}
+                    />
+                  ) : (
+                    <div className="text-center py-8 border rounded-lg">
+                      <DollarSign className="mx-auto h-12 w-12 text-muted-foreground mb-4" />
+                      <p className="text-muted-foreground">No budgets added yet</p>
+                      <PermissionGuard requiredPermissions={['hrms:workforce_planning:create']}>
+                        <Button onClick={handleCreateBudget} className="mt-4" variant="outline">
+                          <Plus className="mr-2 h-4 w-4" />
+                          Add First Budget
+                        </Button>
+                      </PermissionGuard>
+                    </div>
+                  )}
+                </PermissionGuard>
               </div>
             ) : (
-              <div className="text-center py-8 text-muted-foreground">
-                Select a plan to view budgets
+              <div className="text-center py-12 border rounded-lg">
+                <DollarSign className="mx-auto h-12 w-12 text-muted-foreground mb-4" />
+                <p className="text-muted-foreground mb-2">No plan selected</p>
+                <p className="text-sm text-muted-foreground mb-4">
+                  Click on a plan name in the Plans tab to view and manage its budgets
+                </p>
+                <Button
+                  variant="outline"
+                  onClick={() => setActiveTab('plans')}
+                >
+                  Go to Plans
+                </Button>
               </div>
             )}
           </TabsContent>
-        </Tabs>
+          </Tabs>
+        </PermissionGuard>
 
         <WorkforcePlanForm
-          plan={selectedPlan}
+          plan={planToEdit}
           open={isDialogOpen}
           onOpenChange={(open) => {
             setIsDialogOpen(open);
-            if (!open) setSelectedPlan(null);
+            if (!open) {
+              setPlanToEdit(null);
+            }
           }}
           onSuccess={() => {
             fetchPlans();
             setIsDialogOpen(false);
-            setSelectedPlan(null);
+            setPlanToEdit(null);
+            // After creating/updating, if we had a selected plan, refresh it
+            if (selectedPlan) {
+              // Refetch the plan to get updated counts
+              workforcePlanningApi.getPlanById(selectedPlan.id)
+                .then((updatedPlan) => {
+                  setSelectedPlan(updatedPlan);
+                })
+                .catch(() => {
+                  // If plan was deleted or not found, clear selection
+                  setSelectedPlan(null);
+                  setActiveTab('plans');
+                });
+            }
+          }}
+        />
+
+        <WorkforcePlanPositionForm
+          position={selectedPosition}
+          planId={selectedPlan?.id || ''}
+          open={isPositionDialogOpen}
+          onOpenChange={(open) => {
+            setIsPositionDialogOpen(open);
+            if (!open) setSelectedPosition(null);
+          }}
+          onSuccess={() => {
+            fetchPositions();
+            setIsPositionDialogOpen(false);
+            setSelectedPosition(null);
+          }}
+        />
+
+        <WorkforceBudgetForm
+          budget={selectedBudget}
+          planId={selectedPlan?.id || ''}
+          open={isBudgetDialogOpen}
+          onOpenChange={(open) => {
+            setIsBudgetDialogOpen(open);
+            if (!open) setSelectedBudget(null);
+          }}
+          onSuccess={() => {
+            fetchBudgets();
+            setIsBudgetDialogOpen(false);
+            setSelectedBudget(null);
           }}
         />
 
         <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
           <AlertDialogContent>
             <AlertDialogHeader>
-              <AlertDialogTitle>Delete Workforce Plan</AlertDialogTitle>
+              <AlertDialogTitle>
+                Delete {itemToDelete?.type === 'plan' ? 'Workforce Plan' : itemToDelete?.type === 'position' ? 'Position' : 'Budget'}
+              </AlertDialogTitle>
               <AlertDialogDescription>
                 Are you sure you want to delete <strong>{itemToDelete?.name}</strong>? This action cannot be undone.
               </AlertDialogDescription>

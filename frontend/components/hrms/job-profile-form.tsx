@@ -182,14 +182,14 @@ export function JobProfileForm({
             <div className="space-y-2">
               <Label htmlFor="experienceLevel">Experience Level</Label>
               <Select
-                value={watch('experienceLevel') || ''}
-                onValueChange={(value) => setValue('experienceLevel', value)}
+                value={watch('experienceLevel') || 'none'}
+                onValueChange={(value) => setValue('experienceLevel', value === 'none' ? '' : value)}
               >
                 <SelectTrigger>
                   <SelectValue placeholder="Select level" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="">None</SelectItem>
+                  <SelectItem value="none">None</SelectItem>
                   <SelectItem value="entry">Entry</SelectItem>
                   <SelectItem value="mid">Mid</SelectItem>
                   <SelectItem value="senior">Senior</SelectItem>

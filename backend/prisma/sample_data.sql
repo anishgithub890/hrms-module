@@ -419,6 +419,7 @@ INSERT INTO `permissions` (`id`, `name`, `slug`, `module`, `description`, `creat
 ('perm_hrms_leave_create', 'Create Leave Requests', 'hrms:leave:create', 'hrms', 'Create new leave requests', TRUE, NOW()),
 ('perm_hrms_leave_update', 'Update Leave Requests', 'hrms:leave:update', 'hrms', 'Update existing leave requests', TRUE, NOW()),
 ('perm_hrms_leave_delete', 'Delete Leave Requests', 'hrms:leave:delete', 'hrms', 'Delete leave requests', TRUE, NOW()),
+('perm_hrms_leave_approve', 'Approve Leave Requests', 'hrms:leave:approve', 'hrms', 'Approve or reject leave requests', TRUE, NOW()),
 ('perm_hrms_leave_config', 'Manage Leave Configuration', 'hrms:leave:config', 'hrms', 'Configure leave settings and types', TRUE, NOW()),
 -- Payroll
 ('perm_hrms_payroll_view', 'View Payroll', 'hrms:payroll:view', 'hrms', 'View payroll records', TRUE, NOW()),
@@ -426,6 +427,7 @@ INSERT INTO `permissions` (`id`, `name`, `slug`, `module`, `description`, `creat
 ('perm_hrms_payroll_create', 'Create Payroll', 'hrms:payroll:create', 'hrms', 'Create new payroll records', TRUE, NOW()),
 ('perm_hrms_payroll_update', 'Update Payroll', 'hrms:payroll:update', 'hrms', 'Update existing payroll records', TRUE, NOW()),
 ('perm_hrms_payroll_delete', 'Delete Payroll', 'hrms:payroll:delete', 'hrms', 'Delete payroll records', TRUE, NOW()),
+('perm_hrms_payroll_process', 'Process Payroll', 'hrms:payroll:process', 'hrms', 'Process and finalize payroll', TRUE, NOW()),
 ('perm_hrms_payroll_config', 'Manage Payroll Configuration', 'hrms:payroll:config', 'hrms', 'Configure payroll settings', TRUE, NOW()),
 
 -- ==================== HRMS ADVANCED MODULE ====================
@@ -543,11 +545,23 @@ INSERT INTO `permissions` (`id`, `name`, `slug`, `module`, `description`, `creat
 ('perm_hrms_knowledge_base_update', 'Update Knowledge Base', 'hrms:knowledge_base:update', 'hrms', 'Update existing knowledge base articles', TRUE, NOW()),
 ('perm_hrms_knowledge_base_delete', 'Delete Knowledge Base', 'hrms:knowledge_base:delete', 'hrms', 'Delete knowledge base articles', TRUE, NOW()),
 -- Contingent Workforce
-('perm_hrms_contingent_view', 'View Contingent Workforce', 'hrms:contingent:view', 'hrms', 'View contingent workers', TRUE, NOW()),
-('perm_hrms_contingent_read', 'Read Contingent Workforce', 'hrms:contingent:read', 'hrms', 'Read contingent worker details', TRUE, NOW()),
-('perm_hrms_contingent_create', 'Create Contingent Workforce', 'hrms:contingent:create', 'hrms', 'Create new contingent workers', TRUE, NOW()),
-('perm_hrms_contingent_update', 'Update Contingent Workforce', 'hrms:contingent:update', 'hrms', 'Update existing contingent workers', TRUE, NOW()),
-('perm_hrms_contingent_delete', 'Delete Contingent Workforce', 'hrms:contingent:delete', 'hrms', 'Delete contingent workers', TRUE, NOW()),
+('perm_hrms_contingent_workforce_view', 'View Contingent Workforce', 'hrms:contingent_workforce:view', 'hrms', 'View contingent workers', TRUE, NOW()),
+('perm_hrms_contingent_workforce_read', 'Read Contingent Workforce', 'hrms:contingent_workforce:read', 'hrms', 'Read contingent worker details', TRUE, NOW()),
+('perm_hrms_contingent_workforce_create', 'Create Contingent Workforce', 'hrms:contingent_workforce:create', 'hrms', 'Create new contingent workers', TRUE, NOW()),
+('perm_hrms_contingent_workforce_update', 'Update Contingent Workforce', 'hrms:contingent_workforce:update', 'hrms', 'Update existing contingent workers', TRUE, NOW()),
+('perm_hrms_contingent_workforce_delete', 'Delete Contingent Workforce', 'hrms:contingent_workforce:delete', 'hrms', 'Delete contingent workers', TRUE, NOW()),
+-- Travel Management
+('perm_hrms_travel_management_view', 'View Travel Management', 'hrms:travel_management:view', 'hrms', 'View travel expenses and advances', TRUE, NOW()),
+('perm_hrms_travel_management_read', 'Read Travel Management', 'hrms:travel_management:read', 'hrms', 'Read travel management details', TRUE, NOW()),
+('perm_hrms_travel_management_create', 'Create Travel Management', 'hrms:travel_management:create', 'hrms', 'Create new travel expenses and advances', TRUE, NOW()),
+('perm_hrms_travel_management_update', 'Update Travel Management', 'hrms:travel_management:update', 'hrms', 'Update existing travel expenses and advances', TRUE, NOW()),
+('perm_hrms_travel_management_delete', 'Delete Travel Management', 'hrms:travel_management:delete', 'hrms', 'Delete travel expenses and advances', TRUE, NOW()),
+-- Service Center
+('perm_hrms_service_center_view', 'View Service Center', 'hrms:service_center:view', 'hrms', 'View service requests and tickets', TRUE, NOW()),
+('perm_hrms_service_center_read', 'Read Service Center', 'hrms:service_center:read', 'hrms', 'Read service request details', TRUE, NOW()),
+('perm_hrms_service_center_create', 'Create Service Center', 'hrms:service_center:create', 'hrms', 'Create new service requests', TRUE, NOW()),
+('perm_hrms_service_center_update', 'Update Service Center', 'hrms:service_center:update', 'hrms', 'Update existing service requests', TRUE, NOW()),
+('perm_hrms_service_center_delete', 'Delete Service Center', 'hrms:service_center:delete', 'hrms', 'Delete service requests', TRUE, NOW()),
 
 -- ==================== ADMIN MODULE ====================
 -- Users

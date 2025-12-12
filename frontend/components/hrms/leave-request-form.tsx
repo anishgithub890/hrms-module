@@ -165,7 +165,7 @@ export function LeaveRequestForm({ leaveRequest, employees, onSuccess, canManage
       <div className="space-y-2">
         <Label htmlFor="employeeId">Employee *</Label>
         <Select
-          value={watch('employeeId') || ''}
+          value={watch('employeeId') || undefined}
           onValueChange={(value) => setValue('employeeId', value)}
           disabled={!canManageAll || !!leaveRequest}
         >

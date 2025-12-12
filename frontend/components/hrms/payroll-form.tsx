@@ -506,7 +506,7 @@ export function PayrollForm({ payroll, employees, onSuccess }: PayrollFormProps)
         <div className="space-y-2">
           <Label htmlFor="employeeId">Employee <span className="text-destructive">*</span></Label>
           <Select
-            value={watch('employeeId') || ''}
+            value={watch('employeeId') || undefined}
             onValueChange={(value) => setValue('employeeId', value)}
           >
             <SelectTrigger id="employeeId">
@@ -547,7 +547,7 @@ export function PayrollForm({ payroll, employees, onSuccess }: PayrollFormProps)
         <div className="space-y-2">
           <Label htmlFor="month">Month <span className="text-destructive">*</span></Label>
           <Select
-            value={watch('month')?.toString() || ''}
+            value={watch('month')?.toString() || undefined}
             onValueChange={(value) => setValue('month', parseInt(value))}
           >
             <SelectTrigger id="month">

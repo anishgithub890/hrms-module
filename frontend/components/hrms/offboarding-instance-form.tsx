@@ -297,14 +297,14 @@ export function OffboardingInstanceForm({
           <div className="space-y-2">
             <Label htmlFor="reason">Reason</Label>
             <Select
-              value={watch('reason') || ''}
-              onValueChange={(value) => setValue('reason', value)}
+              value={watch('reason') || 'none'}
+              onValueChange={(value) => setValue('reason', value === 'none' ? '' : value)}
             >
               <SelectTrigger>
                 <SelectValue placeholder="Select reason" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="">None</SelectItem>
+                <SelectItem value="none">None</SelectItem>
                 <SelectItem value="resignation">Resignation</SelectItem>
                 <SelectItem value="termination">Termination</SelectItem>
                 <SelectItem value="retirement">Retirement</SelectItem>

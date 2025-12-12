@@ -9,20 +9,28 @@ export class WorkforcePlanningService {
     name: string;
     description?: string;
     type?: string;
-    startDate: Date;
-    endDate: Date;
+    startDate: Date | string;
+    endDate: Date | string;
     status?: string;
     scenario?: string;
     companyId: string;
     createdById: string;
   }) {
+    // Convert date strings to Date objects
+    const startDate = data.startDate instanceof Date ? data.startDate : new Date(data.startDate);
+    const endDate = data.endDate instanceof Date ? data.endDate : new Date(data.endDate);
+    
+    // Set to midnight to avoid timezone issues
+    startDate.setHours(0, 0, 0, 0);
+    endDate.setHours(0, 0, 0, 0);
+
     const plan = await prisma.workforcePlan.create({
       data: {
         name: data.name,
         description: data.description,
         type: data.type || 'strategic',
-        startDate: data.startDate,
-        endDate: data.endDate,
+        startDate,
+        endDate,
         status: data.status || 'draft',
         scenario: data.scenario,
         companyId: data.companyId,
@@ -85,7 +93,10 @@ export class WorkforcePlanningService {
           },
         },
         budgets: {
-          orderBy: { year: 'asc', quarter: 'asc' },
+          orderBy: [
+        { year: 'asc' },
+        { quarter: 'asc' },
+      ],
         },
       },
     });
@@ -96,9 +107,23 @@ export class WorkforcePlanningService {
 
   async updateWorkforcePlan(id: string, companyId: string, data: any) {
     await this.getWorkforcePlanById(id, companyId);
+    
+    // Convert date strings to Date objects if provided
+    const updateData: any = { ...data };
+    if (data.startDate) {
+      const startDate = data.startDate instanceof Date ? data.startDate : new Date(data.startDate);
+      startDate.setHours(0, 0, 0, 0);
+      updateData.startDate = startDate;
+    }
+    if (data.endDate) {
+      const endDate = data.endDate instanceof Date ? data.endDate : new Date(data.endDate);
+      endDate.setHours(0, 0, 0, 0);
+      updateData.endDate = endDate;
+    }
+
     const updated = await prisma.workforcePlan.update({
       where: { id },
-      data,
+      data: updateData,
       include: {
         createdBy: { select: { id: true, firstName: true, lastName: true, email: true } },
       },
@@ -135,21 +160,25 @@ export class WorkforcePlanningService {
 
     const gap = data.plannedHeadcount - data.currentHeadcount;
 
+    const positionData: any = {
+      planId: data.planId,
+      currentHeadcount: data.currentHeadcount,
+      plannedHeadcount: data.plannedHeadcount,
+      gap,
+      year: data.year,
+      priority: data.priority || 'medium',
+      companyId: data.companyId,
+    };
+
+    // Only include optional fields if they have values
+    if (data.positionId) positionData.positionId = data.positionId;
+    if (data.jobProfileId) positionData.jobProfileId = data.jobProfileId;
+    if (data.departmentId) positionData.departmentId = data.departmentId;
+    if (data.quarter !== undefined && data.quarter !== null) positionData.quarter = data.quarter;
+    if (data.reason) positionData.reason = data.reason;
+
     const position = await prisma.workforcePlanPosition.create({
-      data: {
-        planId: data.planId,
-        positionId: data.positionId,
-        jobProfileId: data.jobProfileId,
-        departmentId: data.departmentId,
-        currentHeadcount: data.currentHeadcount,
-        plannedHeadcount: data.plannedHeadcount,
-        gap,
-        quarter: data.quarter,
-        year: data.year,
-        reason: data.reason,
-        priority: data.priority || 'medium',
-        companyId: data.companyId,
-      },
+      data: positionData,
       include: {
         plan: { select: { id: true, name: true } },
         position: { select: { id: true, title: true } },
@@ -175,7 +204,10 @@ export class WorkforcePlanningService {
         jobProfile: { select: { id: true, title: true } },
         department: { select: { id: true, name: true } },
       },
-      orderBy: { year: 'asc', quarter: 'asc' },
+      orderBy: [
+        { year: 'asc' },
+        { quarter: 'asc' },
+      ],
     });
 
     return positions;
@@ -235,17 +267,21 @@ export class WorkforcePlanningService {
     });
     if (!plan) throw new AppError('Workforce plan not found', 404);
 
+    const budgetData: any = {
+      planId: data.planId,
+      category: data.category,
+      amount: data.amount,
+      currency: data.currency || 'AED',
+      year: data.year,
+      companyId: data.companyId,
+    };
+
+    // Only include optional fields if they have values
+    if (data.quarter !== undefined && data.quarter !== null) budgetData.quarter = data.quarter;
+    if (data.notes) budgetData.notes = data.notes;
+
     const budget = await prisma.workforceBudget.create({
-      data: {
-        planId: data.planId,
-        category: data.category,
-        amount: data.amount,
-        currency: data.currency || 'AED',
-        quarter: data.quarter,
-        year: data.year,
-        notes: data.notes,
-        companyId: data.companyId,
-      },
+      data: budgetData,
       include: {
         plan: { select: { id: true, name: true } },
       },
@@ -266,7 +302,11 @@ export class WorkforcePlanningService {
       include: {
         plan: { select: { id: true, name: true } },
       },
-      orderBy: { year: 'asc', quarter: 'asc', category: 'asc' },
+      orderBy: [
+        { year: 'asc' },
+        { quarter: 'asc' },
+        { category: 'asc' },
+      ],
     });
 
     return budgets;
