@@ -537,7 +537,7 @@ export class SuperAdminService {
     fromCurrency: string;
     toCurrency: string;
     rate: number;
-    effectiveDate?: Date;
+    effectiveDate?: Date | string;
     source?: string;
     companyId?: string | null;
   }) {
@@ -560,12 +560,25 @@ export class SuperAdminService {
       }
     }
 
+    // Convert effectiveDate string to Date if provided
+    let effectiveDate: Date | undefined = undefined;
+    if (data.effectiveDate) {
+      if (typeof data.effectiveDate === 'string') {
+        // If it's a date string, convert to Date and set to midnight to avoid timezone issues
+        const date = new Date(data.effectiveDate);
+        date.setHours(0, 0, 0, 0);
+        effectiveDate = date;
+      } else {
+        effectiveDate = data.effectiveDate;
+      }
+    }
+
     const currencyService = new CurrencyService();
     return await currencyService.upsertExchangeRate({
       fromCurrency: data.fromCurrency,
       toCurrency: data.toCurrency,
       rate: data.rate,
-      effectiveDate: data.effectiveDate,
+      effectiveDate: effectiveDate,
       source: data.source || 'super_admin',
       companyId: data.companyId || undefined,
     });
@@ -574,7 +587,7 @@ export class SuperAdminService {
   // Super Admin: Update exchange rate
   async updateExchangeRate(id: string, data: {
     rate?: number;
-    effectiveDate?: Date;
+    effectiveDate?: Date | string;
     source?: string;
     isActive?: boolean;
   }) {
@@ -590,11 +603,24 @@ export class SuperAdminService {
       throw new AppError('Exchange rate must be greater than 0', 400);
     }
 
+    // Convert effectiveDate string to Date if provided
+    let effectiveDate: Date | undefined = undefined;
+    if (data.effectiveDate) {
+      if (typeof data.effectiveDate === 'string') {
+        // If it's a date string, convert to Date and set to midnight to avoid timezone issues
+        const date = new Date(data.effectiveDate);
+        date.setHours(0, 0, 0, 0);
+        effectiveDate = date;
+      } else {
+        effectiveDate = data.effectiveDate;
+      }
+    }
+
     return await prisma.currencyExchangeRate.update({
       where: { id },
       data: {
         rate: data.rate !== undefined ? data.rate : undefined,
-        effectiveDate: data.effectiveDate,
+        effectiveDate: effectiveDate,
         source: data.source,
         isActive: data.isActive,
       },
@@ -644,6 +670,338 @@ export class SuperAdminService {
     });
 
     return companies;
+  }
+
+  // Super Admin: Get all audit logs across all companies
+  async getAllAuditLogs(pagination: PaginationParams, filters: any = {}) {
+    const { page, limit, sortBy, sortOrder } = pagination;
+    const skip = ((page || 1) - 1) * (limit || 10);
+
+    const where: any = {};
+
+    if (filters.entityType) {
+      where.entityType = filters.entityType;
+    }
+
+    if (filters.userId) {
+      where.userId = filters.userId;
+    }
+
+    if (filters.companyId) {
+      where.companyId = filters.companyId;
+    }
+
+    if (filters.action) {
+      where.action = filters.action;
+    }
+
+    if (filters.startDate || filters.endDate) {
+      where.createdAt = {};
+      if (filters.startDate) {
+        where.createdAt.gte = new Date(filters.startDate);
+      }
+      if (filters.endDate) {
+        where.createdAt.lte = new Date(filters.endDate);
+      }
+    }
+
+    const orderBy: any = {};
+    if (sortBy) {
+      orderBy[sortBy] = sortOrder || 'desc';
+    } else {
+      orderBy.createdAt = 'desc';
+    }
+
+    const [logs, total] = await Promise.all([
+      prisma.editLog.findMany({
+        where,
+        skip,
+        take: limit || 10,
+        orderBy,
+        include: {
+          user: {
+            select: {
+              id: true,
+              firstName: true,
+              lastName: true,
+              email: true,
+            },
+          },
+          company: {
+            select: {
+              id: true,
+              name: true,
+              slug: true,
+            },
+          },
+        },
+      }),
+      prisma.editLog.count({ where }),
+    ]);
+
+    return { logs, total };
+  }
+
+  // Super Admin: Get companies with license information
+  async getCompaniesWithLicenses(pagination: PaginationParams, filters: any = {}) {
+    const { page, limit, sortBy, sortOrder } = pagination;
+    const skip = ((page || 1) - 1) * (limit || 10);
+
+    const where: any = {
+      deletedAt: null,
+    };
+
+    if (filters.search) {
+      where.OR = [
+        { name: { contains: filters.search } },
+        { slug: { contains: filters.search } },
+        { email: { contains: filters.search } },
+      ];
+    }
+
+    if (filters.subscriptionPlan) {
+      where.subscriptionPlan = filters.subscriptionPlan;
+    }
+
+    if (filters.isActive !== undefined) {
+      where.isActive = filters.isActive;
+    }
+
+    if (filters.licenseExpired !== undefined) {
+      if (filters.licenseExpired) {
+        where.licenseExpiryDate = {
+          lt: new Date(),
+        };
+      } else {
+        where.OR = [
+          { licenseExpiryDate: null },
+          { licenseExpiryDate: { gte: new Date() } },
+        ];
+      }
+    }
+
+    const orderBy: any = {};
+    if (sortBy) {
+      orderBy[sortBy] = sortOrder || 'desc';
+    } else {
+      orderBy.createdAt = 'desc';
+    }
+
+    const [companies, total] = await Promise.all([
+      prisma.company.findMany({
+        where,
+        skip,
+        take: limit || 10,
+        orderBy,
+        select: {
+          id: true,
+          name: true,
+          slug: true,
+          email: true,
+          phone: true,
+          isActive: true,
+          subscriptionPlan: true,
+          licenseExpiryDate: true,
+          maxUsers: true,
+          currentUserCount: true,
+          createdAt: true,
+          updatedAt: true,
+        },
+      }),
+      prisma.company.count({ where }),
+    ]);
+
+    return { companies, total };
+  }
+
+  // Super Admin: Get login/logout history with analytics
+  async getLoginHistory(pagination: PaginationParams, filters: any = {}) {
+    const { page, limit, sortBy, sortOrder } = pagination;
+    const skip = ((page || 1) - 1) * (limit || 10);
+
+    const where: any = {};
+
+    if (filters.companyId) {
+      where.user = {
+        companyId: filters.companyId,
+      };
+    }
+
+    if (filters.userId) {
+      where.userId = filters.userId;
+    }
+
+    if (filters.deviceType) {
+      where.deviceType = filters.deviceType;
+    }
+
+    if (filters.isActive !== undefined) {
+      where.isActive = filters.isActive;
+    }
+
+    if (filters.startDate || filters.endDate) {
+      where.createdAt = {};
+      if (filters.startDate) {
+        where.createdAt.gte = new Date(filters.startDate);
+      }
+      if (filters.endDate) {
+        where.createdAt.lte = new Date(filters.endDate);
+      }
+    }
+
+    const orderBy: any = {};
+    if (sortBy) {
+      orderBy[sortBy] = sortOrder || 'desc';
+    } else {
+      orderBy.createdAt = 'desc';
+    }
+
+    const [sessions, total] = await Promise.all([
+      prisma.session.findMany({
+        where,
+        skip,
+        take: limit || 10,
+        orderBy,
+        include: {
+          user: {
+            select: {
+              id: true,
+              firstName: true,
+              lastName: true,
+              email: true,
+              company: {
+                select: {
+                  id: true,
+                  name: true,
+                  slug: true,
+                },
+              },
+            },
+          },
+        },
+      }),
+      prisma.session.count({ where }),
+    ]);
+
+    return { sessions, total };
+  }
+
+  // Super Admin: Get login analytics (peak times, trends)
+  async getLoginAnalytics(filters: any = {}) {
+    const where: any = {};
+
+    if (filters.companyId) {
+      where.user = {
+        companyId: filters.companyId,
+      };
+    }
+
+    if (filters.startDate || filters.endDate) {
+      where.createdAt = {};
+      if (filters.startDate) {
+        where.createdAt.gte = new Date(filters.startDate);
+      }
+      if (filters.endDate) {
+        where.createdAt.lte = new Date(filters.endDate);
+      }
+    } else {
+      // Default to last 30 days
+      where.createdAt = {
+        gte: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000),
+      };
+    }
+
+    // Get all sessions for analytics
+    const sessions = await prisma.session.findMany({
+      where,
+      select: {
+        createdAt: true,
+        lastActivityAt: true,
+        isActive: true,
+        deviceType: true,
+        user: {
+          select: {
+            companyId: true,
+          },
+        },
+      },
+    });
+
+    // Calculate peak hours (0-23)
+    const hourlyCounts: { [key: number]: number } = {};
+    for (let i = 0; i < 24; i++) {
+      hourlyCounts[i] = 0;
+    }
+
+    sessions.forEach((session) => {
+      const hour = new Date(session.createdAt).getHours();
+      hourlyCounts[hour]++;
+    });
+
+    // Calculate peak days of week (0-6, Sunday = 0)
+    const dayCounts: { [key: number]: number } = {};
+    for (let i = 0; i < 7; i++) {
+      dayCounts[i] = 0;
+    }
+
+    sessions.forEach((session) => {
+      const day = new Date(session.createdAt).getDay();
+      dayCounts[day]++;
+    });
+
+    // Calculate daily login counts (last 30 days)
+    const dailyCounts: { [key: string]: number } = {};
+    const today = new Date();
+    for (let i = 29; i >= 0; i--) {
+      const date = new Date(today);
+      date.setDate(date.getDate() - i);
+      const dateKey = date.toISOString().split('T')[0];
+      dailyCounts[dateKey] = 0;
+    }
+
+    sessions.forEach((session) => {
+      const dateKey = new Date(session.createdAt).toISOString().split('T')[0];
+      if (dailyCounts[dateKey] !== undefined) {
+        dailyCounts[dateKey]++;
+      }
+    });
+
+    // Device type distribution
+    const deviceCounts: { [key: string]: number } = {};
+    sessions.forEach((session) => {
+      const device = session.deviceType || 'unknown';
+      deviceCounts[device] = (deviceCounts[device] || 0) + 1;
+    });
+
+    // Active vs inactive sessions
+    const activeCount = sessions.filter((s) => s.isActive).length;
+    const inactiveCount = sessions.length - activeCount;
+
+    // Find peak hour
+    const peakHour = Object.entries(hourlyCounts).reduce((a, b) =>
+      hourlyCounts[parseInt(a[0])] > hourlyCounts[parseInt(b[0])] ? a : b
+    )[0];
+
+    // Find peak day
+    const peakDay = Object.entries(dayCounts).reduce((a, b) =>
+      dayCounts[parseInt(a[0])] > dayCounts[parseInt(b[0])] ? a : b
+    )[0];
+
+    const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+    return {
+      totalLogins: sessions.length,
+      activeSessions: activeCount,
+      inactiveSessions: inactiveCount,
+      peakHour: parseInt(peakHour),
+      peakDay: parseInt(peakDay),
+      peakDayName: dayNames[parseInt(peakDay)],
+      hourlyDistribution: hourlyCounts,
+      dailyDistribution: dailyCounts,
+      dayOfWeekDistribution: dayCounts,
+      deviceDistribution: deviceCounts,
+      averageLoginsPerDay: sessions.length / 30,
+    };
   }
 }
 

@@ -18,6 +18,8 @@ import {
   DollarSign,
   UserCircle,
   ChevronRight,
+  FileText,
+  Activity,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
@@ -99,6 +101,21 @@ const menuItems: MenuItem[] = [
     title: 'Currency Exchange Rates',
     icon: DollarSign,
     href: '/currency-exchange-rates',
+  },
+  {
+    title: 'Audit Logs',
+    icon: FileText,
+    href: '/audit-logs',
+  },
+  {
+    title: 'Licenses',
+    icon: Shield,
+    href: '/licenses',
+  },
+  {
+    title: 'Login History',
+    icon: Activity,
+    href: '/login-history',
   },
   {
     title: 'Settings',

@@ -98,5 +98,121 @@ export const superAdminApi = {
   getCompanyRoles: async (companyId: string) => {
     return apiClient.get<ApiResponse<Role[]>>('/super-admin/company-roles', { companyId });
   },
+  getAllAuditLogs: async (params?: PaginationParams & FilterParams & {
+    entityType?: string;
+    userId?: string;
+    companyId?: string;
+    action?: string;
+    startDate?: string;
+    endDate?: string;
+  }) => {
+    return apiClient.get<ApiResponse<AuditLog[]>>('/super-admin/audit-logs', params);
+  },
+  getCompaniesWithLicenses: async (params?: PaginationParams & FilterParams & {
+    subscriptionPlan?: string;
+    isActive?: boolean;
+    licenseExpired?: boolean;
+  }) => {
+    return apiClient.get<ApiResponse<CompanyWithLicense[]>>('/super-admin/licenses', params);
+  },
+  getLoginHistory: async (params?: PaginationParams & FilterParams & {
+    companyId?: string;
+    userId?: string;
+    deviceType?: string;
+    isActive?: boolean;
+    startDate?: string;
+    endDate?: string;
+  }) => {
+    return apiClient.get<ApiResponse<LoginSession[]>>('/super-admin/login-history', params);
+  },
+  getLoginAnalytics: async (params?: {
+    companyId?: string;
+    startDate?: string;
+    endDate?: string;
+  }) => {
+    return apiClient.get<ApiResponse<LoginAnalytics>>('/super-admin/login-analytics', params);
+  },
 };
+
+export interface AuditLog {
+  id: string;
+  entityType: string;
+  entityId: string;
+  action: 'create' | 'update' | 'delete';
+  fieldName?: string;
+  oldValue?: string;
+  newValue?: string;
+  changes?: any;
+  ipAddress?: string;
+  userAgent?: string;
+  companyId: string;
+  userId: string;
+  createdAt: string;
+  user?: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+  };
+  company?: {
+    id: string;
+    name: string;
+    slug: string;
+  };
+}
+
+export interface CompanyWithLicense {
+  id: string;
+  name: string;
+  slug: string;
+  email?: string;
+  phone?: string;
+  isActive: boolean;
+  subscriptionPlan: string;
+  licenseExpiryDate?: string;
+  maxUsers: number;
+  currentUserCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface LoginSession {
+  id: string;
+  userId: string;
+  deviceInfo?: string;
+  deviceType?: string;
+  browser?: string;
+  os?: string;
+  location?: string;
+  ipAddress?: string;
+  isActive: boolean;
+  lastActivityAt: string;
+  expiresAt: string;
+  createdAt: string;
+  user?: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+    company?: {
+      id: string;
+      name: string;
+      slug: string;
+    };
+  };
+}
+
+export interface LoginAnalytics {
+  totalLogins: number;
+  activeSessions: number;
+  inactiveSessions: number;
+  peakHour: number;
+  peakDay: number;
+  peakDayName: string;
+  hourlyDistribution: { [key: number]: number };
+  dailyDistribution: { [key: string]: number };
+  dayOfWeekDistribution: { [key: number]: number };
+  deviceDistribution: { [key: string]: number };
+  averageLoginsPerDay: number;
+}
 

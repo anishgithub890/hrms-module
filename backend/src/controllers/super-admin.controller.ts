@@ -171,6 +171,108 @@ export class SuperAdminController {
       next(error);
     }
   }
+
+  // Get all audit logs across all companies (Super Admin only)
+  async getAllAuditLogs(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user || !req.user.isSuperAdmin) {
+        return sendError(res, 'Only super admin can view all audit logs', 403);
+      }
+
+      const pagination = getPaginationParams(req.query);
+      const filters = {
+        entityType: req.query.entityType as string,
+        userId: req.query.userId as string,
+        companyId: req.query.companyId as string,
+        action: req.query.action as string,
+        startDate: req.query.startDate as string,
+        endDate: req.query.endDate as string,
+      };
+
+      const { logs, total } = await superAdminService.getAllAuditLogs(pagination, filters);
+      sendPaginated(res, logs, {
+        page: pagination.page || 1,
+        limit: pagination.limit || 10,
+        total,
+      }, 'Audit logs retrieved successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // Get companies with license information (Super Admin only)
+  async getCompaniesWithLicenses(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user || !req.user.isSuperAdmin) {
+        return sendError(res, 'Only super admin can view license information', 403);
+      }
+
+      const pagination = getPaginationParams(req.query);
+      const filters = {
+        search: req.query.search as string,
+        subscriptionPlan: req.query.subscriptionPlan as string,
+        isActive: req.query.isActive ? req.query.isActive === 'true' : undefined,
+        licenseExpired: req.query.licenseExpired ? req.query.licenseExpired === 'true' : undefined,
+      };
+
+      const { companies, total } = await superAdminService.getCompaniesWithLicenses(pagination, filters);
+      sendPaginated(res, companies, {
+        page: pagination.page || 1,
+        limit: pagination.limit || 10,
+        total,
+      }, 'Companies with licenses retrieved successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // Get login/logout history (Super Admin only)
+  async getLoginHistory(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user || !req.user.isSuperAdmin) {
+        return sendError(res, 'Only super admin can view login history', 403);
+      }
+
+      const pagination = getPaginationParams(req.query);
+      const filters = {
+        companyId: req.query.companyId as string,
+        userId: req.query.userId as string,
+        deviceType: req.query.deviceType as string,
+        isActive: req.query.isActive ? req.query.isActive === 'true' : undefined,
+        startDate: req.query.startDate as string,
+        endDate: req.query.endDate as string,
+      };
+
+      const { sessions, total } = await superAdminService.getLoginHistory(pagination, filters);
+      sendPaginated(res, sessions, {
+        page: pagination.page || 1,
+        limit: pagination.limit || 10,
+        total,
+      }, 'Login history retrieved successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // Get login analytics (Super Admin only)
+  async getLoginAnalytics(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user || !req.user.isSuperAdmin) {
+        return sendError(res, 'Only super admin can view login analytics', 403);
+      }
+
+      const filters = {
+        companyId: req.query.companyId as string,
+        startDate: req.query.startDate as string,
+        endDate: req.query.endDate as string,
+      };
+
+      const analytics = await superAdminService.getLoginAnalytics(filters);
+      sendSuccess(res, analytics, 'Login analytics retrieved successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
 }
 
 export class SettingsController {

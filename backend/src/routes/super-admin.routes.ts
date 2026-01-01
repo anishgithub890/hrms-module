@@ -42,5 +42,15 @@ router.put('/exchange-rates/:id', currencyExchangeRateController.updateExchangeR
 router.delete('/exchange-rates/:id', currencyExchangeRateController.deleteExchangeRate.bind(currencyExchangeRateController) as any);
 router.get('/companies', currencyExchangeRateController.getAllCompaniesForDropdown.bind(currencyExchangeRateController) as any);
 
+// Audit Logs Management (Super Admin only)
+router.get('/audit-logs', superAdminController.getAllAuditLogs.bind(superAdminController) as any);
+
+// License Management (Super Admin only)
+router.get('/licenses', superAdminController.getCompaniesWithLicenses.bind(superAdminController) as any);
+
+// Login/Logout History (Super Admin only)
+router.get('/login-history', superAdminController.getLoginHistory.bind(superAdminController) as any);
+router.get('/login-analytics', superAdminController.getLoginAnalytics.bind(superAdminController) as any);
+
 export default router;
 
